@@ -81,10 +81,10 @@ describe('HomePage', () => {
     expect(metadata.alternates?.canonical).toBe('https://docs.lodol.com/');
   });
 
-  it('says where the MCP server is in the hero, ahead of the rest', () => {
+  it('says in the hero that the AI tool connects over MCP', () => {
     render(<HomePage />);
     expect(
-      screen.getByText(/^Lodol's MCP server is https:\/\/mcp\.lodol\.com\/mcp; sign in when your AI tool asks, with no key to copy\./),
+      screen.getByText('Connect your AI tool to Lodol over MCP, learn how workflows run, and look up every app and step.'),
     ).toBeInTheDocument();
   });
 

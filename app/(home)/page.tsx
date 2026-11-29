@@ -276,7 +276,7 @@ export default function HomePage() {
               <span className="text-brand dark:text-brand-lilac">Lodol runs it.</span>
             </h1>
             <p className="mt-5 max-w-md text-[17px] leading-relaxed text-fd-muted-foreground">
-              {`Lodol's MCP server is ${MCP_URL}; sign in when your AI tool asks, with no key to copy. Connect your AI tool, learn how workflows run, and look up every app and step.`}
+              Connect your AI tool to Lodol over MCP, learn how workflows run, and look up every app and step.
             </p>
             <div className="mt-7 flex">
               <HomeSearch />
