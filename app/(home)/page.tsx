@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import type { Metadata } from 'next';
 import { ArrowRight, ArrowUpRight, Check } from 'lucide-react';
-import { getCatalog } from '@/lib/catalog';
+import { appCountLabel, getCatalog } from '@/lib/catalog';
 import { IntegrationIcon } from '@/components/integration-icon';
 import { HomeSearch } from '@/components/home-search';
 import { CopyLine } from '@/components/copy-line';
@@ -139,6 +140,24 @@ const startingPoints = (logos: Map<string, string | undefined>) => [
   },
 ];
 
+export function generateMetadata(): Metadata {
+  return {
+    title: { absolute: 'Lodol Docs: connect your AI, build and run workflows' },
+    // The count comes from the catalog, so it keeps up as apps are added.
+    description: `Connect Claude, ChatGPT or Cursor to Lodol over MCP, learn how workflows run, and look up every one of ${appCountLabel(getCatalog().apps)} apps and its steps.`,
+    alternates: { canonical: 'https://docs.lodol.com/' },
+  };
+}
+
+const WEBSITE_JSON_LD = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  '@id': 'https://docs.lodol.com/#website',
+  url: 'https://docs.lodol.com/',
+  name: 'Lodol Docs',
+  publisher: { '@id': 'https://www.lodol.com/#organization' },
+};
+
 /*
  * One system for the whole page: every section opens the same way (a title,
  * a muted line, a link on the right), sections sit 64px apart, cards have a
@@ -239,6 +258,10 @@ export default function HomePage() {
 
   return (
     <main className="flex flex-1 flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(WEBSITE_JSON_LD) }}
+      />
       <section className="border-b border-fd-border">
         <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 py-12 md:grid-cols-[1.15fr_1fr] md:py-16">
           {/* min-w-0 on both: the command below doesn't wrap, and without it the
@@ -253,7 +276,7 @@ export default function HomePage() {
               <span className="text-brand dark:text-brand-lilac">Lodol runs it.</span>
             </h1>
             <p className="mt-5 max-w-md text-[17px] leading-relaxed text-fd-muted-foreground">
-              Connect your AI tool, learn how workflows run, and look up every app and step.
+              {`Lodol's MCP server is ${MCP_URL}; sign in when your AI tool asks, with no key to copy. Connect your AI tool, learn how workflows run, and look up every app and step.`}
             </p>
             <div className="mt-7 flex">
               <HomeSearch />
