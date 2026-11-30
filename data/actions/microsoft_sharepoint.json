@@ -629,6 +629,83 @@
         "read"
       ]
     },
+    "get_list": {
+      "description": "Look up one SharePoint list or document library: its name, description, kind, link, and when it was made and last changed.",
+      "display_name": "Get list",
+      "display_str_template": "Get list {1}.",
+      "handler": "actions.get_list",
+      "id": "microsoft_sharepoint_get_list",
+      "method": "POST",
+      "mock_response": {
+        "created_at": "2026-01-05T15:00:00Z",
+        "description": "Requests from the public",
+        "displayName": "Service Requests",
+        "hidden": false,
+        "id": "list123",
+        "modified_at": "2026-11-20T09:30:00Z",
+        "template": "genericList",
+        "webUrl": "https://contoso.sharepoint.com/sites/clerk/Lists/Service%20Requests"
+      },
+      "name": "get_list",
+      "parameters": [
+        {
+          "description": "The web address of your SharePoint site (for example, contoso.sharepoint.com).",
+          "display_name": "Site ID",
+          "name": "site_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The SharePoint list ID, or the list's name.",
+          "display_name": "List ID",
+          "name": "list_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/microsoft-sharepoint/get-list",
+      "result_str_template": "List found.",
+      "returns": {
+        "properties": {
+          "created_at": {
+            "description": "When the list was made.",
+            "type": "string"
+          },
+          "description": {
+            "description": "List description.",
+            "type": "string"
+          },
+          "displayName": {
+            "description": "List name.",
+            "type": "string"
+          },
+          "hidden": {
+            "description": "Whether SharePoint hides it from the site's pages.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "List ID, for other SharePoint steps.",
+            "type": "string"
+          },
+          "modified_at": {
+            "description": "When the list was last changed.",
+            "type": "string"
+          },
+          "template": {
+            "description": "What kind of list it is, such as genericList or documentLibrary.",
+            "type": "string"
+          },
+          "webUrl": {
+            "description": "The list's page in SharePoint.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
     "get_list_item": {
       "description": "Look up one item in a SharePoint list, with all its column values.",
       "display_name": "Get list item",
@@ -1366,6 +1443,83 @@
       "scopes": [
         "write"
       ]
+    },
+    "upsert_list_item": {
+      "description": "Update the item in a SharePoint list whose column has a value, or add an item when none does, so a list keeps one item per request or person. If more than one item has the value, the step stops and changes nothing.",
+      "display_name": "Add or update list item",
+      "display_str_template": "Add or update the item in list {1} where {2} is {3}.",
+      "handler": "actions.upsert_list_item",
+      "id": "microsoft_sharepoint_upsert_list_item",
+      "method": "POST",
+      "mock_response": {
+        "added": false,
+        "fields": {
+          "Email": "jo@example.com",
+          "Title": "Website quote"
+        },
+        "id": "7"
+      },
+      "name": "upsert_list_item",
+      "parameters": [
+        {
+          "description": "The web address of your SharePoint site (for example, contoso.sharepoint.com).",
+          "display_name": "Site ID",
+          "name": "site_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The SharePoint list ID, or the list's name.",
+          "display_name": "List ID",
+          "name": "list_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The internal name of the column that identifies the item, as 'List columns' gives it, for example Email.",
+          "display_name": "Match on column",
+          "name": "column",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The value that identifies the item, exactly, for example jo@example.com. A new item gets it in that column.",
+          "display_name": "Value",
+          "name": "value",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The column values to set, by internal name. Custom columns must already exist on the list.",
+          "display_name": "Fields",
+          "name": "fields",
+          "required": true,
+          "type": "ParameterType.OBJECT"
+        }
+      ],
+      "path": "/actions/library/microsoft-sharepoint/upsert-list-item",
+      "result_str_template": "Item added or updated.",
+      "returns": {
+        "properties": {
+          "added": {
+            "description": "True when no item matched and a new one was added.",
+            "type": "boolean"
+          },
+          "fields": {
+            "description": "The item's column values after the change.",
+            "type": "object"
+          },
+          "id": {
+            "description": "The item's ID.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write",
+        "modify"
+      ]
     }
   },
   "categories": [
@@ -1378,6 +1532,53 @@
   "id": "microsoft_sharepoint",
   "logo": "https://www.lodol.com/app-icons/microsoft-sharepoint-icon.png",
   "triggers": {
+    "microsoft_sharepoint_file_changed_trigger": {
+      "description": "Runs each time a file is added to the site's document library, or edited, renamed or moved there, with its details as they are now. Changes made before the workflow is turned on don't start it.",
+      "display_name": "New or changed file",
+      "id": "microsoft_sharepoint_file_changed_trigger",
+      "output": {
+        "created_at": "When it was added.",
+        "created_by": "Who added it.",
+        "drive_id": "The ID of the library it is in.",
+        "file_type": "Its type, such as application/pdf.",
+        "id": "The file's ID in the library.",
+        "is_folder": "Always false: folders don't start runs.",
+        "modified_at": "When it was last changed.",
+        "modified_by": "Who last changed it.",
+        "name": "The file's name.",
+        "site_id": "The site watched, as it was given.",
+        "size": "Its size in bytes.",
+        "webUrl": "The file's page in SharePoint."
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The web address of your SharePoint site (for example, contoso.sharepoint.com/sites/clerk).",
+          "display_name": "Site",
+          "name": "site_id",
+          "required": true
+        }
+      ]
+    },
+    "microsoft_sharepoint_file_deleted_trigger": {
+      "description": "Runs for each file deleted from the site's document library. SharePoint keeps little about a deleted file, so the run gets its ID and, when SharePoint gives it, its name.",
+      "display_name": "File deleted",
+      "id": "microsoft_sharepoint_file_deleted_trigger",
+      "output": {
+        "id": "The deleted file's ID in the library.",
+        "name": "Its name, or empty when SharePoint didn't give it.",
+        "site_id": "The site watched, as it was given."
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The web address of your SharePoint site (for example, contoso.sharepoint.com/sites/clerk).",
+          "display_name": "Site",
+          "name": "site_id",
+          "required": true
+        }
+      ]
+    },
     "microsoft_sharepoint_list_item_changed_trigger": {
       "description": "Runs each time an item is added to a SharePoint list or changed, with its columns as they are now. Changes made before the workflow is turned on don't start it.",
       "display_name": "New or updated list item",
@@ -1404,6 +1605,32 @@
         {
           "arg_index": 1,
           "description": "The ID of the SharePoint list to watch for new and changed items. 'List lists' gives each list's ID.",
+          "display_name": "List",
+          "name": "list_id",
+          "required": true
+        }
+      ]
+    },
+    "microsoft_sharepoint_list_item_deleted_trigger": {
+      "description": "Runs for each item deleted from a SharePoint list. SharePoint keeps only the item's ID once it is deleted, so that is what the run gets. Deletions before the workflow is turned on don't start it.",
+      "display_name": "List item deleted",
+      "id": "microsoft_sharepoint_list_item_deleted_trigger",
+      "output": {
+        "id": "The deleted item's ID in the list.",
+        "list_id": "The list watched, as it was given.",
+        "site_id": "The site watched, as it was given."
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The web address of your SharePoint site (for example, contoso.sharepoint.com/sites/clerk).",
+          "display_name": "Site",
+          "name": "site_id",
+          "required": true
+        },
+        {
+          "arg_index": 1,
+          "description": "The ID of the SharePoint list to watch for deleted items. 'List lists' gives each list's ID.",
           "display_name": "List",
           "name": "list_id",
           "required": true

@@ -54,6 +54,90 @@
         "read"
       ]
     },
+    "find_pipeline": {
+      "description": "Look up one pipeline's name, state and its latest updates, such as whether the last one completed or failed. Needs a token with the `pipelines` scope.",
+      "display_name": "Find pipeline",
+      "display_str_template": "Find Databricks pipeline {pipeline_id}.",
+      "handler": "actions.find_pipeline",
+      "id": "databricks_find_pipeline",
+      "method": "POST",
+      "mock_response": {
+        "creator_user_name": "ana@example.com",
+        "latest_updates": [
+          {
+            "creation_time": "2026-11-30T09:00:00.000Z",
+            "state": "COMPLETED",
+            "update_id": "ae1b2c3d-1234-5678-9abc-def012345678"
+          }
+        ],
+        "name": "Sales ingestion",
+        "pipeline_id": "a12cd3e4-0ab1-1abc-1a2b-1a2bcd3e4fg5",
+        "run_as_user_name": "ana@example.com",
+        "state": "IDLE"
+      },
+      "name": "find_pipeline",
+      "parameters": [
+        {
+          "description": "Pick a pipeline, or enter its ID.",
+          "display_name": "Pipeline",
+          "dynamic_source": "pipelines",
+          "name": "pipeline_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/databricks/find-pipeline",
+      "result_str_template": "Found the pipeline.",
+      "returns": {
+        "properties": {
+          "creator_user_name": {
+            "description": "Who made it.",
+            "type": "string"
+          },
+          "latest_updates": {
+            "description": "Its latest updates, newest first.",
+            "items": {
+              "properties": {
+                "creation_time": {
+                  "description": "When it started.",
+                  "type": "string"
+                },
+                "state": {
+                  "description": "The update's state, such as RUNNING, COMPLETED, FAILED or CANCELED.",
+                  "type": "string"
+                },
+                "update_id": {
+                  "description": "The update's ID.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "The pipeline's name.",
+            "type": "string"
+          },
+          "pipeline_id": {
+            "description": "The pipeline's ID.",
+            "type": "string"
+          },
+          "run_as_user_name": {
+            "description": "The user it runs as.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Its state now, such as IDLE, RUNNING, FAILED or DEPLOYING.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
     "find_run": {
       "description": "Look up a single job run and its current state by run ID.",
       "display_name": "Find run",
@@ -223,6 +307,80 @@
           "next_page_token": {
             "description": "Token for fetching the next page",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_pipelines": {
+      "description": "List the pipelines (Lakeflow Declarative Pipelines, once called Delta Live Tables) in your Databricks workspace, each with its state and its latest updates. Needs a token with the `pipelines` scope.",
+      "display_name": "List pipelines",
+      "display_str_template": "List Databricks pipelines.",
+      "handler": "actions.list_pipelines",
+      "id": "databricks_list_pipelines",
+      "method": "POST",
+      "mock_response": {
+        "has_more": false,
+        "next_page_token": null,
+        "pipelines": [
+          {
+            "creator_user_name": "ana@example.com",
+            "latest_updates": [
+              {
+                "creation_time": "2026-11-30T09:00:00.000Z",
+                "state": "COMPLETED",
+                "update_id": "ae1b2c3d-1234-5678-9abc-def012345678"
+              }
+            ],
+            "name": "Sales ingestion",
+            "pipeline_id": "a12cd3e4-0ab1-1abc-1a2b-1a2bcd3e4fg5",
+            "state": "IDLE"
+          }
+        ],
+        "pipelines_count": 1
+      },
+      "name": "list_pipelines",
+      "parameters": [
+        {
+          "description": "The most pipelines to return at once, up to 100. Leave blank for 25.",
+          "display_name": "Limit",
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "To get the next page of results, paste the next page token from a previous run's results. Leave blank to start from the first page.",
+          "display_name": "Next page token",
+          "name": "page_token",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/databricks/list-pipelines",
+      "result_str_template": "Found {1} pipeline(s).",
+      "returns": {
+        "properties": {
+          "has_more": {
+            "description": "Whether there are more pipelines on a next page.",
+            "type": "boolean"
+          },
+          "next_page_token": {
+            "description": "Paste this into Next page token to get the next page.",
+            "type": "string"
+          },
+          "pipelines": {
+            "description": "The pipelines, each with its ID (pipeline_id), name, state (such as IDLE, RUNNING or FAILED) and its latest updates (latest_updates), newest first.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "pipelines_count": {
+            "description": "How many pipelines this page holds.",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -428,6 +586,90 @@
   "id": "databricks",
   "logo": "https://www.lodol.com/app-icons/databricks-icon.jpeg",
   "triggers": {
+    "databricks_job_run_failed_trigger": {
+      "description": "Runs when a run of a Databricks job ends without succeeding (failed, timed out, canceled or skipped), with how it ended, Databricks's message about it and a link to it. Runs that ended before the workflow is turned on don't start it. It reads the 25 newest runs at each check, so if more than 25 runs start or finish between two checks some are missed. How often it checks follows your workspace plan.",
+      "display_name": "Job run failed",
+      "id": "databricks_job_run_failed_trigger",
+      "output": {
+        "creator": "Who started it, if a person did.",
+        "duration_seconds": "How long it took, in seconds, once it has ended.",
+        "ended_at": "When it ended; blank while it runs.",
+        "job_id": "The job's ID.",
+        "message": "Databricks's message about how it ended, if any.",
+        "result": "How it ended, such as SUCCESS, FAILED, TIMEDOUT or CANCELED; blank while it runs.",
+        "run_id": "The run's ID.",
+        "run_name": "The run's name, usually the job's.",
+        "run_page_url": "A link to the run in Databricks.",
+        "started_at": "When it started.",
+        "state": "Where the run is, such as RUNNING or TERMINATED.",
+        "trigger": "What started it, such as PERIODIC (a schedule) or ONE_TIME."
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The job whose runs to watch. Leave blank for every job.",
+          "display_name": "Job",
+          "name": "job_id",
+          "required": false
+        }
+      ]
+    },
+    "databricks_job_run_started_trigger": {
+      "description": "Runs when a run of a Databricks job starts, on a schedule or by hand, with the job, the run's name, who or what started it and a link to it. Runs started before the workflow is turned on don't start it. It reads the 25 newest runs at each check, so if more than 25 runs start or finish between two checks some are missed. How often it checks follows your workspace plan.",
+      "display_name": "Job run started",
+      "id": "databricks_job_run_started_trigger",
+      "output": {
+        "creator": "Who started it, if a person did.",
+        "duration_seconds": "How long it took, in seconds, once it has ended.",
+        "ended_at": "When it ended; blank while it runs.",
+        "job_id": "The job's ID.",
+        "message": "Databricks's message about how it ended, if any.",
+        "result": "How it ended, such as SUCCESS, FAILED, TIMEDOUT or CANCELED; blank while it runs.",
+        "run_id": "The run's ID.",
+        "run_name": "The run's name, usually the job's.",
+        "run_page_url": "A link to the run in Databricks.",
+        "started_at": "When it started.",
+        "state": "Where the run is, such as RUNNING or TERMINATED.",
+        "trigger": "What started it, such as PERIODIC (a schedule) or ONE_TIME."
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The job whose runs to watch. Leave blank for every job.",
+          "display_name": "Job",
+          "name": "job_id",
+          "required": false
+        }
+      ]
+    },
+    "databricks_job_run_succeeded_trigger": {
+      "description": "Runs when a run of a Databricks job finishes successfully, with the job, when it started and ended, how long it took and a link to it. Runs finished before the workflow is turned on don't start it. It reads the 25 newest runs at each check, so if more than 25 runs start or finish between two checks some are missed. How often it checks follows your workspace plan.",
+      "display_name": "Job run succeeded",
+      "id": "databricks_job_run_succeeded_trigger",
+      "output": {
+        "creator": "Who started it, if a person did.",
+        "duration_seconds": "How long it took, in seconds, once it has ended.",
+        "ended_at": "When it ended; blank while it runs.",
+        "job_id": "The job's ID.",
+        "message": "Databricks's message about how it ended, if any.",
+        "result": "How it ended, such as SUCCESS, FAILED, TIMEDOUT or CANCELED; blank while it runs.",
+        "run_id": "The run's ID.",
+        "run_name": "The run's name, usually the job's.",
+        "run_page_url": "A link to the run in Databricks.",
+        "started_at": "When it started.",
+        "state": "Where the run is, such as RUNNING or TERMINATED.",
+        "trigger": "What started it, such as PERIODIC (a schedule) or ONE_TIME."
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The job whose runs to watch. Leave blank for every job.",
+          "display_name": "Job",
+          "name": "job_id",
+          "required": false
+        }
+      ]
+    },
     "databricks_new_row_trigger": {
       "description": "Runs when a row is added to a Databricks table, found by checking for rows past the highest value seen so far of a column that grows with every new row, such as created_at. Rows already in the table don't trigger it. Every check runs a query on the SQL warehouse you choose, which Databricks bills you for: it starts the warehouse if it's stopped and keeps it from stopping while the workflow is on.",
       "display_name": "New row (Databricks)",
@@ -458,6 +700,72 @@
           "description": "A column whose value grows with every new row, such as a created-at time, a load date or an increasing number.",
           "display_name": "Order column",
           "name": "column",
+          "required": true
+        }
+      ]
+    },
+    "databricks_pipeline_update_completed_trigger": {
+      "description": "Runs when an update of a Databricks pipeline completes successfully, with the pipeline and the update. A continuous pipeline runs one update until it is stopped, so this doesn't start for it. Updates completed before the workflow is turned on don't start it. It reads the pipeline's latest updates at each check, so if many start between two checks some may be missed. It needs a token with the `pipelines` scope; if yours was made without it, reconnect Databricks with a new token first. How often it checks follows your workspace plan.",
+      "display_name": "Pipeline update completed",
+      "id": "databricks_pipeline_update_completed_trigger",
+      "output": {
+        "created_at": "When the update was started.",
+        "pipeline_id": "The pipeline's ID.",
+        "pipeline_name": "The pipeline's name.",
+        "pipeline_state": "The pipeline's state now, such as IDLE or RUNNING.",
+        "state": "The update's state, such as QUEUED, RUNNING, COMPLETED, FAILED or CANCELED.",
+        "update_id": "The update's ID."
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The pipeline whose updates to watch.",
+          "display_name": "Pipeline",
+          "name": "pipeline_id",
+          "required": true
+        }
+      ]
+    },
+    "databricks_pipeline_update_failed_trigger": {
+      "description": "Runs when an update of a Databricks pipeline fails or is canceled (a continuous pipeline stopped counts too), with the pipeline and the update's state. Updates that ended before the workflow is turned on don't start it. It reads the pipeline's latest updates at each check, so if many start between two checks some may be missed. It needs a token with the `pipelines` scope; if yours was made without it, reconnect Databricks with a new token first. How often it checks follows your workspace plan.",
+      "display_name": "Pipeline update failed",
+      "id": "databricks_pipeline_update_failed_trigger",
+      "output": {
+        "created_at": "When the update was started.",
+        "pipeline_id": "The pipeline's ID.",
+        "pipeline_name": "The pipeline's name.",
+        "pipeline_state": "The pipeline's state now, such as IDLE or RUNNING.",
+        "state": "The update's state, such as QUEUED, RUNNING, COMPLETED, FAILED or CANCELED.",
+        "update_id": "The update's ID."
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The pipeline whose updates to watch.",
+          "display_name": "Pipeline",
+          "name": "pipeline_id",
+          "required": true
+        }
+      ]
+    },
+    "databricks_pipeline_update_started_trigger": {
+      "description": "Runs when an update of a Databricks pipeline starts (or is queued), including when a continuous pipeline starts or restarts, with the pipeline and the update's state. Updates started before the workflow is turned on don't start it. It reads the pipeline's latest updates at each check, so if many start between two checks some may be missed. It needs a token with the `pipelines` scope; if yours was made without it, reconnect Databricks with a new token first. How often it checks follows your workspace plan.",
+      "display_name": "Pipeline update started",
+      "id": "databricks_pipeline_update_started_trigger",
+      "output": {
+        "created_at": "When the update was started.",
+        "pipeline_id": "The pipeline's ID.",
+        "pipeline_name": "The pipeline's name.",
+        "pipeline_state": "The pipeline's state now, such as IDLE or RUNNING.",
+        "state": "The update's state, such as QUEUED, RUNNING, COMPLETED, FAILED or CANCELED.",
+        "update_id": "The update's ID."
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The pipeline whose updates to watch.",
+          "display_name": "Pipeline",
+          "name": "pipeline_id",
           "required": true
         }
       ]
