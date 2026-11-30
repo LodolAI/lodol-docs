@@ -1,0 +1,203 @@
+{
+  "actions": {
+    "list_topics": {
+      "description": "List the cluster's topics by name, with how many partitions each has. Kafka's own internal topics are left out.",
+      "display_name": "List topics",
+      "display_str_template": "List the cluster's topics.",
+      "handler": "actions.list_topics",
+      "id": "kafka_list_topics",
+      "method": "POST",
+      "mock_response": {
+        "count": 2,
+        "topics": [
+          {
+            "name": "orders",
+            "partitions": 6
+          },
+          {
+            "name": "signups",
+            "partitions": 3
+          }
+        ]
+      },
+      "name": "list_topics",
+      "output_formatter": "actions.format_list_output",
+      "parameters": [],
+      "path": "/actions/library/kafka/list-topics",
+      "result_str_template": "Listed {kafka_list_topics,count} topics.",
+      "returns": {
+        "description": "The cluster's topics, in name order.",
+        "examples": [
+          {
+            "count": 2,
+            "topics": [
+              {
+                "name": "orders",
+                "partitions": 6
+              },
+              {
+                "name": "signups",
+                "partitions": 3
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "count": {
+            "description": "How many topics were listed.",
+            "type": "integer"
+          },
+          "topics": {
+            "description": "One entry per topic: its name, and partitions, how many parts it is split into.",
+            "items": {
+              "properties": {
+                "name": {
+                  "description": "The topic's name.",
+                  "type": "string"
+                },
+                "partitions": {
+                  "description": "How many parts the topic is split into.",
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "send_message": {
+      "description": "Send a message to a topic and wait until the cluster confirms it has stored it. Text is sent as it is; an object from an earlier step is sent as JSON.",
+      "display_name": "Send a message",
+      "display_str_template": "Send {message} to {topic}.",
+      "handler": "actions.send_message",
+      "id": "kafka_send_message",
+      "method": "POST",
+      "mock_response": {
+        "key": "order-1042",
+        "offset": 18342,
+        "partition": 2,
+        "timestamp": "2026-03-09T14:05:12.481Z",
+        "topic": "orders"
+      },
+      "name": "send_message",
+      "output_formatter": "actions.format_send_output",
+      "parameters": [
+        {
+          "description": "The topic to send to: a named stream of messages on the cluster, such as orders. Pick one, or type its name.",
+          "display_name": "Topic",
+          "dynamic_source": "topics",
+          "dynamic_source_allows_custom": true,
+          "name": "topic",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "What to send: text, or an object or list from an earlier step, which is sent as JSON. Up to 1 MB.",
+          "display_name": "Message",
+          "multiline": true,
+          "name": "message",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Text that groups related messages, such as an order number: messages with the same key are kept in the order they were sent. Leave empty if order doesn't matter.",
+          "display_name": "Key",
+          "more_options": true,
+          "name": "key",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Extra names and values to attach to the message, such as source: lodol. Readers see them beside the message.",
+          "display_name": "Headers",
+          "more_options": true,
+          "name": "headers",
+          "object_key_name": "Header name",
+          "required": false,
+          "type": "ParameterType.OBJECT"
+        }
+      ],
+      "path": "/actions/library/kafka/send-message",
+      "result_str_template": "Sent to {kafka_send_message,topic}, partition {kafka_send_message,partition}, offset {kafka_send_message,offset}.",
+      "returns": {
+        "description": "Where the cluster stored the message.",
+        "examples": [
+          {
+            "key": "order-1042",
+            "offset": 18342,
+            "partition": 2,
+            "timestamp": "2026-03-09T14:05:12.481Z",
+            "topic": "orders"
+          }
+        ],
+        "properties": {
+          "key": {
+            "description": "The key it was sent with, if any.",
+            "nullable": true,
+            "type": "string"
+          },
+          "offset": {
+            "description": "Its position in that partition, which together with the partition identifies the message.",
+            "type": "integer"
+          },
+          "partition": {
+            "description": "Which part of the topic holds it. Kafka chooses it from the key.",
+            "type": "integer"
+          },
+          "timestamp": {
+            "description": "When it was stored, in UTC.",
+            "nullable": true,
+            "type": "string"
+          },
+          "topic": {
+            "description": "The topic it went to.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    }
+  },
+  "categories": [
+    "Cloud Computing"
+  ],
+  "description": "Send messages to any Apache Kafka cluster, and start a workflow for each new message on a topic: self-hosted Kafka, Amazon MSK, Aiven, Redpanda or Confluent Cloud, over Kafka's own protocol.",
+  "display_name": "Apache Kafka",
+  "id": "kafka",
+  "logo": "https://www.lodol.com/app-icons/kafka-icon.svg",
+  "triggers": {
+    "kafka_new_message_trigger": {
+      "description": "Runs for each new message on a topic, in the order they arrived, with the message (read as JSON when it is JSON), its key and headers. Messages already on the topic when the workflow is turned on don't start it. Each check starts up to 100 runs, and a busier topic catches up over the next checks. A message is marked handled once its run has started, so none is missed; rarely, one may start two runs. How often it checks follows your workspace plan.",
+      "display_name": "New message",
+      "id": "kafka_new_message_trigger",
+      "output": {
+        "headers": "Its headers, as names and text values.",
+        "key": "The key it was sent with, if any, such as an order number.",
+        "message": "The message: an object or list when it is JSON, otherwise its text (or base64 when it isn't text).",
+        "message_format": "json, text, base64 (not text), or empty.",
+        "offset": "Its position in that partition.",
+        "partition": "Which part of the topic holds it.",
+        "timestamp": "When it was stored, in UTC.",
+        "topic": "The topic it arrived on."
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The topic to watch: a named stream of messages on the cluster, such as orders. Each workflow gets every message, even when other workflows watch the same topic.",
+          "display_name": "Topic",
+          "name": "topic",
+          "required": true
+        }
+      ]
+    }
+  }
+}
