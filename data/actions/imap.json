@@ -1,19 +1,369 @@
 {
-  "actions": {},
+  "actions": {
+    "download_attachments": {
+      "description": "Save every file attached to an email so later steps can read it, attach it or have AI review it, such as the invoice on an email the New email trigger picked up. Images shown in the body, such as a signature logo, are left out. An email with no attachments gives an empty list. Doesn't mark it as read.",
+      "display_name": "Download attachments",
+      "display_str_template": "Save attachments on an email {email_id}.",
+      "handler": "actions.download_attachments",
+      "id": "imap_download_attachments",
+      "method": "POST",
+      "mock_response": {
+        "document_refs": [
+          "doc_imap_attachment"
+        ],
+        "documents": [
+          {
+            "content_type": "application/pdf",
+            "document_ref": "doc_imap_attachment",
+            "filename": "invoice-1042.pdf",
+            "size_bytes": 48213
+          }
+        ]
+      },
+      "name": "download_attachments",
+      "output_formatter": "actions.format_saved_attachments",
+      "parameters": [
+        {
+          "description": "The email: the email_id the New email trigger or Find emails gave, or its Message-ID, such as <abc123@example.com>.",
+          "display_name": "Email",
+          "name": "email_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The folder the email is in: the folder the trigger or Find emails gave. Leave blank for the inbox.",
+          "display_name": "Folder",
+          "dynamic_source": "folders",
+          "name": "folder",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/imap/download-attachments",
+      "result_str_template": "Saved the attachments.",
+      "returns": {
+        "properties": {
+          "document_refs": {
+            "description": "Just the saved files, to hand all of them to a later step at once.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "documents": {
+            "description": "The saved files, in the order they are attached.",
+            "items": {
+              "properties": {
+                "content_type": {
+                  "description": "The kind of file, such as application/pdf.",
+                  "type": "string"
+                },
+                "document_ref": {
+                  "description": "The saved file, to hand to a later step such as an AI step or an email's attachments.",
+                  "type": "string"
+                },
+                "filename": {
+                  "description": "The file's name, such as invoice.pdf.",
+                  "type": "string"
+                },
+                "size_bytes": {
+                  "description": "Size in bytes.",
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read",
+        "write"
+      ]
+    },
+    "find_emails": {
+      "description": "Find the newest emails in a folder, optionally only from one sender, with certain words in the subject, received after a date or unread, with each email's text. Use it on a schedule to work through mail that is already there. Reading them doesn't mark them as read.",
+      "display_name": "Find emails",
+      "display_str_template": "Find emails over IMAP.",
+      "handler": "actions.find_emails",
+      "id": "imap_find_emails",
+      "method": "POST",
+      "mock_response": {
+        "result": {
+          "count": 1,
+          "emails": [
+            {
+              "attachment_names": [
+                "invoice-1042.pdf"
+              ],
+              "body": "Hi Jane,\n\nPlease find invoice 1042 attached.",
+              "cc": [],
+              "date": "Tue, 22 Sep 2026 09:14:03 -0400",
+              "folder": "INBOX",
+              "from": "Accounts <accounts@supplier.example>",
+              "from_address": "accounts@supplier.example",
+              "from_name": "Accounts",
+              "has_attachments": true,
+              "headers": {
+                "message-id": "<abc123@supplier.example>",
+                "subject": "Invoice 1042"
+              },
+              "html_body": "",
+              "id": "4182",
+              "is_read": false,
+              "message_id": "<abc123@supplier.example>",
+              "received_at": "2026-09-22T13:14:05Z",
+              "reply_body": "Hi Jane,\n\nPlease find invoice 1042 attached.",
+              "reply_to": [],
+              "snippet": "Please find invoice 1042 attached.",
+              "subject": "Invoice 1042",
+              "to": [
+                "jane@example.com"
+              ]
+            }
+          ]
+        }
+      },
+      "name": "find_emails",
+      "output_formatter": "actions.format_found_emails",
+      "parameters": [
+        {
+          "description": "The folder to look in. Leave blank for the inbox.",
+          "display_name": "Folder",
+          "dynamic_source": "folders",
+          "name": "folder",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only emails from this address or name, or any part of it, such as @example.com.",
+          "display_name": "From",
+          "name": "sender",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only emails whose subject contains these words.",
+          "display_name": "Subject contains",
+          "name": "subject",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only emails received on or after this day.",
+          "display_name": "Received on or after",
+          "name": "received_after",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "Only emails that haven't been read yet.",
+          "display_name": "Unread only",
+          "name": "unread_only",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "description": "How many of the newest matching emails to return, from 1 to 50. 10 if left blank.",
+          "display_name": "How many",
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/imap/find-emails",
+      "result_str_template": "Found {imap_find_emails,result,count} emails.",
+      "returns": {
+        "properties": {
+          "result": {
+            "description": "The emails found, newest first.",
+            "properties": {
+              "count": {
+                "description": "How many emails were found.",
+                "type": "number"
+              },
+              "emails": {
+                "description": "The emails, newest first.",
+                "items": {
+                  "properties": {
+                    "attachment_names": {
+                      "description": "The attached files' names.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "body": {
+                      "description": "Its text.",
+                      "type": "string"
+                    },
+                    "cc": {
+                      "description": "The Cc addresses.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "date": {
+                      "description": "The Date header, as the sender wrote it.",
+                      "type": "string"
+                    },
+                    "folder": {
+                      "description": "The folder it's in.",
+                      "type": "string"
+                    },
+                    "from": {
+                      "description": "Who sent it, as written.",
+                      "type": "string"
+                    },
+                    "from_address": {
+                      "description": "The sender's email address.",
+                      "type": "string"
+                    },
+                    "from_name": {
+                      "description": "The sender's name.",
+                      "type": "string"
+                    },
+                    "has_attachments": {
+                      "description": "Whether files are attached.",
+                      "type": "boolean"
+                    },
+                    "headers": {
+                      "description": "Every header by its name in lower case, such as headers['x-priority'].",
+                      "type": "object"
+                    },
+                    "html_body": {
+                      "description": "Its HTML; empty for a plain-text email.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The email's ID in its folder, for Download attachments and Mark as read.",
+                      "type": "string"
+                    },
+                    "is_read": {
+                      "description": "Whether it's been read.",
+                      "type": "boolean"
+                    },
+                    "message_id": {
+                      "description": "The email's Message-ID header.",
+                      "type": "string"
+                    },
+                    "received_at": {
+                      "description": "When the mail server received it (UTC).",
+                      "type": "string"
+                    },
+                    "reply_body": {
+                      "description": "Its text without the quoted earlier emails.",
+                      "type": "string"
+                    },
+                    "reply_to": {
+                      "description": "The Reply-To addresses.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "snippet": {
+                      "description": "The start of its text.",
+                      "type": "string"
+                    },
+                    "subject": {
+                      "description": "The subject line.",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "The To addresses.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "mark_as_read": {
+      "description": "Mark an email as read, as opening it in a mail app would - such as at the end of a workflow that has dealt with it, so the people sharing the mailbox can see it is handled.",
+      "display_name": "Mark as read",
+      "display_str_template": "Mark an email as read.",
+      "handler": "actions.mark_as_read",
+      "id": "imap_mark_as_read",
+      "method": "POST",
+      "mock_response": {
+        "email_id": "4182",
+        "folder": "INBOX",
+        "is_read": true
+      },
+      "name": "mark_as_read",
+      "output_formatter": "actions.format_marked_read",
+      "parameters": [
+        {
+          "description": "The email: the email_id the New email trigger or Find emails gave, or its Message-ID, such as <abc123@example.com>.",
+          "display_name": "Email",
+          "name": "email_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The folder the email is in: the folder the trigger or Find emails gave. Leave blank for the inbox.",
+          "display_name": "Folder",
+          "dynamic_source": "folders",
+          "name": "folder",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/imap/mark-as-read",
+      "result_str_template": "Marked the email as read.",
+      "returns": {
+        "properties": {
+          "email_id": {
+            "description": "The email's ID in its folder.",
+            "type": "string"
+          },
+          "folder": {
+            "description": "The folder it's in.",
+            "type": "string"
+          },
+          "is_read": {
+            "description": "Always true.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    }
+  },
   "categories": [
     "Email"
   ],
-  "description": "Start a workflow when an email arrives in any mailbox - your own mail server, a web host's, Fastmail, iCloud, or a Gmail or Yahoo account with an app password - by connecting to it over IMAP, the way a mail app does.",
+  "description": "Start a workflow when an email arrives in any mailbox - your own mail server, a web host's, Fastmail, iCloud, or a Gmail or Yahoo account with an app password - and find emails, save their attachments and mark them read, by connecting to it over IMAP, the way a mail app does.",
   "display_name": "Email (IMAP)",
   "id": "imap",
   "logo": "https://www.lodol.com/app-icons/imap-icon.svg",
   "triggers": {
     "imap_new_email_trigger": {
-      "description": "Runs when a new email arrives in a mailbox Lodol watches over IMAP - the inbox unless you choose another folder - optionally only from one sender or domain, or with certain words in the subject.",
+      "description": "Runs when a new email arrives in a mailbox Lodol watches over IMAP - the inbox unless you choose another folder - optionally only from one sender or domain, to one address, with certain words in the subject, unread or with attachments.",
       "display_name": "New email (IMAP)",
       "id": "imap_new_email_trigger",
       "output": {
-        "attachment_names": "string",
+        "attachment_names": "The attached files' names, separated by commas. To read or forward the files, pass email_id and folder to \"Download attachments\".",
         "body": "string",
         "cc": "string",
         "date": "string",
@@ -23,6 +373,9 @@
         "from_address": "string",
         "from_name": "string",
         "has_attachments": "boolean",
+        "headers": "Beta. Every header, by its name in lower case, such as headers['list-unsubscribe'] or headers['x-priority']. A header that appears more than once has its values a line each.",
+        "html_body": "Beta. The email's HTML, as a mail app shows it, for a step that needs its formatting, links or tables. Empty for a plain-text email.",
+        "is_read": "Beta. Whether the email had already been read when it was picked up.",
         "message_id": "string",
         "received_at": "string",
         "reply_body": "string",
@@ -51,6 +404,27 @@
           "description": "The folder to watch. Leave blank for the inbox.",
           "display_name": "Folder",
           "name": "folder",
+          "required": false
+        },
+        {
+          "arg_index": 3,
+          "description": "Beta. Only trigger for emails sent to this address, in To or Cc, or to a whole domain written as @example.com - such as the invoices@ address that forwards into this mailbox. Leave blank for every recipient.",
+          "display_name": "To",
+          "name": "recipient",
+          "required": false
+        },
+        {
+          "arg_index": 4,
+          "description": "Beta. Enter yes to skip emails someone has already opened by the time they are picked up. Leave blank to trigger for every email.",
+          "display_name": "Only unread",
+          "name": "unread_only",
+          "required": false
+        },
+        {
+          "arg_index": 5,
+          "description": "Beta. Enter yes to only trigger for emails that have a file attached, such as an invoice or a CV. Leave blank to trigger for every email.",
+          "display_name": "Only with attachments",
+          "name": "only_with_attachments",
           "required": false
         }
       ]

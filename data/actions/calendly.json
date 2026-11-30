@@ -53,6 +53,114 @@
         "modify"
       ]
     },
+    "create_one_off_meeting": {
+      "description": "Beta. Make a booking link for one special meeting, with its own name, length and dates, without creating an event type. You host it, and it shows the times you're free.",
+      "display_name": "Create a one-off meeting link",
+      "display_str_template": "Create a one-off meeting link '{name}'.",
+      "handler": "actions.create_one_off_meeting",
+      "id": "calendly_create_one_off_meeting",
+      "method": "POST",
+      "mock_response": {
+        "duration": 45,
+        "name": "Kitchen remodel consultation",
+        "scheduling_url": "https://calendly.com/d/abc-123/kitchen-remodel-consultation",
+        "status": "success",
+        "uri": "https://api.calendly.com/event_types/ONEOFF1234567890"
+      },
+      "name": "create_one_off_meeting",
+      "output_formatter": "actions.format_create_one_off_meeting_output",
+      "parameters": [
+        {
+          "description": "Beta. What the meeting is called, up to 55 characters.",
+          "display_name": "Meeting name",
+          "examples": [
+            {
+              "label": "Example",
+              "value": "Kitchen remodel consultation"
+            }
+          ],
+          "name": "name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Beta. How long the meeting is, from 1 to 720 minutes.",
+          "display_name": "Length (minutes)",
+          "maximum": 720,
+          "minimum": 1,
+          "name": "duration_minutes",
+          "required": true,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Beta. How many days from now people can pick a time in. Defaults to 14. Ignored when you give dates below.",
+          "display_name": "Bookable for the next (days)",
+          "maximum": 365,
+          "minimum": 1,
+          "name": "days_ahead",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Beta. The first day people can book. Give it with Last day.",
+          "display_name": "First day",
+          "name": "start_date",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "Beta. The last day people can book.",
+          "display_name": "Last day",
+          "name": "end_date",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "Beta. Where it happens, shown to the person booking, such as an address or a phone number.",
+          "display_name": "Location",
+          "name": "location",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Beta. The meeting's time zone, such as America/New_York. Defaults to yours.",
+          "display_name": "Time zone",
+          "name": "timezone",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/calendly/create-one-off-meeting",
+      "result_str_template": "One-off meeting link created.",
+      "returns": {
+        "properties": {
+          "duration": {
+            "description": "Beta. Its length in minutes.",
+            "type": "number"
+          },
+          "name": {
+            "description": "Beta. The meeting's name.",
+            "type": "string"
+          },
+          "scheduling_url": {
+            "description": "Beta. The booking link to send to the person.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Beta. success once it's made.",
+            "type": "string"
+          },
+          "uri": {
+            "description": "Beta. Calendly's link to the one-off meeting's settings.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
     "create_scheduling_link": {
       "description": "Generate a scheduling link for a specific Calendly event type with optional invitee details.",
       "display_name": "Create a scheduling link",
@@ -245,6 +353,89 @@
           },
           "uri": {
             "description": "The event's link.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_available_times": {
+      "description": "Beta. Get the times still open on one of your event types between two moments (up to 31 days apart), each with a link that books that exact time.",
+      "display_name": "List open times",
+      "display_str_template": "List open times for an event type.",
+      "handler": "actions.list_available_times",
+      "id": "calendly_list_available_times",
+      "method": "POST",
+      "mock_response": {
+        "available_times": [
+          {
+            "scheduling_url": "https://calendly.com/acme/intro/2026-12-02T15:00:00Z",
+            "spots_left": 1,
+            "start_time": "2026-12-02T15:00:00Z"
+          }
+        ],
+        "count": 1,
+        "status": "success"
+      },
+      "name": "list_available_times",
+      "output_formatter": "actions.format_list_available_times_output",
+      "parameters": [
+        {
+          "description": "Beta. The event type's link, from List event types (uri).",
+          "display_name": "Event type",
+          "name": "event_type_uri",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Beta. The start of the search. It can't be in the past.",
+          "display_name": "From",
+          "name": "start_time",
+          "required": true,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "description": "Beta. The end of the search, less than 31 days after From.",
+          "display_name": "Until",
+          "name": "end_time",
+          "required": true,
+          "type": "ParameterType.DATETIME"
+        }
+      ],
+      "path": "/actions/library/calendly/list-available-times",
+      "result_str_template": "Found {calendly_list_available_times,count} open times.",
+      "returns": {
+        "properties": {
+          "available_times": {
+            "description": "Beta. The open times, earliest first.",
+            "items": {
+              "properties": {
+                "scheduling_url": {
+                  "description": "Beta. A link that books this slot.",
+                  "type": "string"
+                },
+                "spots_left": {
+                  "description": "Beta. How many more people can book it (1 unless it's a group event).",
+                  "type": "number"
+                },
+                "start_time": {
+                  "description": "Beta. When the slot starts, in UTC.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "Beta. How many open times were found.",
+            "type": "number"
+          },
+          "status": {
+            "description": "Beta. success once read.",
             "type": "string"
           }
         },
@@ -474,6 +665,184 @@
         "read"
       ]
     },
+    "list_routing_form_submissions": {
+      "description": "Beta. Get a routing form's latest submissions, newest first, with every answer.",
+      "display_name": "List routing form submissions",
+      "display_str_template": "List submissions of a routing form.",
+      "handler": "actions.list_routing_form_submissions",
+      "id": "calendly_list_routing_form_submissions",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "status": "success",
+        "submissions": [
+          {
+            "answers_text": "What do you need help with?: Bathroom remodel",
+            "booked_invitee_uri": "",
+            "questions_and_answers": [
+              {
+                "answer": "Bathroom remodel",
+                "question": "What do you need help with?"
+              }
+            ],
+            "result_type": "event_type",
+            "submitted_at": "2026-11-29T10:04:05Z",
+            "uri": "https://api.calendly.com/routing_form_submissions/SUB1234567890"
+          }
+        ]
+      },
+      "name": "list_routing_form_submissions",
+      "output_formatter": "actions.format_list_routing_form_submissions_output",
+      "parameters": [
+        {
+          "description": "Beta. The form's link, from List routing forms (uri).",
+          "display_name": "Routing form",
+          "name": "routing_form_uri",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": 20,
+          "description": "Beta. How many to return, from 1 to 100. Defaults to 20.",
+          "display_name": "Maximum submissions",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "max_results",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/calendly/list-routing-form-submissions",
+      "result_str_template": "Found {calendly_list_routing_form_submissions,count} submissions.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "Beta. How many submissions were returned.",
+            "type": "number"
+          },
+          "status": {
+            "description": "Beta. success once read.",
+            "type": "string"
+          },
+          "submissions": {
+            "description": "Beta. The submissions, newest first.",
+            "items": {
+              "properties": {
+                "answers_text": {
+                  "description": "Beta. Every answer as 'Question: answer' lines, ready for an email or note.",
+                  "type": "string"
+                },
+                "booked_invitee_uri": {
+                  "description": "Beta. The invitee's link when they went on to book. Empty when they didn't.",
+                  "type": "string"
+                },
+                "questions_and_answers": {
+                  "description": "Beta. Each question and the answer given.",
+                  "items": {
+                    "properties": {
+                      "answer": {
+                        "description": "Beta. The answer. Empty when skipped.",
+                        "type": "string"
+                      },
+                      "question": {
+                        "description": "Beta. The question.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "result_type": {
+                  "description": "Beta. Where the form sent them: event_type, external_url or custom_message.",
+                  "type": "string"
+                },
+                "submitted_at": {
+                  "description": "Beta. When it was sent, in UTC.",
+                  "type": "string"
+                },
+                "uri": {
+                  "description": "Beta. The submission's link.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_routing_forms": {
+      "description": "Beta. List your Calendly organization's routing forms.",
+      "display_name": "List routing forms",
+      "display_str_template": "List routing forms.",
+      "handler": "actions.list_routing_forms",
+      "id": "calendly_list_routing_forms",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "routing_forms": [
+          {
+            "name": "New client intake",
+            "question_count": 4,
+            "status": "published",
+            "uri": "https://api.calendly.com/routing_forms/FORM1234567890"
+          }
+        ],
+        "status": "success"
+      },
+      "name": "list_routing_forms",
+      "output_formatter": "actions.format_list_routing_forms_output",
+      "parameters": [],
+      "path": "/actions/library/calendly/list-routing-forms",
+      "result_str_template": "Found {calendly_list_routing_forms,count} routing forms.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "Beta. How many forms were found.",
+            "type": "number"
+          },
+          "routing_forms": {
+            "description": "Beta. The routing forms.",
+            "items": {
+              "properties": {
+                "name": {
+                  "description": "Beta. The form's name.",
+                  "type": "string"
+                },
+                "question_count": {
+                  "description": "Beta. How many questions it asks.",
+                  "type": "number"
+                },
+                "status": {
+                  "description": "Beta. draft or published.",
+                  "type": "string"
+                },
+                "uri": {
+                  "description": "Beta. The form's link, for List routing form submissions.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "Beta. success once read.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
     "list_scheduled_events": {
       "description": "List up to 100 of the connected Calendly user's scheduled events, the latest-starting first.",
       "display_name": "List scheduled events",
@@ -625,6 +994,52 @@
       },
       "scopes": [
         "modify"
+      ]
+    },
+    "undo_invitee_no_show": {
+      "description": "Beta. Take back marking an invitee as a no-show, for example when it was a mistake.",
+      "display_name": "Undo a no-show",
+      "display_str_template": "Undo a no-show.",
+      "handler": "actions.undo_invitee_no_show",
+      "id": "calendly_undo_invitee_no_show",
+      "method": "POST",
+      "mock_response": {
+        "no_show_uri": "https://api.calendly.com/invitee_no_shows/QRST1234567890",
+        "status": "success",
+        "undone": true
+      },
+      "name": "undo_invitee_no_show",
+      "output_formatter": "actions.format_undo_invitee_no_show_output",
+      "parameters": [
+        {
+          "description": "Beta. The no-show's link, as 'Mark an invitee as a no-show' gives it (no_show_uri).",
+          "display_name": "No-show",
+          "name": "no_show_uri",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/calendly/undo-invitee-no-show",
+      "result_str_template": "No-show undone.",
+      "returns": {
+        "properties": {
+          "no_show_uri": {
+            "description": "Beta. The no-show that was taken back.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Beta. success once undone.",
+            "type": "string"
+          },
+          "undone": {
+            "description": "Beta. True once Calendly has removed it.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
       ]
     }
   },
