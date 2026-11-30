@@ -1,0 +1,961 @@
+{
+  "actions": {
+    "add_to_group": {
+      "description": "Make a user (or a group) a member of a group. Someone already in it is left as they are, and the step carries on.",
+      "display_name": "Add to a group",
+      "display_str_template": "Add {member} to {group}.",
+      "handler": "actions.add_to_group",
+      "id": "ldap_add_to_group",
+      "method": "POST",
+      "mock_response": {
+        "added": true,
+        "attribute": "member",
+        "group": "CN=Sales,OU=Groups,DC=example,DC=com",
+        "member": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+      },
+      "name": "add_to_group",
+      "output_formatter": "actions.format_add_to_group",
+      "parameters": [
+        {
+          "description": "The group's DN, such as CN=Sales,OU=Groups,DC=example,DC=com.",
+          "display_name": "Group",
+          "examples": [
+            {
+              "label": "An Active Directory group",
+              "value": "CN=Sales,OU=Groups,DC=example,DC=com"
+            }
+          ],
+          "name": "group",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The DN of the user (or group) to add, such as CN=Ada Lovelace,OU=Staff,DC=example,DC=com. For a posixGroup, which lists user names, a user name such as alovelace works too.",
+          "display_name": "Member",
+          "examples": [
+            {
+              "label": "A user",
+              "value": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+            }
+          ],
+          "name": "member",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/ldap/add-to-group",
+      "result_str_template": "Added to {ldap_add_to_group,group}.",
+      "returns": {
+        "description": "The membership.",
+        "examples": [
+          {
+            "added": true,
+            "attribute": "member",
+            "group": "CN=Sales,OU=Groups,DC=example,DC=com",
+            "member": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+          }
+        ],
+        "properties": {
+          "added": {
+            "description": "True when the member was added; false when they were already in the group.",
+            "type": "boolean"
+          },
+          "attribute": {
+            "description": "Which attribute holds the group's members: member, uniqueMember or memberUid",
+            "type": "string"
+          },
+          "group": {
+            "description": "The group's DN",
+            "type": "string"
+          },
+          "member": {
+            "description": "The member as written to the group: a DN, or a user name for a posixGroup",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "create_entry": {
+      "description": "Add a user, group, OU or any other entry to the directory. In Active Directory a new user starts disabled with no password: follow with Set a password and Enable or disable an account.",
+      "display_name": "Create an entry",
+      "display_str_template": "Create {dn}.",
+      "handler": "actions.create_entry",
+      "id": "ldap_create_entry",
+      "method": "POST",
+      "mock_response": {
+        "created": true,
+        "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+      },
+      "name": "create_entry",
+      "output_formatter": "actions.format_create_entry",
+      "parameters": [
+        {
+          "description": "The new entry's DN: its name, then where it goes, such as CN=Ada Lovelace,OU=Staff,DC=example,DC=com. The OU it goes in must exist.",
+          "display_name": "DN",
+          "examples": [
+            {
+              "label": "An Active Directory user",
+              "value": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+            }
+          ],
+          "name": "dn",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "What kind of entry it is. For Active Directory: user, group or organizationalUnit. For OpenLDAP and FreeIPA people: inetOrgPerson; groups: groupOfNames.",
+          "display_name": "Object classes",
+          "examples": [
+            {
+              "label": "Active Directory user",
+              "value": "user"
+            },
+            {
+              "label": "OpenLDAP person",
+              "value": "inetOrgPerson"
+            },
+            {
+              "label": "Organizational unit",
+              "value": "organizationalUnit"
+            }
+          ],
+          "name": "object_classes",
+          "required": true,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "The entry's attributes and their values, such as sAMAccountName: alovelace, userPrincipalName: alovelace@example.com, givenName: Ada and sn: Lovelace. A list gives several values. The name in the DN is filled in for you. Passwords go in Set a password.",
+          "display_name": "Attributes",
+          "name": "attributes",
+          "object_key_name": "Attribute",
+          "required": false,
+          "type": "ParameterType.OBJECT"
+        },
+        {
+          "default": "fail",
+          "description": "What to do when there is already an entry at that DN: stop the workflow, or carry on without changing it, which suits a workflow that may run twice for the same person.",
+          "display_name": "If it already exists",
+          "more_options": true,
+          "name": "if_exists",
+          "options": [
+            {
+              "label": "Stop the workflow",
+              "value": "fail"
+            },
+            {
+              "label": "Carry on",
+              "value": "ignore"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/ldap/create-entry",
+      "result_str_template": "Created {ldap_create_entry,dn}.",
+      "returns": {
+        "description": "The entry created.",
+        "examples": [
+          {
+            "created": true,
+            "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+          }
+        ],
+        "properties": {
+          "created": {
+            "description": "True when it was created; false when one was already there and the step carried on.",
+            "type": "boolean"
+          },
+          "dn": {
+            "description": "The new entry's DN.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "delete_entry": {
+      "description": "Delete one entry, such as a leaver's account once it has been disabled for a while. An entry with others under it, such as an OU that isn't empty, is never deleted.",
+      "display_name": "Delete an entry",
+      "display_str_template": "Delete {dn}.",
+      "handler": "actions.delete_entry",
+      "id": "ldap_delete_entry",
+      "method": "POST",
+      "mock_response": {
+        "deleted": true,
+        "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+      },
+      "name": "delete_entry",
+      "output_formatter": "actions.format_delete_entry",
+      "parameters": [
+        {
+          "description": "The entry's DN (distinguished name): its full place in the directory, from itself up, such as CN=Ada Lovelace,OU=Staff,DC=example,DC=com. Find entries returns it as dn.",
+          "display_name": "DN",
+          "examples": [
+            {
+              "label": "An Active Directory user",
+              "value": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+            }
+          ],
+          "name": "dn",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "fail",
+          "description": "What to do when nothing is at that DN: stop the workflow, or carry on, which suits a cleanup step that may run more than once.",
+          "display_name": "If there is no such entry",
+          "name": "if_missing",
+          "options": [
+            {
+              "label": "Stop the workflow",
+              "value": "fail"
+            },
+            {
+              "label": "Carry on",
+              "value": "ignore"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/ldap/delete-entry",
+      "result_str_template": "Deleted {ldap_delete_entry,dn}.",
+      "returns": {
+        "description": "Whether the entry was deleted.",
+        "examples": [
+          {
+            "deleted": true,
+            "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+          },
+          {
+            "deleted": false,
+            "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+          }
+        ],
+        "properties": {
+          "deleted": {
+            "description": "True when it was deleted; false when there was nothing there and the step carried on.",
+            "type": "boolean"
+          },
+          "dn": {
+            "description": "The DN that was deleted.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "enable_or_disable_account": {
+      "description": "Turn an account's sign-in off when someone leaves, or on once a new starter's account is ready. Works with Active Directory, FreeIPA and 389 Directory Server; nothing else about the account changes.",
+      "display_name": "Enable or disable an account",
+      "display_str_template": "Enable or disable {dn}: {state}.",
+      "handler": "actions.enable_or_disable_account",
+      "id": "ldap_enable_or_disable_account",
+      "method": "POST",
+      "mock_response": {
+        "changed": true,
+        "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com",
+        "enabled": false
+      },
+      "name": "enable_or_disable_account",
+      "output_formatter": "actions.format_enable_or_disable_account",
+      "parameters": [
+        {
+          "description": "The account's DN, such as CN=Ada Lovelace,OU=Staff,DC=example,DC=com.",
+          "display_name": "DN",
+          "examples": [
+            {
+              "label": "An Active Directory user",
+              "value": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+            }
+          ],
+          "name": "dn",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Whether the account can sign in afterwards.",
+          "display_name": "State",
+          "name": "state",
+          "options": [
+            {
+              "label": "Disable the account",
+              "value": "disable"
+            },
+            {
+              "label": "Enable the account",
+              "value": "enable"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/ldap/enable-or-disable-account",
+      "result_str_template": "Account {ldap_enable_or_disable_account,dn} updated.",
+      "returns": {
+        "description": "The account's state now.",
+        "examples": [
+          {
+            "changed": true,
+            "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com",
+            "enabled": false
+          }
+        ],
+        "properties": {
+          "changed": {
+            "description": "False when it was already in that state and nothing was changed.",
+            "type": "boolean"
+          },
+          "dn": {
+            "description": "The account's DN.",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether the account can sign in now.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "find_entries": {
+      "description": "Search the directory for users, groups or anything else, by attribute values or an LDAP filter, such as everyone in Sales or the account with a given email address. Returns each entry with its DN and attributes, ready for a Repeat for each.",
+      "display_name": "Find entries",
+      "display_str_template": "Find directory entries.",
+      "handler": "actions.find_entries",
+      "id": "ldap_find_entries",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "entries": [
+          {
+            "attributes": {
+              "displayName": "Ada Lovelace",
+              "mail": "ada.lovelace@example.com",
+              "memberOf": [
+                "CN=Sales,OU=Groups,DC=example,DC=com",
+                "CN=All Staff,OU=Groups,DC=example,DC=com"
+              ],
+              "objectGUID": "5b2a3f9c-8d41-4e0b-9a77-2c1d0e6f4b13",
+              "objectSid": "S-1-5-21-3623811015-3361044348-30300820-1013",
+              "sAMAccountName": "alovelace"
+            },
+            "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+          }
+        ],
+        "filter": "(sAMAccountName=alovelace)",
+        "searched_from": "DC=example,DC=com",
+        "truncated": false
+      },
+      "name": "find_entries",
+      "output_formatter": "actions.format_find_entries",
+      "parameters": [
+        {
+          "description": "Find entries whose attributes have these values, such as sAMAccountName: alovelace or mail: an address from an earlier step. Every pair must match. Values are taken literally, so * is just a character, and case usually doesn't matter.",
+          "display_name": "Matching",
+          "name": "match",
+          "object_key_name": "Attribute",
+          "required": false,
+          "type": "ParameterType.OBJECT"
+        },
+        {
+          "description": "An LDAP filter, for searches Matching can't express, such as (&(objectClass=user)(department=Sales)) or (sAMAccountName=a*). Sent as written, so a value from an earlier step should go in Matching instead. With both, an entry must match both.",
+          "display_name": "Filter",
+          "examples": [
+            {
+              "label": "A user by username",
+              "value": "(sAMAccountName=alovelace)"
+            },
+            {
+              "label": "Active Directory users in Sales",
+              "value": "(&(objectClass=user)(department=Sales))"
+            }
+          ],
+          "name": "search_filter",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The DN to search from, such as OU=Staff,DC=example,DC=com. Leave empty to search from the connection's base DN.",
+          "display_name": "Start at",
+          "name": "search_base",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "subtree",
+          "description": "How far below Start at to look.",
+          "display_name": "Search",
+          "more_options": true,
+          "name": "scope",
+          "options": [
+            {
+              "label": "That entry and everything under it",
+              "value": "subtree"
+            },
+            {
+              "label": "Only the entries directly under it",
+              "value": "one"
+            },
+            {
+              "label": "Only that entry itself",
+              "value": "base"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which attributes to return, such as sAMAccountName, mail and memberOf. Leave empty for all of them. Add + for the directory's operational ones too (OpenLDAP keeps memberOf there).",
+          "display_name": "Attributes",
+          "examples": [
+            {
+              "label": "Active Directory basics",
+              "value": "sAMAccountName, mail, memberOf"
+            }
+          ],
+          "name": "attributes",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "default": 100,
+          "description": "The most entries to return, up to 1,000.",
+          "display_name": "Limit",
+          "maximum": 1000,
+          "minimum": 1,
+          "more_options": true,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/ldap/find-entries",
+      "result_str_template": "Found {ldap_find_entries,count} entries.",
+      "returns": {
+        "description": "The entries found, in the order the directory gave them.",
+        "examples": [
+          {
+            "count": 1,
+            "entries": [
+              {
+                "attributes": {
+                  "displayName": "Ada Lovelace",
+                  "mail": "ada.lovelace@example.com",
+                  "memberOf": [
+                    "CN=Sales,OU=Groups,DC=example,DC=com",
+                    "CN=All Staff,OU=Groups,DC=example,DC=com"
+                  ],
+                  "objectGUID": "5b2a3f9c-8d41-4e0b-9a77-2c1d0e6f4b13",
+                  "objectSid": "S-1-5-21-3623811015-3361044348-30300820-1013",
+                  "sAMAccountName": "alovelace"
+                },
+                "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+              }
+            ],
+            "filter": "(sAMAccountName=alovelace)",
+            "searched_from": "DC=example,DC=com",
+            "truncated": false
+          }
+        ],
+        "properties": {
+          "count": {
+            "description": "How many entries were found.",
+            "type": "integer"
+          },
+          "entries": {
+            "description": "Each entry found, with its dn and attributes.",
+            "items": {
+              "description": "One entry",
+              "properties": {
+                "attributes": {
+                  "description": "The entry's attributes by name. One value is text; several are a list, and attributes that hold lists (objectClass, member, memberOf, proxyAddresses) are always lists. objectGUID reads as a GUID, objectSid as S-1-5-..., other binary values as base64. An attribute asked for by name that the entry lacks is null (or an empty list).",
+                  "type": "object"
+                },
+                "dn": {
+                  "description": "The entry's DN",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "filter": {
+            "description": "The filter that was sent, Matching included.",
+            "type": "string"
+          },
+          "searched_from": {
+            "description": "The DN the search started at.",
+            "type": "string"
+          },
+          "truncated": {
+            "description": "True when there were more entries than Limit and only the first were returned.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_entry": {
+      "description": "Read one entry by its DN, such as a user's email address, groups and manager. Stops the workflow when there is no such entry; use Find entries to check whether one exists.",
+      "display_name": "Get an entry",
+      "display_str_template": "Get {dn}.",
+      "handler": "actions.get_entry",
+      "id": "ldap_get_entry",
+      "method": "POST",
+      "mock_response": {
+        "attributes": {
+          "displayName": "Ada Lovelace",
+          "mail": "ada.lovelace@example.com",
+          "memberOf": [
+            "CN=Sales,OU=Groups,DC=example,DC=com",
+            "CN=All Staff,OU=Groups,DC=example,DC=com"
+          ],
+          "objectGUID": "5b2a3f9c-8d41-4e0b-9a77-2c1d0e6f4b13",
+          "objectSid": "S-1-5-21-3623811015-3361044348-30300820-1013",
+          "sAMAccountName": "alovelace"
+        },
+        "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+      },
+      "name": "get_entry",
+      "output_formatter": "actions.format_get_entry",
+      "parameters": [
+        {
+          "description": "The entry's DN (distinguished name): its full place in the directory, from itself up, such as CN=Ada Lovelace,OU=Staff,DC=example,DC=com. Find entries returns it as dn.",
+          "display_name": "DN",
+          "examples": [
+            {
+              "label": "An Active Directory user",
+              "value": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+            }
+          ],
+          "name": "dn",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which attributes to return, such as sAMAccountName, mail and memberOf. Leave empty for all of them. Add + for the directory's operational ones too (OpenLDAP keeps memberOf there).",
+          "display_name": "Attributes",
+          "examples": [
+            {
+              "label": "Active Directory basics",
+              "value": "sAMAccountName, mail, memberOf"
+            }
+          ],
+          "name": "attributes",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/library/ldap/get-entry",
+      "result_str_template": "Read {ldap_get_entry,dn}.",
+      "returns": {
+        "description": "The entry.",
+        "examples": [
+          {
+            "attributes": {
+              "displayName": "Ada Lovelace",
+              "mail": "ada.lovelace@example.com",
+              "memberOf": [
+                "CN=Sales,OU=Groups,DC=example,DC=com",
+                "CN=All Staff,OU=Groups,DC=example,DC=com"
+              ],
+              "objectGUID": "5b2a3f9c-8d41-4e0b-9a77-2c1d0e6f4b13",
+              "objectSid": "S-1-5-21-3623811015-3361044348-30300820-1013",
+              "sAMAccountName": "alovelace"
+            },
+            "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+          }
+        ],
+        "properties": {
+          "attributes": {
+            "description": "The entry's attributes by name. One value is text; several are a list, and attributes that hold lists (objectClass, member, memberOf, proxyAddresses) are always lists. objectGUID reads as a GUID, objectSid as S-1-5-..., other binary values as base64. An attribute asked for by name that the entry lacks is null (or an empty list).",
+            "type": "object"
+          },
+          "dn": {
+            "description": "The entry's DN.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "remove_from_group": {
+      "description": "Take a user (or a group) out of a group. Someone who isn't in it is left as they are, and the step carries on.",
+      "display_name": "Remove from a group",
+      "display_str_template": "Remove {member} from {group}.",
+      "handler": "actions.remove_from_group",
+      "id": "ldap_remove_from_group",
+      "method": "POST",
+      "mock_response": {
+        "attribute": "member",
+        "group": "CN=Sales,OU=Groups,DC=example,DC=com",
+        "member": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com",
+        "removed": true
+      },
+      "name": "remove_from_group",
+      "output_formatter": "actions.format_remove_from_group",
+      "parameters": [
+        {
+          "description": "The group's DN, such as CN=Sales,OU=Groups,DC=example,DC=com.",
+          "display_name": "Group",
+          "examples": [
+            {
+              "label": "An Active Directory group",
+              "value": "CN=Sales,OU=Groups,DC=example,DC=com"
+            }
+          ],
+          "name": "group",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The DN of the user (or group) to remove, such as CN=Ada Lovelace,OU=Staff,DC=example,DC=com. For a posixGroup, a user name such as alovelace works too.",
+          "display_name": "Member",
+          "examples": [
+            {
+              "label": "A user",
+              "value": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+            }
+          ],
+          "name": "member",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/ldap/remove-from-group",
+      "result_str_template": "Removed from {ldap_remove_from_group,group}.",
+      "returns": {
+        "description": "The membership that was ended.",
+        "examples": [
+          {
+            "attribute": "member",
+            "group": "CN=Sales,OU=Groups,DC=example,DC=com",
+            "member": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com",
+            "removed": true
+          }
+        ],
+        "properties": {
+          "attribute": {
+            "description": "Which attribute holds the group's members: member, uniqueMember or memberUid",
+            "type": "string"
+          },
+          "group": {
+            "description": "The group's DN",
+            "type": "string"
+          },
+          "member": {
+            "description": "The member as written to the group: a DN, or a user name for a posixGroup",
+            "type": "string"
+          },
+          "removed": {
+            "description": "True when the member was removed; false when they weren't in the group.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "rename_entry": {
+      "description": "Give an entry a new name, move it to another OU, or both, such as moving a leaver's account to a Leavers OU. In Active Directory this changes the CN only, not the user's sign-in name.",
+      "display_name": "Rename or move an entry",
+      "display_str_template": "Rename or move {dn}.",
+      "handler": "actions.rename_entry",
+      "id": "ldap_rename_entry",
+      "method": "POST",
+      "mock_response": {
+        "dn": "CN=Ada Lovelace,OU=Leavers,DC=example,DC=com",
+        "previous_dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+      },
+      "name": "rename_entry",
+      "output_formatter": "actions.format_rename_entry",
+      "parameters": [
+        {
+          "description": "The entry's DN (distinguished name): its full place in the directory, from itself up, such as CN=Ada Lovelace,OU=Staff,DC=example,DC=com. Find entries returns it as dn.",
+          "display_name": "DN",
+          "examples": [
+            {
+              "label": "An Active Directory user",
+              "value": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+            }
+          ],
+          "name": "dn",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The entry's new name, such as Ada King, or with its attribute, such as CN=Ada King. Leave empty to keep it.",
+          "display_name": "New name",
+          "name": "new_name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The DN of the OU (or other entry) to move it under, such as OU=Leavers,DC=example,DC=com. Leave empty to keep it where it is.",
+          "display_name": "Move to",
+          "name": "new_parent",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/ldap/rename-entry",
+      "result_str_template": "Now at {ldap_rename_entry,dn}.",
+      "returns": {
+        "description": "Where the entry is now.",
+        "examples": [
+          {
+            "dn": "CN=Ada Lovelace,OU=Leavers,DC=example,DC=com",
+            "previous_dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+          }
+        ],
+        "properties": {
+          "dn": {
+            "description": "The entry's DN now.",
+            "type": "string"
+          },
+          "previous_dn": {
+            "description": "Its DN before.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "set_password": {
+      "description": "Set an account's password, such as a new starter's first one or a reset. Works over an encrypted connection only. The new password must meet the directory's password policy.",
+      "display_name": "Set a password",
+      "display_str_template": "Set the password of {dn}.",
+      "handler": "actions.set_password",
+      "id": "ldap_set_password",
+      "method": "POST",
+      "mock_response": {
+        "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com",
+        "method": "active_directory",
+        "must_change_at_next_sign_in": true
+      },
+      "name": "set_password",
+      "output_formatter": "actions.format_set_password",
+      "parameters": [
+        {
+          "description": "The account's DN, such as CN=Ada Lovelace,OU=Staff,DC=example,DC=com.",
+          "display_name": "DN",
+          "examples": [
+            {
+              "label": "An Active Directory user",
+              "value": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+            }
+          ],
+          "name": "dn",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The password to set. It isn't kept in the run's output.",
+          "display_name": "New password",
+          "name": "password",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": true,
+          "description": "Make the person choose their own password when they next sign in, so only they know it. On unless you turn it off, as in Active Directory's own Reset Password box. Active Directory only: other directories set the password without asking. Off, a pending request to change it is cleared.",
+          "display_name": "Ask for a new password at next sign-in",
+          "name": "must_change_at_next_sign_in",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        }
+      ],
+      "path": "/actions/library/ldap/set-password",
+      "result_str_template": "Password set for {ldap_set_password,dn}.",
+      "returns": {
+        "description": "The account whose password was set (never the password).",
+        "examples": [
+          {
+            "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com",
+            "method": "active_directory",
+            "must_change_at_next_sign_in": true
+          }
+        ],
+        "properties": {
+          "dn": {
+            "description": "The account's DN.",
+            "type": "string"
+          },
+          "method": {
+            "description": "How it was set: Active Directory's unicodePwd, or the standard password modify operation.",
+            "enum": [
+              "active_directory",
+              "password_modify"
+            ],
+            "type": "string"
+          },
+          "must_change_at_next_sign_in": {
+            "description": "Whether they'll be asked for a new password at their next sign-in.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "update_entry": {
+      "description": "Change an entry's attributes in one go, such as a user's title, department and manager. Values can also be added to or removed from a list, such as one of a user's proxyAddresses, and attributes cleared.",
+      "display_name": "Update an entry",
+      "display_str_template": "Update {dn}.",
+      "handler": "actions.update_entry",
+      "id": "ldap_update_entry",
+      "method": "POST",
+      "mock_response": {
+        "changed": [
+          "proxyAddresses",
+          "title"
+        ],
+        "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com",
+        "skipped": []
+      },
+      "name": "update_entry",
+      "output_formatter": "actions.format_update_entry",
+      "parameters": [
+        {
+          "description": "The entry's DN (distinguished name): its full place in the directory, from itself up, such as CN=Ada Lovelace,OU=Staff,DC=example,DC=com. Find entries returns it as dn.",
+          "display_name": "DN",
+          "examples": [
+            {
+              "label": "An Active Directory user",
+              "value": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com"
+            }
+          ],
+          "name": "dn",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Each attribute with its new value, replacing what is there, such as title: Engineer or manager: a manager's DN. A list gives several values; an empty value clears the attribute.",
+          "display_name": "Set these",
+          "name": "changes",
+          "object_key_name": "Attribute",
+          "required": false,
+          "type": "ParameterType.OBJECT"
+        },
+        {
+          "description": "Values to add, keeping those already there, such as proxyAddresses: smtp:ada@example.com. One already there is skipped.",
+          "display_name": "Add these values",
+          "more_options": true,
+          "name": "add_values",
+          "object_key_name": "Attribute",
+          "required": false,
+          "type": "ParameterType.OBJECT"
+        },
+        {
+          "description": "Values to take away, keeping the rest. One that isn't there is skipped.",
+          "display_name": "Remove these values",
+          "more_options": true,
+          "name": "remove_values",
+          "object_key_name": "Attribute",
+          "required": false,
+          "type": "ParameterType.OBJECT"
+        },
+        {
+          "description": "Attributes to empty completely, such as telephoneNumber.",
+          "display_name": "Clear these",
+          "more_options": true,
+          "name": "clear",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/library/ldap/update-entry",
+      "result_str_template": "Updated {ldap_update_entry,dn}.",
+      "returns": {
+        "description": "What was changed.",
+        "examples": [
+          {
+            "changed": [
+              "proxyAddresses",
+              "title"
+            ],
+            "dn": "CN=Ada Lovelace,OU=Staff,DC=example,DC=com",
+            "skipped": []
+          }
+        ],
+        "properties": {
+          "changed": {
+            "description": "The attributes that were changed.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "dn": {
+            "description": "The entry's DN.",
+            "type": "string"
+          },
+          "skipped": {
+            "description": "Values left alone because they were already there (to add) or not there (to remove), each with its attribute, value and reason.",
+            "items": {
+              "properties": {
+                "attribute": {
+                  "description": "The attribute",
+                  "type": "string"
+                },
+                "reason": {
+                  "description": "already there, or not there",
+                  "type": "string"
+                },
+                "value": {
+                  "description": "The value left alone",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    }
+  },
+  "categories": [
+    "Identity & Access"
+  ],
+  "description": "Find, create and update users and groups in a directory you run yourself, such as on-premises Active Directory, OpenLDAP or FreeIPA: onboard people with an account, password and groups, and offboard them by disabling and moving their account. For Microsoft Entra ID, Okta or JumpCloud's own users, use their integrations.",
+  "display_name": "LDAP",
+  "id": "ldap",
+  "logo": "https://www.lodol.com/app-icons/ldap-icon.svg",
+  "triggers": {}
+}
