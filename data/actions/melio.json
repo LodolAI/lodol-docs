@@ -1,0 +1,2784 @@
+{
+  "actions": {
+    "calculate_fees": {
+      "description": "Estimates the fees for a payment between two of the entity's accounts, without creating one. Fees depend on the originating account, the receiving account, the `deliveryPreference`, and the `amount`. All amounts are in minor units (cents). For a payment that converts currency this prices the fees only; use `POST /tools/fx-quote` for the exchange rate and the amount that would be debited.",
+      "display_name": "Calculate fees",
+      "display_str_template": "Calculate fees.",
+      "handler": "actions.calculate_fees",
+      "id": "melio_calculate_fees",
+      "method": "POST",
+      "mock_response": {
+        "data": []
+      },
+      "name": "calculate_fees",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "Choose the Melio entity for this step.",
+          "display_name": "Melio entity",
+          "dynamic_source": "entities",
+          "dynamic_source_allows_custom": true,
+          "name": "melio_entity_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Internal originating account id (acct_ ), the debit account",
+          "display_name": "Originating account",
+          "dynamic_source": "accounts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "melio_entity_id"
+          ],
+          "name": "originating_account_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "External receiving account id (acct_ ), the credit account",
+          "display_name": "Receiving account",
+          "dynamic_source": "accounts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "melio_entity_id"
+          ],
+          "name": "receiving_account_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Choose a delivery option supported by the receiving account.",
+          "display_name": "Delivery preference",
+          "name": "delivery_preference",
+          "options": [
+            {
+              "label": "Standard-ach",
+              "value": "standard-ach"
+            },
+            {
+              "label": "Same-day-ach",
+              "value": "same-day-ach"
+            },
+            {
+              "label": "Rtp",
+              "value": "rtp"
+            },
+            {
+              "label": "Standard-check",
+              "value": "standard-check"
+            },
+            {
+              "label": "Express-check",
+              "value": "express-check"
+            },
+            {
+              "label": "Overnight-check",
+              "value": "overnight-check"
+            },
+            {
+              "label": "Domestic-wire",
+              "value": "domestic-wire"
+            },
+            {
+              "label": "Instant-domestic-wire",
+              "value": "instant-domestic-wire"
+            },
+            {
+              "label": "Virtual-card",
+              "value": "virtual-card"
+            },
+            {
+              "label": "Instant-virtual-card",
+              "value": "instant-virtual-card"
+            },
+            {
+              "label": "Counterparty-choice",
+              "value": "counterparty-choice"
+            },
+            {
+              "label": "International-fx",
+              "value": "international-fx"
+            },
+            {
+              "label": "Fast-international-fx",
+              "value": "fast-international-fx"
+            },
+            {
+              "label": "International-gusd",
+              "value": "international-gusd"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Amount in the currency\u2019s smallest unit, such as cents for USD.",
+          "display_name": "Amount",
+          "name": "amount",
+          "required": true,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "default": "USD",
+          "description": "Must match the receiving account's currency, exactly as on `POST /payments`.",
+          "display_name": "Currency",
+          "name": "currency",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/melio/calculate-fees",
+      "result_str_template": "Calculate fees completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The response from Melio.",
+            "items": {
+              "description": "A single fee that would apply to the payment. All monetary values are minor units (cents).",
+              "properties": {
+                "amount": {
+                  "description": "The resolved fee for the requested payment amount, in minor units (cents). Absent only when the fee cannot be resolved without a per-payment quote (e.g. tiered pricing).",
+                  "type": "integer"
+                },
+                "chargeTo": {
+                  "description": "Which side of the payment the fee is levied on: the account originating the payment or the account receiving it. Works for both estimated (calculator) and applied (payment) fees.",
+                  "enum": [
+                    "originator",
+                    "receiver"
+                  ],
+                  "type": "string"
+                },
+                "fixed": {
+                  "description": "Present when the fee is a flat amount.",
+                  "properties": {
+                    "value": {
+                      "description": "Flat fee, minor units (cents)",
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "percent": {
+                  "description": "Present when the fee is a percentage of the payment amount.",
+                  "properties": {
+                    "max": {
+                      "description": "Maximum fee, minor units (cents)",
+                      "type": "integer"
+                    },
+                    "min": {
+                      "description": "Minimum fee, minor units (cents)",
+                      "type": "integer"
+                    },
+                    "rate": {
+                      "description": "Percentage rate (e.g. 2.9 = 2.9%)",
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": {
+                  "description": "What the fee is for. Delivery-method fees use the delivery preference they apply to (`standard-ach`, `same-day-ach`, `rtp`, `standard-check`, `express-check`, `overnight-check`, `domestic-wire`, `instant-domestic-wire`, `counterparty-choice`, `international-fx`, `fast-international-fx`, `international-gusd`); funding-source fees use the funding-source type (`card`).",
+                  "enum": [
+                    "standard-ach",
+                    "same-day-ach",
+                    "rtp",
+                    "standard-check",
+                    "express-check",
+                    "overnight-check",
+                    "domestic-wire",
+                    "instant-domestic-wire",
+                    "counterparty-choice",
+                    "international-fx",
+                    "fast-international-fx",
+                    "international-gusd",
+                    "card"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "chargeTo"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "check_fast_payment_eligibility": {
+      "description": "Checks which faster-than-standard delivery options a payment between two of the entity's accounts is eligible for, without creating one. Eligibility depends on the originating account, the receiving account, and the `amount` (minor units, cents). The response has one entry per fast option valid for the receiving account and the originating account's funding type, for example `same-day-ach` and `rtp` for ACH, or `express-check` and `overnight-check` for check. With a card originating account the collect is immediate, so `same-day-ach` and `insta",
+      "display_name": "Check fast payment eligibility",
+      "display_str_template": "Check fast payment eligibility.",
+      "handler": "actions.check_fast_payment_eligibility",
+      "id": "melio_check_fast_payment_eligibility",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "amount": 1,
+          "currency": "example",
+          "eligibilities": [],
+          "originatingAccountId": "example",
+          "receivingAccountId": "example"
+        }
+      },
+      "name": "check_fast_payment_eligibility",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "Choose the Melio entity for this step.",
+          "display_name": "Melio entity",
+          "dynamic_source": "entities",
+          "dynamic_source_allows_custom": true,
+          "name": "melio_entity_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Internal originating account id (acct_ ), the debit account",
+          "display_name": "Originating account",
+          "dynamic_source": "accounts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "melio_entity_id"
+          ],
+          "name": "originating_account_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "External receiving account id (acct_ ), the credit account",
+          "display_name": "Receiving account",
+          "dynamic_source": "accounts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "melio_entity_id"
+          ],
+          "name": "receiving_account_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Amount in the currency\u2019s smallest unit, such as cents for USD.",
+          "display_name": "Amount",
+          "name": "amount",
+          "required": true,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "default": "USD",
+          "description": "Currency.",
+          "display_name": "Currency",
+          "name": "currency",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/melio/check-fast-payment-eligibility",
+      "result_str_template": "Check fast payment eligibility completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The response from Melio.",
+            "properties": {
+              "amount": {
+                "description": "Echoes the requested payment amount, minor units (cents).",
+                "type": "integer"
+              },
+              "currency": {
+                "description": "Currency.",
+                "type": "string"
+              },
+              "eligibilities": {
+                "description": "One entry per fast delivery preference valid for the receiving external account and the originating account's funding type. Card-funded `same-day-ach` / `instant-domestic-wire` are always eligible \u2014 the collect is immediate, so no eligibility check applies. Empty when no fast variants are available for the combination (e.g. a card originating account with a virtual-card receiving account).",
+                "items": {
+                  "description": "Whether a single fast delivery preference is available for the prospective payment.",
+                  "properties": {
+                    "deliveryPreference": {
+                      "description": "A faster-than-standard delivery preference valid for the receiving external account and the originating account's funding type.",
+                      "enum": [
+                        "same-day-ach",
+                        "rtp",
+                        "express-check",
+                        "overnight-check",
+                        "instant-domestic-wire",
+                        "instant-virtual-card",
+                        "fast-international-fx"
+                      ],
+                      "type": "string"
+                    },
+                    "eligible": {
+                      "description": "True when this fast delivery preference can be used for the prospective payment. When false (including when eligibility cannot be determined), only the receiving rail's standard-speed preference should be used.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deliveryPreference",
+                    "eligible"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "originatingAccountId": {
+                "description": "OriginatingAccountId.",
+                "type": "string"
+              },
+              "receivingAccountId": {
+                "description": "ReceivingAccountId.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "originatingAccountId",
+              "receivingAccountId",
+              "amount",
+              "currency",
+              "eligibilities"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "estimate_delivery_dates": {
+      "description": "Estimates when a payment between two of the entity's accounts would be delivered, without creating one. The response has one estimate per delivery option valid for the receiving account and the originating account's funding type, for example `standard-ach`, `same-day-ach`, and `rtp` for ACH with a bank originating account, or `same-day-ach` and `rtp` with a card. `deductionDate` is the debit date used for the estimate (defaults to today); `amount` is in minor units (cents).",
+      "display_name": "Estimate delivery dates",
+      "display_str_template": "Estimate delivery dates.",
+      "handler": "actions.estimate_delivery_dates",
+      "id": "melio_estimate_delivery_dates",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "amount": 1,
+          "currency": "example",
+          "deductionDate": "example",
+          "estimates": [],
+          "originatingAccountId": "example",
+          "receivingAccountId": "example"
+        }
+      },
+      "name": "estimate_delivery_dates",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "Choose the Melio entity for this step.",
+          "display_name": "Melio entity",
+          "dynamic_source": "entities",
+          "dynamic_source_allows_custom": true,
+          "name": "melio_entity_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Internal originating account id (acct_ ), the debit account",
+          "display_name": "Originating account",
+          "dynamic_source": "accounts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "melio_entity_id"
+          ],
+          "name": "originating_account_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "External receiving account id (acct_ ), the credit account",
+          "display_name": "Receiving account",
+          "dynamic_source": "accounts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "melio_entity_id"
+          ],
+          "name": "receiving_account_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Amount in the currency\u2019s smallest unit, such as cents for USD.",
+          "display_name": "Amount",
+          "name": "amount",
+          "required": true,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The debit/schedule date the estimate is based on. Defaults to the current date when omitted.",
+          "display_name": "Deduction date",
+          "name": "deduction_date",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "default": "USD",
+          "description": "Currency.",
+          "display_name": "Currency",
+          "name": "currency",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/melio/estimate-delivery-dates",
+      "result_str_template": "Estimate delivery dates completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The response from Melio.",
+            "properties": {
+              "amount": {
+                "description": "Echoes the requested payment amount, minor units (cents).",
+                "type": "integer"
+              },
+              "currency": {
+                "description": "Currency.",
+                "type": "string"
+              },
+              "deductionDate": {
+                "description": "The debit/schedule date the estimates are based on.",
+                "format": "date",
+                "type": "string"
+              },
+              "estimates": {
+                "description": "One entry per delivery preference valid for the receiving external account. Empty when the rail has no valid preferences.",
+                "items": {
+                  "description": "The estimated delivery date for a single delivery preference.",
+                  "properties": {
+                    "deliveryDate": {
+                      "description": "The estimated date the funds would be delivered for this delivery preference. Absent when no date can be estimated for the preference.",
+                      "format": "date",
+                      "type": "string"
+                    },
+                    "deliveryPreference": {
+                      "description": "A delivery preference valid for the receiving external account and the originating account's funding type.",
+                      "enum": [
+                        "standard-ach",
+                        "same-day-ach",
+                        "rtp",
+                        "standard-check",
+                        "express-check",
+                        "overnight-check",
+                        "domestic-wire",
+                        "instant-domestic-wire",
+                        "virtual-card",
+                        "instant-virtual-card",
+                        "counterparty-choice",
+                        "international-fx",
+                        "fast-international-fx",
+                        "international-gusd"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "deliveryPreference"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "originatingAccountId": {
+                "description": "OriginatingAccountId.",
+                "type": "string"
+              },
+              "receivingAccountId": {
+                "description": "ReceivingAccountId.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "originatingAccountId",
+              "receivingAccountId",
+              "amount",
+              "currency",
+              "deductionDate",
+              "estimates"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_account": {
+      "description": "Returns a single account. If it's an internal Plaid account that isn't yet verified, its verification status is refreshed from Plaid before the response is returned.",
+      "display_name": "Get account",
+      "display_str_template": "Get account.",
+      "handler": "actions.get_account",
+      "id": "melio_get_account",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "bankAccount": {
+            "accountNumberLast4": "example",
+            "accountType": "checking",
+            "routingNumber": "example"
+          },
+          "card": {
+            "expiration": "example",
+            "lastFourDigits": "example",
+            "network": "example"
+          },
+          "counterPartyEmail": "example",
+          "counterPartyName": "example",
+          "createdAt": "example",
+          "domesticWire": {
+            "accountNumberLast4": "example",
+            "address": {
+              "aptNumber": "example",
+              "city": "example",
+              "countryCode": "example",
+              "line1": "example",
+              "line2": "example",
+              "postalCode": "example",
+              "state": "example"
+            },
+            "routingNumber": "example"
+          },
+          "externalId": "example",
+          "id": "example",
+          "internationalFx": {
+            "accountIdentifierLast4": "example",
+            "address": {
+              "aptNumber": "example",
+              "city": "example",
+              "countryCode": "example",
+              "line1": "example",
+              "line2": "example",
+              "postalCode": "example",
+              "state": "example"
+            },
+            "bankCountryCode": "example",
+            "bankName": "example",
+            "currency": "example"
+          },
+          "internationalGusd": {
+            "walletAddressLast4": "example"
+          },
+          "isVerified": false,
+          "metadata": {},
+          "nickname": "example",
+          "ownershipType": "internal",
+          "paperCheck": {
+            "address": {
+              "aptNumber": "example",
+              "city": "example",
+              "countryCode": "example",
+              "line1": "example",
+              "line2": "example",
+              "postalCode": "example",
+              "state": "example"
+            },
+            "printName": "example"
+          },
+          "type": "ach",
+          "updatedAt": "example"
+        }
+      },
+      "name": "get_account",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "Choose the Melio entity for this step.",
+          "display_name": "Melio entity",
+          "dynamic_source": "entities",
+          "dynamic_source_allows_custom": true,
+          "name": "melio_entity_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Choose a record from the connected account.",
+          "display_name": "Account",
+          "dynamic_source": "accounts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "melio_entity_id"
+          ],
+          "name": "account_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/melio/get-account",
+      "result_str_template": "Get account completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The response from Melio.",
+            "properties": {
+              "bankAccount": {
+                "description": "Present when type=ach.",
+                "properties": {
+                  "accountNumberLast4": {
+                    "description": "AccountNumberLast4.",
+                    "type": "string"
+                  },
+                  "accountType": {
+                    "description": "AccountType.",
+                    "enum": [
+                      "checking",
+                      "savings"
+                    ],
+                    "type": "string"
+                  },
+                  "routingNumber": {
+                    "description": "RoutingNumber.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "card": {
+                "description": "Present when type=card.",
+                "properties": {
+                  "expiration": {
+                    "description": "MM/YY",
+                    "type": "string"
+                  },
+                  "lastFourDigits": {
+                    "description": "LastFourDigits.",
+                    "type": "string"
+                  },
+                  "network": {
+                    "description": "Network.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "counterPartyEmail": {
+                "description": "Counterparty (payee) email. Present for external accounts.",
+                "type": "string"
+              },
+              "counterPartyName": {
+                "description": "Present for external accounts.",
+                "type": "string"
+              },
+              "createdAt": {
+                "description": "CreatedAt.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "domesticWire": {
+                "description": "Present when type=domestic-wire.",
+                "properties": {
+                  "accountNumberLast4": {
+                    "description": "AccountNumberLast4.",
+                    "type": "string"
+                  },
+                  "address": {
+                    "description": "Address as returned in responses; fields may be absent when the stored record is incomplete.",
+                    "properties": {
+                      "aptNumber": {
+                        "description": "AptNumber.",
+                        "type": "string"
+                      },
+                      "city": {
+                        "description": "City.",
+                        "type": "string"
+                      },
+                      "countryCode": {
+                        "description": "CountryCode.",
+                        "type": "string"
+                      },
+                      "line1": {
+                        "description": "Line1.",
+                        "type": "string"
+                      },
+                      "line2": {
+                        "description": "Line2.",
+                        "type": "string"
+                      },
+                      "postalCode": {
+                        "description": "PostalCode.",
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "State.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "routingNumber": {
+                    "description": "ABA routing number of the receiving bank",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "externalId": {
+                "description": "Your own unique identifier for the resource. Unique per partner per resource type (reusing one returns 409 DUPLICATE_EXTERNAL_ID). Distinct from the Idempotency-Key header, which dedupes the request rather than identifying the resource.",
+                "maxLength": 255,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              "id": {
+                "description": "Opaque account id (acct_ )",
+                "type": "string"
+              },
+              "internationalFx": {
+                "description": "Present when type=international-fx. The submitted bank identifiers are stored encrypted, so only the last four characters are returned.",
+                "properties": {
+                  "accountIdentifierLast4": {
+                    "description": "Last four characters of the IBAN or account number on file.",
+                    "type": "string"
+                  },
+                  "address": {
+                    "description": "Address as returned in responses; fields may be absent when the stored record is incomplete.",
+                    "properties": {
+                      "aptNumber": {
+                        "description": "AptNumber.",
+                        "type": "string"
+                      },
+                      "city": {
+                        "description": "City.",
+                        "type": "string"
+                      },
+                      "countryCode": {
+                        "description": "CountryCode.",
+                        "type": "string"
+                      },
+                      "line1": {
+                        "description": "Line1.",
+                        "type": "string"
+                      },
+                      "line2": {
+                        "description": "Line2.",
+                        "type": "string"
+                      },
+                      "postalCode": {
+                        "description": "PostalCode.",
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "State.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "bankCountryCode": {
+                    "description": "BankCountryCode.",
+                    "type": "string"
+                  },
+                  "bankName": {
+                    "description": "BankName.",
+                    "type": "string"
+                  },
+                  "currency": {
+                    "description": "ISO 4217 code the counterparty is paid in",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "internationalGusd": {
+                "description": "Present when type=international-gusd.",
+                "properties": {
+                  "walletAddressLast4": {
+                    "description": "Last four characters of the wallet address",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "isVerified": {
+                "description": "Present for internal accounts. For ach, `false` while micro-deposit verification is outstanding and `true` once it completes. Absent for external accounts, where verification does not apply.",
+                "type": "boolean"
+              },
+              "metadata": {
+                "description": "Free-form string key/value pairs stored and returned verbatim, never interpreted by Melio. Up to 500 keys; each key 1 to 40 chars and may not contain square brackets (`[` `]`, reserved for the `metadata[key]` filter); value \u2264100 chars. The whole object must serialize to at most 128KB of JSON. Filterable via `metadata[key]`.",
+                "type": "object"
+              },
+              "nickname": {
+                "description": "Present for internal accounts.",
+                "type": "string"
+              },
+              "ownershipType": {
+                "description": "OwnershipType.",
+                "enum": [
+                  "internal",
+                  "external"
+                ],
+                "type": "string"
+              },
+              "paperCheck": {
+                "description": "Present when type=check.",
+                "properties": {
+                  "address": {
+                    "description": "Address as returned in responses; fields may be absent when the stored record is incomplete.",
+                    "properties": {
+                      "aptNumber": {
+                        "description": "AptNumber.",
+                        "type": "string"
+                      },
+                      "city": {
+                        "description": "City.",
+                        "type": "string"
+                      },
+                      "countryCode": {
+                        "description": "CountryCode.",
+                        "type": "string"
+                      },
+                      "line1": {
+                        "description": "Line1.",
+                        "type": "string"
+                      },
+                      "line2": {
+                        "description": "Line2.",
+                        "type": "string"
+                      },
+                      "postalCode": {
+                        "description": "PostalCode.",
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "State.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "printName": {
+                    "description": "PrintName.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": {
+                "description": "Plaid-backed internal accounts are returned as ach.",
+                "enum": [
+                  "ach",
+                  "check",
+                  "card",
+                  "domestic-wire",
+                  "virtual-card",
+                  "counterparty-choice",
+                  "international-fx",
+                  "international-gusd"
+                ],
+                "type": "string"
+              },
+              "updatedAt": {
+                "description": "UpdatedAt.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_account_setup_link": {
+      "description": "Returns a short-lived link you hand to the entity. Opening it takes them to a Melio-hosted page that runs the Plaid or card flow and adds the internal account for them, so bank and card details never pass through your servers. Authenticate with your api-key.",
+      "display_name": "Get account setup link",
+      "display_str_template": "Get account setup link.",
+      "handler": "actions.get_account_setup_link",
+      "id": "melio_get_account_setup_link",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "data": {
+            "expiration": "example",
+            "url": "example"
+          }
+        }
+      },
+      "name": "get_account_setup_link",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "Choose the Melio entity for this step.",
+          "display_name": "Melio entity",
+          "dynamic_source": "entities",
+          "dynamic_source_allows_custom": true,
+          "name": "melio_entity_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Type.",
+          "display_name": "Type",
+          "name": "type",
+          "options": [
+            {
+              "label": "Plaid",
+              "value": "plaid"
+            },
+            {
+              "label": "Card",
+              "value": "card"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Your own unique identifier for the account. When set, the account created through this link is pinned to this externalId; the submitter cannot supply a different one.",
+          "display_name": "External ID",
+          "name": "external_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/melio/get-account-setup-link",
+      "result_str_template": "Get account setup link completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The response from Melio.",
+            "properties": {
+              "data": {
+                "description": "Data.",
+                "properties": {
+                  "expiration": {
+                    "description": "Expiration.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "url": {
+                    "description": "Melio-hosted URL the entity opens to add the account. It embeds a short-lived session token, so do not log or share it.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "get_account_verification_link": {
+      "description": "For an unverified internal Plaid account, returns a short-lived link you hand to the entity. Opening it takes them to a Melio-hosted page where they complete same-day micro-deposit verification in Plaid. Authenticate with your api-key.",
+      "display_name": "Get account verification link",
+      "display_str_template": "Get account verification link.",
+      "handler": "actions.get_account_verification_link",
+      "id": "melio_get_account_verification_link",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "data": {
+            "expiration": "example",
+            "url": "example"
+          }
+        }
+      },
+      "name": "get_account_verification_link",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "Choose the Melio entity for this step.",
+          "display_name": "Melio entity",
+          "dynamic_source": "entities",
+          "dynamic_source_allows_custom": true,
+          "name": "melio_entity_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Choose a record from the connected account.",
+          "display_name": "Account",
+          "dynamic_source": "accounts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "melio_entity_id"
+          ],
+          "name": "account_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/melio/get-account-verification-link",
+      "result_str_template": "Get account verification link completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The response from Melio.",
+            "properties": {
+              "data": {
+                "description": "Data.",
+                "properties": {
+                  "expiration": {
+                    "description": "Expiration.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "url": {
+                    "description": "Melio-hosted URL the entity opens to add the account. It embeds a short-lived session token, so do not log or share it.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "get_entity": {
+      "description": "Get entity.",
+      "display_name": "Get entity",
+      "display_str_template": "Get entity {entity_id}.",
+      "handler": "actions.get_entity",
+      "id": "melio_get_entity",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "address": {
+            "aptNumber": "example",
+            "city": "example",
+            "countryCode": "example",
+            "line1": "example",
+            "line2": "example",
+            "postalCode": "example",
+            "state": "example"
+          },
+          "businessType": "example",
+          "contact": {
+            "firstName": "example",
+            "lastName": "example"
+          },
+          "createdAt": "example",
+          "description": "example",
+          "externalId": "example",
+          "id": "example",
+          "industry": {
+            "naicsCode": "example",
+            "name": "example"
+          },
+          "legalAddress": {
+            "aptNumber": "example",
+            "city": "example",
+            "countryCode": "example",
+            "line1": "example",
+            "line2": "example",
+            "postalCode": "example",
+            "state": "example"
+          },
+          "legalName": "example",
+          "metadata": {},
+          "name": "example",
+          "owner": {
+            "email": "example",
+            "firstName": "example",
+            "lastName": "example"
+          },
+          "phoneNumber": "example",
+          "taxInfo": {
+            "identifierLast4": "example",
+            "type": "ein"
+          },
+          "termsAcceptance": {
+            "acceptedAt": "example"
+          },
+          "type": "business",
+          "updatedAt": "example",
+          "website": "example"
+        }
+      },
+      "name": "get_entity",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "An entity id (ent_ ) or the sentinel `me` (the partner's sole entity).",
+          "display_name": "Entity",
+          "dynamic_source": "entities",
+          "dynamic_source_allows_custom": true,
+          "name": "entity_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/melio/get-entity",
+      "result_str_template": "Get entity completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The response from Melio.",
+            "properties": {
+              "address": {
+                "description": "Address as returned in responses; fields may be absent when the stored record is incomplete.",
+                "properties": {
+                  "aptNumber": {
+                    "description": "AptNumber.",
+                    "type": "string"
+                  },
+                  "city": {
+                    "description": "City.",
+                    "type": "string"
+                  },
+                  "countryCode": {
+                    "description": "CountryCode.",
+                    "type": "string"
+                  },
+                  "line1": {
+                    "description": "Line1.",
+                    "type": "string"
+                  },
+                  "line2": {
+                    "description": "Line2.",
+                    "type": "string"
+                  },
+                  "postalCode": {
+                    "description": "PostalCode.",
+                    "type": "string"
+                  },
+                  "state": {
+                    "description": "State.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "businessType": {
+                "description": "BusinessType.",
+                "type": "string"
+              },
+              "contact": {
+                "description": "Contact as returned in responses; fields may be absent when the stored record is incomplete.",
+                "properties": {
+                  "firstName": {
+                    "description": "FirstName.",
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "description": "LastName.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "createdAt": {
+                "description": "CreatedAt.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "description": {
+                "description": "Description.",
+                "type": "string"
+              },
+              "externalId": {
+                "description": "ExternalId.",
+                "type": "string"
+              },
+              "id": {
+                "description": "Opaque entity id (ent_ )",
+                "type": "string"
+              },
+              "industry": {
+                "description": "Industry.",
+                "properties": {
+                  "naicsCode": {
+                    "description": "NAICS industry classification code (digits).",
+                    "pattern": "^[0-9]+$",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Name.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "naicsCode"
+                ],
+                "type": "object"
+              },
+              "legalAddress": {
+                "description": "Address as returned in responses; fields may be absent when the stored record is incomplete.",
+                "properties": {
+                  "aptNumber": {
+                    "description": "AptNumber.",
+                    "type": "string"
+                  },
+                  "city": {
+                    "description": "City.",
+                    "type": "string"
+                  },
+                  "countryCode": {
+                    "description": "CountryCode.",
+                    "type": "string"
+                  },
+                  "line1": {
+                    "description": "Line1.",
+                    "type": "string"
+                  },
+                  "line2": {
+                    "description": "Line2.",
+                    "type": "string"
+                  },
+                  "postalCode": {
+                    "description": "PostalCode.",
+                    "type": "string"
+                  },
+                  "state": {
+                    "description": "State.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "legalName": {
+                "description": "LegalName.",
+                "type": "string"
+              },
+              "metadata": {
+                "description": "Free-form string key/value pairs stored and returned verbatim, never interpreted by Melio. Up to 500 keys; each key 1 to 40 chars and may not contain square brackets (`[` `]`, reserved for the `metadata[key]` filter); value \u2264100 chars. The whole object must serialize to at most 128KB of JSON. Filterable via `metadata[key]`.",
+                "type": "object"
+              },
+              "name": {
+                "description": "Name.",
+                "type": "string"
+              },
+              "owner": {
+                "description": "Owner.",
+                "properties": {
+                  "email": {
+                    "description": "Email.",
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "description": "FirstName.",
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "description": "LastName.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "phoneNumber": {
+                "description": "PhoneNumber.",
+                "type": "string"
+              },
+              "taxInfo": {
+                "description": "TaxInfo.",
+                "properties": {
+                  "identifierLast4": {
+                    "description": "IdentifierLast4.",
+                    "type": "string"
+                  },
+                  "type": {
+                    "description": "Type.",
+                    "enum": [
+                      "ein",
+                      "ssn",
+                      "itin"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "termsAcceptance": {
+                "description": "The terms of service acceptance on file for this business. Absent when none has been recorded.",
+                "properties": {
+                  "acceptedAt": {
+                    "description": "AcceptedAt.",
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": {
+                "description": "Type.",
+                "enum": [
+                  "business"
+                ],
+                "type": "string"
+              },
+              "updatedAt": {
+                "description": "UpdatedAt.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "website": {
+                "description": "Website.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "type"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_limitations": {
+      "description": "Returns the entity's per-operation capabilities. Each operation (named `resource.subtype:action`) is either allowed or, if not, lists the reasons why (for example, missing information). Only write operations can be limited; read operations are always allowed and are not listed.",
+      "display_name": "Get limitations",
+      "display_str_template": "Get limitations.",
+      "handler": "actions.get_limitations",
+      "id": "melio_get_limitations",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "capabilities": []
+        }
+      },
+      "name": "get_limitations",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "Choose the Melio entity for this step.",
+          "display_name": "Melio entity",
+          "dynamic_source": "entities",
+          "dynamic_source_allows_custom": true,
+          "name": "melio_entity_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/melio/get-limitations",
+      "result_str_template": "Get limitations completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The business's per-operation capabilities. Every entry reports whether a write operation (create/update/delete) is allowed today and, if not, why. Only limitable operations are listed; read operations are always allowed and never appear. New operations will be added over time.",
+            "properties": {
+              "capabilities": {
+                "description": "Capabilities.",
+                "items": {
+                  "description": "A single operation, gated by `allowed`.",
+                  "properties": {
+                    "allowed": {
+                      "description": "Whether the business may perform this operation today.",
+                      "type": "boolean"
+                    },
+                    "operation": {
+                      "description": "The operation a capability gates, named inline as `resource.subtype:action`. `write` covers create, update and delete; only write operations can be limited. Read operations are always allowed and are never listed. New operations will be added to this enum over time; treat unknown values leniently. `payment.domestic:write` and `payment.international:write` are decided independently \u2014 which one applies to a payment is determined by the receiving account's rail, so a business may be able to pay domestically while being blocked internationally, or ",
+                      "enum": [
+                        "payment.domestic:write",
+                        "payment.international:write",
+                        "account.internal:write",
+                        "account.external:write"
+                      ],
+                      "type": "string"
+                    },
+                    "reasons": {
+                      "description": "The reasons this operation is not allowed. Empty when `allowed` is true.",
+                      "items": {
+                        "description": "An entry from the response.",
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "operation",
+                    "allowed",
+                    "reasons"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "capabilities"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_payment": {
+      "description": "Returns a single payment by its Melio id (`pay_ `). To look one up by your own identifier instead, list payments with `?externalId=`.",
+      "display_name": "Get payment",
+      "display_str_template": "Get payment.",
+      "handler": "actions.get_payment",
+      "id": "melio_get_payment",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "amount": 1,
+          "createdAt": "example",
+          "currency": "example",
+          "deductionDate": "example",
+          "deliveryDate": "example",
+          "deliveryPreference": "standard-ach",
+          "externalId": "example",
+          "failureReason": {
+            "code": "R01_INSUFFICIENT_FUNDS",
+            "message": "example",
+            "type": "failed-to-collect"
+          },
+          "fees": [],
+          "id": "example",
+          "metadata": {},
+          "noteToRecipient": "example",
+          "noteToSelf": "example",
+          "originatingAccountId": "example",
+          "receiverUpgrade": {
+            "upgradedFromDeliveryPreference": "standard-ach",
+            "upgradedFromReceivingAccountId": "example"
+          },
+          "receivingAccountId": "example",
+          "status": "scheduled",
+          "tracking": "example",
+          "updatedAt": "example"
+        }
+      },
+      "name": "get_payment",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "Choose the Melio entity for this step.",
+          "display_name": "Melio entity",
+          "dynamic_source": "entities",
+          "dynamic_source_allows_custom": true,
+          "name": "melio_entity_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Choose a record from the connected account.",
+          "display_name": "Payment",
+          "dynamic_source": "payments",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "melio_entity_id"
+          ],
+          "name": "payment_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/melio/get-payment",
+      "result_str_template": "Get payment completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The response from Melio.",
+            "properties": {
+              "amount": {
+                "description": "Amount.",
+                "type": "integer"
+              },
+              "createdAt": {
+                "description": "CreatedAt.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "currency": {
+                "description": "Currency.",
+                "type": "string"
+              },
+              "deductionDate": {
+                "description": "DeductionDate.",
+                "format": "date",
+                "type": "string"
+              },
+              "deliveryDate": {
+                "description": "DeliveryDate.",
+                "format": "date",
+                "type": "string"
+              },
+              "deliveryPreference": {
+                "description": "Effective delivery preference. Reflects the faster variant when one was applied, otherwise the receiving rail's normal-speed value. Card-funded ACH and wire payments always report the fast name (`same-day-ach` / `instant-domestic-wire`) \u2014 a card collect is immediate, so those payments deliver at the fast speed.",
+                "enum": [
+                  "standard-ach",
+                  "same-day-ach",
+                  "rtp",
+                  "standard-check",
+                  "express-check",
+                  "overnight-check",
+                  "domestic-wire",
+                  "instant-domestic-wire",
+                  "virtual-card",
+                  "instant-virtual-card",
+                  "counterparty-choice",
+                  "international-fx",
+                  "fast-international-fx",
+                  "international-gusd"
+                ],
+                "type": "string"
+              },
+              "externalId": {
+                "description": "Your own unique identifier for the resource. Unique per partner per resource type (reusing one returns 409 DUPLICATE_EXTERNAL_ID). Distinct from the Idempotency-Key header, which dedupes the request rather than identifying the resource.",
+                "maxLength": 255,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              "failureReason": {
+                "description": "Why a payment failed. Present only when `status` is `failed`, and absent otherwise. Codes are named after the industry code that produced them - the NACHA return code for an ACH return (`R02_ACCOUNT_CLOSED`), `CARD_` for an ISO 8583 card decline - so a code can be matched against a bank return without a translation table. Failures with no industry code behind them (a returned check, a risk decision) carry a descriptive name instead. `type` says which leg of the payment failed, so the same code serves both legs: `R02_ACCOUNT_CLOSED` under `faile",
+                "example": {
+                  "code": "R01_INSUFFICIENT_FUNDS",
+                  "message": "The account had insufficient funds to cover the payment.",
+                  "type": "failed-to-collect"
+                },
+                "properties": {
+                  "code": {
+                    "description": "Stable, machine-readable failure code, named after the industry code behind it. **NACHA return codes** (`R##_*`) can appear under `failed-to-collect` or `failed-to-deliver`; `type` says which account the code refers to. **Card declines** (`CARD_*`) are ISO 8583 issuer responses and appear only under `failed-to-collect`, since only the payer funds a payment with a card. **Delivery outcomes** (`CHECK_RETURNED`, `VIRTUAL_CARD_EXPIRED`, `CANCELED_BY_RECIPIENT`, `RECIPIENT_DETAILS_NOT_PROVIDED`) have no industry code behind them and appear only unde",
+                    "enum": [
+                      "R01_INSUFFICIENT_FUNDS",
+                      "R02_ACCOUNT_CLOSED",
+                      "R03_NO_ACCOUNT",
+                      "R04_INVALID_ACCOUNT_NUMBER",
+                      "R05_UNAUTHORIZED_DEBIT",
+                      "R08_PAYMENT_STOPPED",
+                      "R09_UNCOLLECTED_FUNDS",
+                      "R10_NOT_AUTHORIZED",
+                      "R13_INVALID_ROUTING_NUMBER",
+                      "R16_ACCOUNT_FROZEN",
+                      "R20_NON_TRANSACTION_ACCOUNT",
+                      "R23_CREDIT_REFUSED",
+                      "R29_CORPORATE_NOT_AUTHORIZED",
+                      "R84_CREDIT_EXCEPTION",
+                      "CARD_DO_NOT_HONOR",
+                      "CARD_INVALID_TRANSACTION",
+                      "CARD_INSUFFICIENT_FUNDS",
+                      "CARD_LIMIT_EXCEEDED",
+                      "CARD_BALANCE_UNAVAILABLE",
+                      "CHECK_RETURNED",
+                      "VIRTUAL_CARD_EXPIRED",
+                      "CANCELED_BY_RECIPIENT",
+                      "RECIPIENT_DETAILS_NOT_PROVIDED",
+                      "VERIFICATION_FAILED",
+                      "UNSUPPORTED_BUSINESS_TYPE",
+                      "UNSUPPORTED_LOCATION",
+                      "PAYMENT_NOT_ALLOWED",
+                      "DUPLICATE_PAYMENT_DETECTED",
+                      "RISK_DECLINED",
+                      "COLLECTION_FAILED",
+                      "DELIVERY_FAILED"
+                    ],
+                    "type": "string"
+                  },
+                  "message": {
+                    "description": "Human-readable explanation of the failure. Display-only; do not match on it.",
+                    "type": "string"
+                  },
+                  "type": {
+                    "description": "Which leg of the payment failed. `failed-to-collect` - the funds could not be debited from the originating account, so no money left the payer. Typically fixable by the payer (top up the account, fix the bank details) and then re-creating the payment. `failed-to-deliver` - the funds were collected but could not be credited to the receiving account, and are returned to the payer. Usually needs corrected recipient details before re-creating the payment. `risk-declined` - the payment was declined in review before any money moved.",
+                    "enum": [
+                      "failed-to-collect",
+                      "failed-to-deliver",
+                      "risk-declined"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type",
+                  "code",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "fees": {
+                "description": "The fees charged for this payment. Includes both the originator-side and receiver-side fees; use `chargeTo` on each item to tell them apart. Always present \u2014 an empty array when no fees have been recorded yet (e.g. a freshly created payment). Receiver-side fees appear when the receiver upgraded the payment (see `receiverUpgrade`): `rtp` and `same-day-ach` are netted \u2014 deducted from the amount the receiver is paid. An `instant-virtual-card` upgrade carries no fee.",
+                "items": {
+                  "description": "A single fee charged for a payment. Shares the `Fee` shape used by the fee calculator (`type`, `chargeTo`, `fixed`/`percent`, `amount`, all monetary values in minor units), and adds `status`, which only applies once a fee has actually been applied to a payment.",
+                  "properties": {
+                    "amount": {
+                      "description": "The resolved fee for the requested payment amount, in minor units (cents). Absent only when the fee cannot be resolved without a per-payment quote (e.g. tiered pricing).",
+                      "type": "integer"
+                    },
+                    "chargeTo": {
+                      "description": "Which side of the payment the fee is levied on: the account originating the payment or the account receiving it. Works for both estimated (calculator) and applied (payment) fees.",
+                      "enum": [
+                        "originator",
+                        "receiver"
+                      ],
+                      "type": "string"
+                    },
+                    "fixed": {
+                      "description": "Present when the fee is a flat amount.",
+                      "properties": {
+                        "value": {
+                          "description": "Flat fee, minor units (cents)",
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "percent": {
+                      "description": "Present when the fee is a percentage of the payment amount.",
+                      "properties": {
+                        "max": {
+                          "description": "Maximum fee, minor units (cents)",
+                          "type": "integer"
+                        },
+                        "min": {
+                          "description": "Minimum fee, minor units (cents)",
+                          "type": "integer"
+                        },
+                        "rate": {
+                          "description": "Percentage rate (e.g. 2.9 = 2.9%)",
+                          "type": "number"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "status": {
+                      "description": "Whether the fee has been charged or is still pending.",
+                      "enum": [
+                        "charged",
+                        "pending"
+                      ],
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "What the fee is for. Delivery-method fees use the delivery preference they apply to (`standard-ach`, `same-day-ach`, `rtp`, `standard-check`, `express-check`, `overnight-check`, `domestic-wire`, `instant-domestic-wire`, `counterparty-choice`, `international-fx`, `fast-international-fx`, `international-gusd`); funding-source fees use the funding-source type (`card`).",
+                      "enum": [
+                        "standard-ach",
+                        "same-day-ach",
+                        "rtp",
+                        "standard-check",
+                        "express-check",
+                        "overnight-check",
+                        "domestic-wire",
+                        "instant-domestic-wire",
+                        "counterparty-choice",
+                        "international-fx",
+                        "fast-international-fx",
+                        "international-gusd",
+                        "card"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "id": {
+                "description": "Opaque payment id (pay_ )",
+                "type": "string"
+              },
+              "metadata": {
+                "description": "Free-form string key/value pairs stored and returned verbatim, never interpreted by Melio. Up to 500 keys; each key 1 to 40 chars and may not contain square brackets (`[` `]`, reserved for the `metadata[key]` filter); value \u2264100 chars. The whole object must serialize to at most 128KB of JSON. Filterable via `metadata[key]`.",
+                "type": "object"
+              },
+              "noteToRecipient": {
+                "description": "Note shown to the payment recipient",
+                "type": "string"
+              },
+              "noteToSelf": {
+                "description": "Payer-private memo, never shown to the recipient",
+                "type": "string"
+              },
+              "originatingAccountId": {
+                "description": "Internal originating account id (acct_ )",
+                "type": "string"
+              },
+              "receiverUpgrade": {
+                "description": "Present when the receiving party upgraded the payment from the payment notification Melio sent them. The upgrade itself is the payment's `deliveryPreference` (`rtp`, `same-day-ach` or `instant-virtual-card`) and `receivingAccountId`; the `upgradedFrom*` fields hold what you originally chose. A speed upgrade (`rtp`, `same-day-ach`) keeps the receiving account; the others move the payment to an account the receiver added (a bank account in place of a check, or a virtual card). The receiver pays for the upgrade \u2014 see the receiver-side entries in `",
+                "properties": {
+                  "upgradedFromDeliveryPreference": {
+                    "description": "The normal-speed delivery preference of the receiving account you chose, named as in `deliveryPreference` (e.g. `standard-ach`, `standard-check`, or `same-day-ach` for a card-funded payment).",
+                    "enum": [
+                      "standard-ach",
+                      "same-day-ach",
+                      "rtp",
+                      "standard-check",
+                      "express-check",
+                      "overnight-check",
+                      "domestic-wire",
+                      "instant-domestic-wire",
+                      "virtual-card",
+                      "instant-virtual-card",
+                      "counterparty-choice",
+                      "international-fx",
+                      "fast-international-fx",
+                      "international-gusd"
+                    ],
+                    "type": "string"
+                  },
+                  "upgradedFromReceivingAccountId": {
+                    "description": "The receiving account you chose (acct_ ). Equal to `receivingAccountId` when the upgrade kept it.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "upgradedFromDeliveryPreference",
+                  "upgradedFromReceivingAccountId"
+                ],
+                "type": "object"
+              },
+              "receivingAccountId": {
+                "description": "External receiving account id (acct_ )",
+                "type": "string"
+              },
+              "status": {
+                "description": "While a payment is being reviewed it is reported as `scheduled`; there is no separate review status.",
+                "enum": [
+                  "scheduled",
+                  "in-progress",
+                  "completed",
+                  "failed",
+                  "canceled"
+                ],
+                "type": "string"
+              },
+              "tracking": {
+                "description": "Delivery tracking for the payment, discriminated by `type`. Appears once the rail has actually reported something \u2014 absent for wire and virtual-card payments, which report nothing, and for payments whose delivery has not reached the rail yet (a `scheduled` payment never carries it). A present object always holds at least one identifier or timestamp; the remaining fields fill in as the delivery progresses, so treat each of them as optional.",
+                "type": "string"
+              },
+              "updatedAt": {
+                "description": "UpdatedAt.",
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "required": [
+              "deliveryPreference",
+              "fees"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_accounts": {
+      "description": "Returns the entity's accounts. Any internal Plaid account that isn't yet verified has its verification status refreshed from Plaid before the response is returned.",
+      "display_name": "List accounts",
+      "display_str_template": "List accounts.",
+      "handler": "actions.list_accounts",
+      "id": "melio_list_accounts",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "data": [],
+          "hasMore": false
+        }
+      },
+      "name": "list_accounts",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "Choose the Melio entity for this step.",
+          "display_name": "Melio entity",
+          "dynamic_source": "entities",
+          "dynamic_source_allows_custom": true,
+          "name": "melio_entity_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Ownership type.",
+          "display_name": "Ownership type",
+          "name": "ownership_type",
+          "options": [
+            {
+              "label": "Internal",
+              "value": "internal"
+            },
+            {
+              "label": "External",
+              "value": "external"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Type.",
+          "display_name": "Type",
+          "name": "type",
+          "options": [
+            {
+              "label": "Ach",
+              "value": "ach"
+            },
+            {
+              "label": "Check",
+              "value": "check"
+            },
+            {
+              "label": "Card",
+              "value": "card"
+            },
+            {
+              "label": "Domestic-wire",
+              "value": "domestic-wire"
+            },
+            {
+              "label": "Virtual-card",
+              "value": "virtual-card"
+            },
+            {
+              "label": "Counterparty-choice",
+              "value": "counterparty-choice"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Return only the account whose `externalId` matches (your own id).",
+          "display_name": "External ID",
+          "name": "external_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Limit.",
+          "display_name": "Limit",
+          "maximum": 50,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Starting after.",
+          "display_name": "Starting after",
+          "name": "starting_after",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Ending before.",
+          "display_name": "Ending before",
+          "name": "ending_before",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/melio/list-accounts",
+      "result_str_template": "List accounts completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The response from Melio.",
+            "properties": {
+              "data": {
+                "description": "Data.",
+                "items": {
+                  "description": "An entry from the response.",
+                  "properties": {
+                    "bankAccount": {
+                      "description": "Present when type=ach.",
+                      "properties": {
+                        "accountNumberLast4": {
+                          "description": "AccountNumberLast4.",
+                          "type": "string"
+                        },
+                        "accountType": {
+                          "description": "AccountType.",
+                          "enum": [
+                            "checking",
+                            "savings"
+                          ],
+                          "type": "string"
+                        },
+                        "routingNumber": {
+                          "description": "RoutingNumber.",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "card": {
+                      "description": "Present when type=card.",
+                      "properties": {
+                        "expiration": {
+                          "description": "MM/YY",
+                          "type": "string"
+                        },
+                        "lastFourDigits": {
+                          "description": "LastFourDigits.",
+                          "type": "string"
+                        },
+                        "network": {
+                          "description": "Network.",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "counterPartyEmail": {
+                      "description": "Counterparty (payee) email. Present for external accounts.",
+                      "type": "string"
+                    },
+                    "counterPartyName": {
+                      "description": "Present for external accounts.",
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "description": "CreatedAt.",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "domesticWire": {
+                      "description": "Present when type=domestic-wire.",
+                      "properties": {
+                        "accountNumberLast4": {
+                          "description": "AccountNumberLast4.",
+                          "type": "string"
+                        },
+                        "address": {
+                          "description": "Address.",
+                          "type": "object"
+                        },
+                        "routingNumber": {
+                          "description": "ABA routing number of the receiving bank",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "externalId": {
+                      "description": "Your own unique identifier for the resource. Unique per partner per resource type (reusing one returns 409 DUPLICATE_EXTERNAL_ID). Distinct from the Idempotency-Key header, which dedupes the request rather than identifying the resource.",
+                      "maxLength": 255,
+                      "pattern": "^[A-Za-z0-9_-]+$",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "Opaque account id (acct_ )",
+                      "type": "string"
+                    },
+                    "internationalFx": {
+                      "description": "Present when type=international-fx. The submitted bank identifiers are stored encrypted, so only the last four characters are returned.",
+                      "properties": {
+                        "accountIdentifierLast4": {
+                          "description": "Last four characters of the IBAN or account number on file.",
+                          "type": "string"
+                        },
+                        "address": {
+                          "description": "Address.",
+                          "type": "object"
+                        },
+                        "bankCountryCode": {
+                          "description": "BankCountryCode.",
+                          "type": "string"
+                        },
+                        "bankName": {
+                          "description": "BankName.",
+                          "type": "string"
+                        },
+                        "currency": {
+                          "description": "ISO 4217 code the counterparty is paid in",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "internationalGusd": {
+                      "description": "Present when type=international-gusd.",
+                      "properties": {
+                        "walletAddressLast4": {
+                          "description": "Last four characters of the wallet address",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "isVerified": {
+                      "description": "Present for internal accounts. For ach, `false` while micro-deposit verification is outstanding and `true` once it completes. Absent for external accounts, where verification does not apply.",
+                      "type": "boolean"
+                    },
+                    "metadata": {
+                      "description": "Free-form string key/value pairs stored and returned verbatim, never interpreted by Melio. Up to 500 keys; each key 1 to 40 chars and may not contain square brackets (`[` `]`, reserved for the `metadata[key]` filter); value \u2264100 chars. The whole object must serialize to at most 128KB of JSON. Filterable via `metadata[key]`.",
+                      "type": "object"
+                    },
+                    "nickname": {
+                      "description": "Present for internal accounts.",
+                      "type": "string"
+                    },
+                    "ownershipType": {
+                      "description": "OwnershipType.",
+                      "enum": [
+                        "internal",
+                        "external"
+                      ],
+                      "type": "string"
+                    },
+                    "paperCheck": {
+                      "description": "Present when type=check.",
+                      "properties": {
+                        "address": {
+                          "description": "Address.",
+                          "type": "object"
+                        },
+                        "printName": {
+                          "description": "PrintName.",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": {
+                      "description": "Plaid-backed internal accounts are returned as ach.",
+                      "enum": [
+                        "ach",
+                        "check",
+                        "card",
+                        "domestic-wire",
+                        "virtual-card",
+                        "counterparty-choice",
+                        "international-fx",
+                        "international-gusd"
+                      ],
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "description": "UpdatedAt.",
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "hasMore": {
+                "description": "HasMore.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_entities": {
+      "description": "Returns your entities, newest first. Use the filters below to narrow the list.",
+      "display_name": "List entities",
+      "display_str_template": "List entities.",
+      "handler": "actions.list_entities",
+      "id": "melio_list_entities",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "data": [],
+          "hasMore": false
+        }
+      },
+      "name": "list_entities",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "Return only the entity whose `externalId` matches (your own id).",
+          "display_name": "External ID",
+          "name": "external_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Limit.",
+          "display_name": "Limit",
+          "maximum": 50,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Starting after.",
+          "display_name": "Starting after",
+          "name": "starting_after",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Ending before.",
+          "display_name": "Ending before",
+          "name": "ending_before",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/melio/list-entities",
+      "result_str_template": "List entities completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The response from Melio.",
+            "properties": {
+              "data": {
+                "description": "Data.",
+                "items": {
+                  "description": "An entry from the response.",
+                  "properties": {
+                    "address": {
+                      "description": "Address as returned in responses; fields may be absent when the stored record is incomplete.",
+                      "properties": {
+                        "aptNumber": {
+                          "description": "AptNumber.",
+                          "type": "string"
+                        },
+                        "city": {
+                          "description": "City.",
+                          "type": "string"
+                        },
+                        "countryCode": {
+                          "description": "CountryCode.",
+                          "type": "string"
+                        },
+                        "line1": {
+                          "description": "Line1.",
+                          "type": "string"
+                        },
+                        "line2": {
+                          "description": "Line2.",
+                          "type": "string"
+                        },
+                        "postalCode": {
+                          "description": "PostalCode.",
+                          "type": "string"
+                        },
+                        "state": {
+                          "description": "State.",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "businessType": {
+                      "description": "BusinessType.",
+                      "type": "string"
+                    },
+                    "contact": {
+                      "description": "Contact as returned in responses; fields may be absent when the stored record is incomplete.",
+                      "properties": {
+                        "firstName": {
+                          "description": "FirstName.",
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "description": "LastName.",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "createdAt": {
+                      "description": "CreatedAt.",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "Description.",
+                      "type": "string"
+                    },
+                    "externalId": {
+                      "description": "ExternalId.",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "Opaque entity id (ent_ )",
+                      "type": "string"
+                    },
+                    "industry": {
+                      "description": "Industry.",
+                      "properties": {
+                        "naicsCode": {
+                          "description": "NAICS industry classification code (digits).",
+                          "pattern": "^[0-9]+$",
+                          "type": "string"
+                        },
+                        "name": {
+                          "description": "Name.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "naicsCode"
+                      ],
+                      "type": "object"
+                    },
+                    "legalAddress": {
+                      "description": "Address as returned in responses; fields may be absent when the stored record is incomplete.",
+                      "properties": {
+                        "aptNumber": {
+                          "description": "AptNumber.",
+                          "type": "string"
+                        },
+                        "city": {
+                          "description": "City.",
+                          "type": "string"
+                        },
+                        "countryCode": {
+                          "description": "CountryCode.",
+                          "type": "string"
+                        },
+                        "line1": {
+                          "description": "Line1.",
+                          "type": "string"
+                        },
+                        "line2": {
+                          "description": "Line2.",
+                          "type": "string"
+                        },
+                        "postalCode": {
+                          "description": "PostalCode.",
+                          "type": "string"
+                        },
+                        "state": {
+                          "description": "State.",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "legalName": {
+                      "description": "LegalName.",
+                      "type": "string"
+                    },
+                    "metadata": {
+                      "description": "Free-form string key/value pairs stored and returned verbatim, never interpreted by Melio. Up to 500 keys; each key 1 to 40 chars and may not contain square brackets (`[` `]`, reserved for the `metadata[key]` filter); value \u2264100 chars. The whole object must serialize to at most 128KB of JSON. Filterable via `metadata[key]`.",
+                      "type": "object"
+                    },
+                    "name": {
+                      "description": "Name.",
+                      "type": "string"
+                    },
+                    "owner": {
+                      "description": "Owner.",
+                      "properties": {
+                        "email": {
+                          "description": "Email.",
+                          "type": "string"
+                        },
+                        "firstName": {
+                          "description": "FirstName.",
+                          "type": "string"
+                        },
+                        "lastName": {
+                          "description": "LastName.",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "phoneNumber": {
+                      "description": "PhoneNumber.",
+                      "type": "string"
+                    },
+                    "taxInfo": {
+                      "description": "TaxInfo.",
+                      "properties": {
+                        "identifierLast4": {
+                          "description": "IdentifierLast4.",
+                          "type": "string"
+                        },
+                        "type": {
+                          "description": "Type.",
+                          "enum": [
+                            "ein",
+                            "ssn",
+                            "itin"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "termsAcceptance": {
+                      "description": "The terms of service acceptance on file for this business. Absent when none has been recorded.",
+                      "properties": {
+                        "acceptedAt": {
+                          "description": "AcceptedAt.",
+                          "format": "date-time",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": {
+                      "description": "Type.",
+                      "enum": [
+                        "business"
+                      ],
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "description": "UpdatedAt.",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "website": {
+                      "description": "Website.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "hasMore": {
+                "description": "HasMore.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_payments": {
+      "description": "Returns the entity's payments, newest first. Use the filters below to narrow the list; they can be combined with each other and with pagination.",
+      "display_name": "List payments",
+      "display_str_template": "List payments.",
+      "handler": "actions.list_payments",
+      "id": "melio_list_payments",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "data": [],
+          "hasMore": false
+        }
+      },
+      "name": "list_payments",
+      "output_formatter": "november_service_provider.configure_provider.<locals>.<lambda>",
+      "parameters": [
+        {
+          "description": "Choose the Melio entity for this step.",
+          "display_name": "Melio entity",
+          "dynamic_source": "entities",
+          "dynamic_source_allows_custom": true,
+          "name": "melio_entity_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": 50,
+          "description": "Maximum number of resources to return, 1 to 50. Defaults to 50.",
+          "display_name": "Limit",
+          "maximum": 50,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Cursor for forward (older) pagination: a resource id. The page returned starts immediately after this resource. Mutually exclusive with `endingBefore`.",
+          "display_name": "Starting after",
+          "name": "starting_after",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Cursor for backward (newer) pagination: a resource id. The page returned ends immediately before this resource. Mutually exclusive with `startingAfter`.",
+          "display_name": "Ending before",
+          "name": "ending_before",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Return only the payment whose `externalId` matches (your own id).",
+          "display_name": "External ID",
+          "name": "external_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Filter by payment status.",
+          "display_name": "Status",
+          "name": "status",
+          "options": [
+            {
+              "label": "Scheduled",
+              "value": "scheduled"
+            },
+            {
+              "label": "In-progress",
+              "value": "in-progress"
+            },
+            {
+              "label": "Completed",
+              "value": "completed"
+            },
+            {
+              "label": "Failed",
+              "value": "failed"
+            },
+            {
+              "label": "Canceled",
+              "value": "canceled"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Return only payments drawn from this internal originating account (acct_ ).",
+          "display_name": "Originating account",
+          "dynamic_source": "accounts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "melio_entity_id"
+          ],
+          "name": "originating_account_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Return only payments sent to this external receiving account (acct_ ).",
+          "display_name": "Receiving account",
+          "dynamic_source": "accounts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "melio_entity_id"
+          ],
+          "name": "receiving_account_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Return payments created at or after this RFC 3339 timestamp.",
+          "display_name": "Created gte",
+          "name": "created_gte",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "description": "Return payments created at or before this RFC 3339 timestamp.",
+          "display_name": "Created lte",
+          "name": "created_lte",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        }
+      ],
+      "path": "/actions/library/melio/list-payments",
+      "result_str_template": "List payments completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The response from Melio.",
+            "properties": {
+              "data": {
+                "description": "Data.",
+                "items": {
+                  "description": "An entry from the response.",
+                  "properties": {
+                    "amount": {
+                      "description": "Amount.",
+                      "type": "integer"
+                    },
+                    "createdAt": {
+                      "description": "CreatedAt.",
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "currency": {
+                      "description": "Currency.",
+                      "type": "string"
+                    },
+                    "deductionDate": {
+                      "description": "DeductionDate.",
+                      "format": "date",
+                      "type": "string"
+                    },
+                    "deliveryDate": {
+                      "description": "DeliveryDate.",
+                      "format": "date",
+                      "type": "string"
+                    },
+                    "deliveryPreference": {
+                      "description": "Effective delivery preference. Reflects the faster variant when one was applied, otherwise the receiving rail's normal-speed value. Card-funded ACH and wire payments always report the fast name (`same-day-ach` / `instant-domestic-wire`) \u2014 a card collect is immediate, so those payments deliver at the fast speed.",
+                      "enum": [
+                        "standard-ach",
+                        "same-day-ach",
+                        "rtp",
+                        "standard-check",
+                        "express-check",
+                        "overnight-check",
+                        "domestic-wire",
+                        "instant-domestic-wire",
+                        "virtual-card",
+                        "instant-virtual-card",
+                        "counterparty-choice",
+                        "international-fx",
+                        "fast-international-fx",
+                        "international-gusd"
+                      ],
+                      "type": "string"
+                    },
+                    "externalId": {
+                      "description": "Your own unique identifier for the resource. Unique per partner per resource type (reusing one returns 409 DUPLICATE_EXTERNAL_ID). Distinct from the Idempotency-Key header, which dedupes the request rather than identifying the resource.",
+                      "maxLength": 255,
+                      "pattern": "^[A-Za-z0-9_-]+$",
+                      "type": "string"
+                    },
+                    "failureReason": {
+                      "description": "Why a payment failed. Present only when `status` is `failed`, and absent otherwise. Codes are named after the industry code that produced them - the NACHA return code for an ACH return (`R02_ACCOUNT_CLOSED`), `CARD_` for an ISO 8583 card decline - so a code can be matched against a bank return without a translation table. Failures with no industry code behind them (a returned check, a risk decision) carry a descriptive name instead. `type` says which leg of the payment failed, so the same code serves both legs: `R02_ACCOUNT_CLOSED` under `faile",
+                      "example": {
+                        "code": "R01_INSUFFICIENT_FUNDS",
+                        "message": "The account had insufficient funds to cover the payment.",
+                        "type": "failed-to-collect"
+                      },
+                      "properties": {
+                        "code": {
+                          "description": "Stable, machine-readable failure code, named after the industry code behind it. **NACHA return codes** (`R##_*`) can appear under `failed-to-collect` or `failed-to-deliver`; `type` says which account the code refers to. **Card declines** (`CARD_*`) are ISO 8583 issuer responses and appear only under `failed-to-collect`, since only the payer funds a payment with a card. **Delivery outcomes** (`CHECK_RETURNED`, `VIRTUAL_CARD_EXPIRED`, `CANCELED_BY_RECIPIENT`, `RECIPIENT_DETAILS_NOT_PROVIDED`) have no industry code behind them and appear only unde",
+                          "enum": [
+                            "R01_INSUFFICIENT_FUNDS",
+                            "R02_ACCOUNT_CLOSED",
+                            "R03_NO_ACCOUNT",
+                            "R04_INVALID_ACCOUNT_NUMBER",
+                            "R05_UNAUTHORIZED_DEBIT",
+                            "R08_PAYMENT_STOPPED",
+                            "R09_UNCOLLECTED_FUNDS",
+                            "R10_NOT_AUTHORIZED",
+                            "R13_INVALID_ROUTING_NUMBER",
+                            "R16_ACCOUNT_FROZEN",
+                            "R20_NON_TRANSACTION_ACCOUNT",
+                            "R23_CREDIT_REFUSED",
+                            "R29_CORPORATE_NOT_AUTHORIZED",
+                            "R84_CREDIT_EXCEPTION",
+                            "CARD_DO_NOT_HONOR",
+                            "CARD_INVALID_TRANSACTION",
+                            "CARD_INSUFFICIENT_FUNDS",
+                            "CARD_LIMIT_EXCEEDED",
+                            "CARD_BALANCE_UNAVAILABLE",
+                            "CHECK_RETURNED",
+                            "VIRTUAL_CARD_EXPIRED",
+                            "CANCELED_BY_RECIPIENT",
+                            "RECIPIENT_DETAILS_NOT_PROVIDED",
+                            "VERIFICATION_FAILED",
+                            "UNSUPPORTED_BUSINESS_TYPE",
+                            "UNSUPPORTED_LOCATION",
+                            "PAYMENT_NOT_ALLOWED",
+                            "DUPLICATE_PAYMENT_DETECTED",
+                            "RISK_DECLINED",
+                            "COLLECTION_FAILED",
+                            "DELIVERY_FAILED"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable explanation of the failure. Display-only; do not match on it.",
+                          "type": "string"
+                        },
+                        "type": {
+                          "description": "Which leg of the payment failed. `failed-to-collect` - the funds could not be debited from the originating account, so no money left the payer. Typically fixable by the payer (top up the account, fix the bank details) and then re-creating the payment. `failed-to-deliver` - the funds were collected but could not be credited to the receiving account, and are returned to the payer. Usually needs corrected recipient details before re-creating the payment. `risk-declined` - the payment was declined in review before any money moved.",
+                          "enum": [
+                            "failed-to-collect",
+                            "failed-to-deliver",
+                            "risk-declined"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    },
+                    "fees": {
+                      "description": "The fees charged for this payment. Includes both the originator-side and receiver-side fees; use `chargeTo` on each item to tell them apart. Always present \u2014 an empty array when no fees have been recorded yet (e.g. a freshly created payment). Receiver-side fees appear when the receiver upgraded the payment (see `receiverUpgrade`): `rtp` and `same-day-ach` are netted \u2014 deducted from the amount the receiver is paid. An `instant-virtual-card` upgrade carries no fee.",
+                      "items": {
+                        "description": "An entry from the response.",
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "id": {
+                      "description": "Opaque payment id (pay_ )",
+                      "type": "string"
+                    },
+                    "metadata": {
+                      "description": "Free-form string key/value pairs stored and returned verbatim, never interpreted by Melio. Up to 500 keys; each key 1 to 40 chars and may not contain square brackets (`[` `]`, reserved for the `metadata[key]` filter); value \u2264100 chars. The whole object must serialize to at most 128KB of JSON. Filterable via `metadata[key]`.",
+                      "type": "object"
+                    },
+                    "noteToRecipient": {
+                      "description": "Note shown to the payment recipient",
+                      "type": "string"
+                    },
+                    "noteToSelf": {
+                      "description": "Payer-private memo, never shown to the recipient",
+                      "type": "string"
+                    },
+                    "originatingAccountId": {
+                      "description": "Internal originating account id (acct_ )",
+                      "type": "string"
+                    },
+                    "receiverUpgrade": {
+                      "description": "Present when the receiving party upgraded the payment from the payment notification Melio sent them. The upgrade itself is the payment's `deliveryPreference` (`rtp`, `same-day-ach` or `instant-virtual-card`) and `receivingAccountId`; the `upgradedFrom*` fields hold what you originally chose. A speed upgrade (`rtp`, `same-day-ach`) keeps the receiving account; the others move the payment to an account the receiver added (a bank account in place of a check, or a virtual card). The receiver pays for the upgrade \u2014 see the receiver-side entries in `",
+                      "properties": {
+                        "upgradedFromDeliveryPreference": {
+                          "description": "The normal-speed delivery preference of the receiving account you chose, named as in `deliveryPreference` (e.g. `standard-ach`, `standard-check`, or `same-day-ach` for a card-funded payment).",
+                          "enum": [
+                            "standard-ach",
+                            "same-day-ach",
+                            "rtp",
+                            "standard-check",
+                            "express-check",
+                            "overnight-check",
+                            "domestic-wire",
+                            "instant-domestic-wire",
+                            "virtual-card",
+                            "instant-virtual-card",
+                            "counterparty-choice",
+                            "international-fx",
+                            "fast-international-fx",
+                            "international-gusd"
+                          ],
+                          "type": "string"
+                        },
+                        "upgradedFromReceivingAccountId": {
+                          "description": "The receiving account you chose (acct_ ). Equal to `receivingAccountId` when the upgrade kept it.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "upgradedFromDeliveryPreference",
+                        "upgradedFromReceivingAccountId"
+                      ],
+                      "type": "object"
+                    },
+                    "receivingAccountId": {
+                      "description": "External receiving account id (acct_ )",
+                      "type": "string"
+                    },
+                    "status": {
+                      "description": "While a payment is being reviewed it is reported as `scheduled`; there is no separate review status.",
+                      "enum": [
+                        "scheduled",
+                        "in-progress",
+                        "completed",
+                        "failed",
+                        "canceled"
+                      ],
+                      "type": "string"
+                    },
+                    "tracking": {
+                      "description": "Delivery tracking for the payment, discriminated by `type`. Appears once the rail has actually reported something \u2014 absent for wire and virtual-card payments, which report nothing, and for payments whose delivery has not reached the rail yet (a `scheduled` payment never carries it). A present object always holds at least one identifier or timestamp; the remaining fields fill in as the delivery progresses, so treat each of them as optional.",
+                      "type": "string"
+                    },
+                    "updatedAt": {
+                      "description": "UpdatedAt.",
+                      "format": "date-time",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "deliveryPreference",
+                    "fees"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "hasMore": {
+                "description": "HasMore.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "data",
+              "hasMore"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    }
+  },
+  "categories": [
+    "Payments & Billing"
+  ],
+  "description": "Review entities, accounts and payouts with the Melio Payouts API.",
+  "display_name": "Melio",
+  "id": "melio",
+  "logo": "https://www.lodol.com/app-icons/melio-icon.png",
+  "triggers": {
+    "melio_new_account_trigger": {
+      "description": "Runs for each new account in Melio. Ones already there when the workflow is turned on don't start it. It can watch up to 4,000. How often it checks follows your workspace plan.",
+      "display_name": "New account",
+      "id": "melio_new_account_trigger",
+      "output": {
+        "record": "object with the fields id, externalId, metadata, ownershipType, type, nickname, counterPartyName, counterPartyEmail, isVerified, bankAccount.accountType, bankAccount.routingNumber, bankAccount.accountNumberLast4, card.lastFourDigits, card.network, card.expiration, paperCheck.printName, paperCheck.address, domesticWire.routingNumber, domesticWire.accountNumberLast4, domesticWire.address, internationalFx.currency, internationalFx.bankCountryCode, internationalFx.bankName, internationalFx.accountIdentifierLast4, internationalFx.address, internationalGusd.walletAddressLast4, createdAt, updatedAt"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "Choose the Melio entity to watch.",
+          "display_name": "Melio entity ID",
+          "name": "melio_entity_id",
+          "required": true
+        }
+      ]
+    },
+    "melio_new_entity_trigger": {
+      "description": "Runs for each new entity in Melio. Ones already there when the workflow is turned on don't start it. It can watch up to 4,000. How often it checks follows your workspace plan.",
+      "display_name": "New entity",
+      "id": "melio_new_entity_trigger",
+      "output": {
+        "record": "object with the fields id, type, externalId, metadata, createdAt, updatedAt, name, legalName, businessType, taxInfo.type, taxInfo.identifierLast4, phoneNumber, contact.firstName, contact.lastName, website, description, address.line1, address.line2, address.city, address.state, address.postalCode, address.aptNumber, address.countryCode, legalAddress.line1, legalAddress.line2, legalAddress.city, legalAddress.state, legalAddress.postalCode, legalAddress.aptNumber, legalAddress.countryCode, industry.naicsCode, industry.name, owner.firstName, owner.lastName, owner.email, termsAcceptance.acceptedAt"
+      },
+      "parameters": []
+    },
+    "melio_new_payment_trigger": {
+      "description": "Runs for each new payment in Melio. Ones already there when the workflow is turned on don't start it. It can watch up to 4,000. How often it checks follows your workspace plan.",
+      "display_name": "New payment",
+      "id": "melio_new_payment_trigger",
+      "output": {
+        "record": "object with the fields id, externalId, amount, currency, originatingAccountId, receivingAccountId, deductionDate, deliveryPreference, deliveryDate, status, failureReason.type, failureReason.code, failureReason.message, noteToSelf, noteToRecipient, metadata, fees, tracking, receiverUpgrade.upgradedFromDeliveryPreference, receiverUpgrade.upgradedFromReceivingAccountId, createdAt, updatedAt"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "Choose the Melio entity to watch.",
+          "display_name": "Melio entity ID",
+          "name": "melio_entity_id",
+          "required": true
+        }
+      ]
+    }
+  }
+}
