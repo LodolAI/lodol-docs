@@ -1,5 +1,108 @@
 {
   "actions": {
+    "cancel_subscription": {
+      "description": "Stop a Stripe subscription, now or at the end of the period the customer has paid for. Either way they aren't billed again.",
+      "display_name": "Cancel a subscription",
+      "display_str_template": "Cancel the subscription {subscription_id}.",
+      "handler": "actions.cancel_subscription",
+      "id": "stripe_cancel_subscription",
+      "method": "POST",
+      "mock_response": {
+        "cancel_at": null,
+        "cancel_at_period_end": false,
+        "canceled_at": 1764720000,
+        "collection_method": "charge_automatically",
+        "customer": "cus_123",
+        "id": "sub_123",
+        "latest_invoice": "in_123",
+        "start_date": 1764633600,
+        "status": "canceled",
+        "trial_end": 1765238400
+      },
+      "name": "cancel_subscription",
+      "output_formatter": "actions.format_subscription_output",
+      "parameters": [
+        {
+          "description": "The subscription, by its id (sub_...), as Create a subscription, List subscriptions or a subscription trigger gives it.",
+          "display_name": "Subscription ID",
+          "name": "subscription_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "now",
+          "description": "Now ends it straight away. At the end of the period lets them keep it until the time they've paid for runs out.",
+          "display_name": "When",
+          "name": "when",
+          "options": [
+            {
+              "label": "Now",
+              "value": "now"
+            },
+            {
+              "label": "At the end of the period",
+              "value": "period_end"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/stripe/cancel-subscription",
+      "result_str_template": "Subscription canceled.",
+      "returns": {
+        "description": "The subscription.",
+        "properties": {
+          "cancel_at": {
+            "description": "When it is set to end, as a Unix timestamp; blank if it isn't.",
+            "nullable": true,
+            "type": "number"
+          },
+          "cancel_at_period_end": {
+            "description": "True when it is set to end at the end of the period it has been paid for.",
+            "type": "boolean"
+          },
+          "canceled_at": {
+            "description": "When it was canceled, as a Unix timestamp; blank if it wasn't.",
+            "nullable": true,
+            "type": "number"
+          },
+          "collection_method": {
+            "description": "charge_automatically (their saved card) or send_invoice (an invoice each period).",
+            "type": "string"
+          },
+          "customer": {
+            "description": "The customer's id (cus_...).",
+            "type": "string"
+          },
+          "id": {
+            "description": "The subscription's id (sub_...).",
+            "type": "string"
+          },
+          "latest_invoice": {
+            "description": "The id of its most recent invoice.",
+            "type": "string"
+          },
+          "start_date": {
+            "description": "When it started, as a Unix timestamp.",
+            "type": "number"
+          },
+          "status": {
+            "description": "active, trialing, past_due, unpaid, canceled, incomplete or paused.",
+            "type": "string"
+          },
+          "trial_end": {
+            "description": "When its free trial ends, as a Unix timestamp; blank without a trial.",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
     "confirm_payment_intent": {
       "description": "Charge a payment set up with Create a payment to a saved card or other payment method.",
       "display_name": "Confirm a payment",
@@ -43,6 +146,286 @@
         "write",
         "modify",
         "delete"
+      ]
+    },
+    "create_checkout_session": {
+      "description": "Make a Stripe checkout page for one price, for a one-off payment or a subscription, to send a customer. It works for 24 hours; nothing is charged until they pay on it.",
+      "display_name": "Create a checkout page",
+      "display_str_template": "Create a checkout page for {price_id}.",
+      "handler": "actions.create_checkout_session",
+      "id": "stripe_create_checkout_session",
+      "method": "POST",
+      "mock_response": {
+        "amount_total": 2000,
+        "currency": "usd",
+        "expires_at": 1764720000,
+        "id": "cs_test_123",
+        "mode": "payment",
+        "payment_status": "unpaid",
+        "status": "open",
+        "url": "https://checkout.stripe.com/c/pay/cs_test_123"
+      },
+      "name": "create_checkout_session",
+      "output_formatter": "actions.format_checkout_session_output",
+      "parameters": [
+        {
+          "description": "The price they pay. For a subscription, a recurring price.",
+          "display_name": "Price",
+          "dynamic_source": "prices",
+          "dynamic_source_allows_custom": true,
+          "label_source": "price_names",
+          "name": "price_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The web page the customer lands on after paying, such as your thank-you page.",
+          "display_name": "After paying, go to",
+          "name": "success_url",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "payment",
+          "description": "A one-off payment, or a subscription to a recurring price.",
+          "display_name": "Kind",
+          "name": "mode",
+          "options": [
+            {
+              "label": "One-off payment",
+              "value": "payment"
+            },
+            {
+              "label": "Subscription",
+              "value": "subscription"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many they buy. Leave empty for one.",
+          "display_name": "Quantity",
+          "minimum": 1,
+          "name": "quantity",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The web page the customer returns to if they leave without paying.",
+          "display_name": "If they go back, go to",
+          "name": "cancel_url",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The customer paying, if they're already in Stripe.",
+          "display_name": "Customer",
+          "dynamic_source": "customers",
+          "dynamic_source_allows_custom": true,
+          "label_source": "customer_names",
+          "name": "customer_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Fills in the customer's email on the page. Leave empty when you choose a customer.",
+          "display_name": "Customer email",
+          "name": "customer_email",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/stripe/create-checkout-session",
+      "result_str_template": "Checkout page created.",
+      "returns": {
+        "properties": {
+          "amount_total": {
+            "description": "What they'll pay, in cents.",
+            "type": "number"
+          },
+          "currency": {
+            "description": "The currency, such as usd.",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "When the page stops working, as a Unix timestamp.",
+            "type": "number"
+          },
+          "id": {
+            "description": "The checkout's id (cs_...).",
+            "type": "string"
+          },
+          "mode": {
+            "description": "payment or subscription.",
+            "type": "string"
+          },
+          "payment_status": {
+            "description": "unpaid until they pay, then paid.",
+            "type": "string"
+          },
+          "status": {
+            "description": "open until paid or expired, then complete or expired.",
+            "type": "string"
+          },
+          "url": {
+            "description": "The checkout page's address, to send the customer.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "create_coupon": {
+      "description": "Make a Stripe coupon for a percentage or an amount off, for one payment, some months or for good.",
+      "display_name": "Create a coupon",
+      "display_str_template": "Create a coupon.",
+      "handler": "actions.create_coupon",
+      "id": "stripe_create_coupon",
+      "method": "POST",
+      "mock_response": {
+        "amount_off": null,
+        "currency": null,
+        "duration": "once",
+        "duration_in_months": null,
+        "id": "SPRING15",
+        "max_redemptions": 100,
+        "name": "Spring sale",
+        "percent_off": 15,
+        "times_redeemed": 0,
+        "valid": true
+      },
+      "name": "create_coupon",
+      "output_formatter": "actions.format_coupon_output",
+      "parameters": [
+        {
+          "description": "The percentage off, such as 15. Fill in this or Amount off.",
+          "display_name": "Percent off",
+          "maximum": 100,
+          "minimum": 0.01,
+          "name": "percent_off",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "A fixed amount off in cents (500 is $5.00). Fill in this or Percent off.",
+          "display_name": "Amount off in cents",
+          "minimum": 1,
+          "name": "amount_off",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The currency of the amount off, such as usd. Needed with Amount off.",
+          "display_name": "Currency",
+          "name": "currency",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "once",
+          "description": "Once: one payment. For some months: each payment for the months you give. Forever: every payment.",
+          "display_name": "How long",
+          "name": "duration",
+          "options": [
+            {
+              "label": "Once",
+              "value": "once"
+            },
+            {
+              "label": "For some months",
+              "value": "repeating"
+            },
+            {
+              "label": "Forever",
+              "value": "forever"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "With For some months, how many months it lasts.",
+          "display_name": "Months",
+          "minimum": 1,
+          "name": "duration_in_months",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "A name customers see on receipts and invoices, such as Spring sale.",
+          "display_name": "Name",
+          "name": "name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many times it can be used in all. Leave empty for no limit.",
+          "display_name": "Most uses",
+          "minimum": 1,
+          "name": "max_redemptions",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/stripe/create-coupon",
+      "result_str_template": "Coupon created.",
+      "returns": {
+        "description": "The coupon.",
+        "properties": {
+          "amount_off": {
+            "description": "The amount off in cents; blank for a percentage.",
+            "nullable": true,
+            "type": "number"
+          },
+          "currency": {
+            "description": "The currency of the amount off.",
+            "nullable": true,
+            "type": "string"
+          },
+          "duration": {
+            "description": "once, repeating (for some months) or forever.",
+            "type": "string"
+          },
+          "duration_in_months": {
+            "description": "How many months a repeating coupon lasts.",
+            "nullable": true,
+            "type": "number"
+          },
+          "id": {
+            "description": "The coupon's id, used to apply it.",
+            "type": "string"
+          },
+          "max_redemptions": {
+            "description": "How many times it can be used in all; blank for no limit.",
+            "nullable": true,
+            "type": "number"
+          },
+          "name": {
+            "description": "The coupon's name, which customers see.",
+            "type": "string"
+          },
+          "percent_off": {
+            "description": "The percentage off; blank for an amount off.",
+            "nullable": true,
+            "type": "number"
+          },
+          "times_redeemed": {
+            "description": "How many times it has been used.",
+            "type": "number"
+          },
+          "valid": {
+            "description": "Whether it can still be used.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
       ]
     },
     "create_customer": {
@@ -131,6 +514,182 @@
           "phone": {
             "description": "Their phone number; blank when Stripe has none.",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "create_invoice": {
+      "description": "Make a draft Stripe invoice for a customer with one line, such as a job or an order. A draft isn't sent or charged: send it with Send an invoice.",
+      "display_name": "Create an invoice",
+      "display_str_template": "Create an invoice of {amount} {currency} for {customer_id}.",
+      "handler": "actions.create_invoice",
+      "id": "stripe_create_invoice",
+      "method": "POST",
+      "mock_response": {
+        "amount_due": 12500,
+        "amount_paid": 0,
+        "amount_remaining": 12500,
+        "collection_method": "send_invoice",
+        "created": 1764633600,
+        "currency": "usd",
+        "customer": "cus_123",
+        "customer_email": "jane@example.com",
+        "customer_name": "Jane Doe",
+        "description": "Thanks for your business.",
+        "due_date": 1767225600,
+        "hosted_invoice_url": "",
+        "id": "in_123",
+        "invoice_pdf": "",
+        "number": "",
+        "status": "draft",
+        "total": 12500
+      },
+      "name": "create_invoice",
+      "output_formatter": "actions.format_invoice_output",
+      "parameters": [
+        {
+          "description": "The customer to bill.",
+          "display_name": "Customer",
+          "dynamic_source": "customers",
+          "dynamic_source_allows_custom": true,
+          "label_source": "customer_names",
+          "name": "customer_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The amount in cents, not dollars: 12500 is $125.00. For a currency with no cents, such as yen, the whole amount.",
+          "display_name": "Amount in cents",
+          "minimum": 1,
+          "name": "amount",
+          "required": true,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The three-letter currency code, such as usd or eur.",
+          "display_name": "Currency",
+          "name": "currency",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The line on the invoice, such as Website design, November.",
+          "display_name": "What it's for",
+          "name": "description",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "send_invoice",
+          "description": "Email an invoice to pay: once sent, the customer gets it by email with a link to pay. Charge their saved card: Stripe charges the customer's saved card when it is finalized.",
+          "display_name": "How they pay",
+          "name": "collection_method",
+          "options": [
+            {
+              "label": "Email an invoice to pay",
+              "value": "send_invoice"
+            },
+            {
+              "label": "Charge their saved card",
+              "value": "charge_automatically"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "For an emailed invoice, how many days the customer has to pay. Leave empty for 30.",
+          "display_name": "Days to pay",
+          "minimum": 1,
+          "name": "days_until_due",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "A note shown on the invoice.",
+          "display_name": "Memo",
+          "multiline": true,
+          "name": "memo",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/stripe/create-invoice",
+      "result_str_template": "Draft invoice created.",
+      "returns": {
+        "description": "The invoice.",
+        "properties": {
+          "amount_due": {
+            "description": "What is due, in cents.",
+            "type": "number"
+          },
+          "amount_paid": {
+            "description": "What has been paid, in cents.",
+            "type": "number"
+          },
+          "amount_remaining": {
+            "description": "What is still to pay, in cents.",
+            "type": "number"
+          },
+          "collection_method": {
+            "description": "send_invoice (emailed to pay) or charge_automatically (their saved card is charged).",
+            "type": "string"
+          },
+          "created": {
+            "description": "When it was made, as a Unix timestamp.",
+            "type": "number"
+          },
+          "currency": {
+            "description": "The currency, such as usd.",
+            "type": "string"
+          },
+          "customer": {
+            "description": "The customer's id (cus_...).",
+            "type": "string"
+          },
+          "customer_email": {
+            "description": "The customer's email address.",
+            "type": "string"
+          },
+          "customer_name": {
+            "description": "The customer's name.",
+            "type": "string"
+          },
+          "description": {
+            "description": "The memo on the invoice.",
+            "type": "string"
+          },
+          "due_date": {
+            "description": "When payment is due, as a Unix timestamp; blank until finalized.",
+            "type": "number"
+          },
+          "hosted_invoice_url": {
+            "description": "The page where the customer views and pays the invoice, once finalized.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The invoice's id (in_...).",
+            "type": "string"
+          },
+          "invoice_pdf": {
+            "description": "A link to the invoice as a PDF, once finalized.",
+            "type": "string"
+          },
+          "number": {
+            "description": "The invoice number the customer sees; blank until it is finalized.",
+            "type": "string"
+          },
+          "status": {
+            "description": "draft, open (sent, waiting to be paid), paid, void or uncollectible.",
+            "type": "string"
+          },
+          "total": {
+            "description": "The invoice's total, in cents.",
+            "type": "number"
           }
         },
         "type": "object"
@@ -343,6 +902,146 @@
         "write"
       ]
     },
+    "create_subscription": {
+      "description": "Sign a customer up to a recurring price. Without a free trial, Stripe bills them straight away: their saved card is charged, or an invoice is emailed, as you choose, and again every period.",
+      "display_name": "Create a subscription",
+      "display_str_template": "Subscribe {customer_id} to {price_id}.",
+      "handler": "actions.create_subscription",
+      "id": "stripe_create_subscription",
+      "method": "POST",
+      "mock_response": {
+        "cancel_at": null,
+        "cancel_at_period_end": false,
+        "canceled_at": null,
+        "collection_method": "charge_automatically",
+        "customer": "cus_123",
+        "id": "sub_123",
+        "latest_invoice": "in_123",
+        "start_date": 1764633600,
+        "status": "trialing",
+        "trial_end": 1765238400
+      },
+      "name": "create_subscription",
+      "output_formatter": "actions.format_subscription_output",
+      "parameters": [
+        {
+          "description": "The customer to subscribe.",
+          "display_name": "Customer",
+          "dynamic_source": "customers",
+          "dynamic_source_allows_custom": true,
+          "label_source": "customer_names",
+          "name": "customer_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The recurring price they pay, such as Pro plan, $20.00 / month.",
+          "display_name": "Price",
+          "dynamic_source": "prices",
+          "dynamic_source_allows_custom": true,
+          "label_source": "price_names",
+          "name": "price_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many, such as seats. Leave empty for one.",
+          "display_name": "Quantity",
+          "minimum": 1,
+          "name": "quantity",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Days free before the first bill. Leave empty for no trial.",
+          "display_name": "Free trial days",
+          "minimum": 1,
+          "name": "trial_period_days",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "default": "charge_automatically",
+          "description": "Charge their saved card: Stripe charges it each period. Email an invoice to pay: Stripe emails an invoice each period.",
+          "display_name": "How they pay",
+          "name": "collection_method",
+          "options": [
+            {
+              "label": "Email an invoice to pay",
+              "value": "send_invoice"
+            },
+            {
+              "label": "Charge their saved card",
+              "value": "charge_automatically"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "For emailed invoices, how many days the customer has to pay each one. Leave empty for 30.",
+          "display_name": "Days to pay",
+          "minimum": 1,
+          "name": "days_until_due",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/stripe/create-subscription",
+      "result_str_template": "Subscription created.",
+      "returns": {
+        "description": "The subscription.",
+        "properties": {
+          "cancel_at": {
+            "description": "When it is set to end, as a Unix timestamp; blank if it isn't.",
+            "nullable": true,
+            "type": "number"
+          },
+          "cancel_at_period_end": {
+            "description": "True when it is set to end at the end of the period it has been paid for.",
+            "type": "boolean"
+          },
+          "canceled_at": {
+            "description": "When it was canceled, as a Unix timestamp; blank if it wasn't.",
+            "nullable": true,
+            "type": "number"
+          },
+          "collection_method": {
+            "description": "charge_automatically (their saved card) or send_invoice (an invoice each period).",
+            "type": "string"
+          },
+          "customer": {
+            "description": "The customer's id (cus_...).",
+            "type": "string"
+          },
+          "id": {
+            "description": "The subscription's id (sub_...).",
+            "type": "string"
+          },
+          "latest_invoice": {
+            "description": "The id of its most recent invoice.",
+            "type": "string"
+          },
+          "start_date": {
+            "description": "When it started, as a Unix timestamp.",
+            "type": "number"
+          },
+          "status": {
+            "description": "active, trialing, past_due, unpaid, canceled, incomplete or paused.",
+            "type": "string"
+          },
+          "trial_end": {
+            "description": "When its free trial ends, as a Unix timestamp; blank without a trial.",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
     "deactivate_payment_link": {
       "description": "Stop a payment link taking payments, such as when an offer ends or a product sells out. Anyone who opens it is told it's no longer active. You can turn it back on in Stripe.",
       "display_name": "Turn off a payment link",
@@ -389,6 +1088,332 @@
       },
       "scopes": [
         "modify"
+      ]
+    },
+    "delete_coupon": {
+      "description": "Delete a Stripe coupon so no one can use it from now on. Customers who already have its discount keep it.",
+      "display_name": "Delete a coupon",
+      "display_str_template": "Delete the coupon {coupon_id}.",
+      "handler": "actions.delete_coupon",
+      "id": "stripe_delete_coupon",
+      "method": "POST",
+      "mock_response": {
+        "deleted": true,
+        "id": "SPRING15",
+        "object": "coupon"
+      },
+      "name": "delete_coupon",
+      "output_formatter": "actions.format_deleted_output",
+      "parameters": [
+        {
+          "description": "The coupon, by its id, as Create a coupon gives it.",
+          "display_name": "Coupon ID",
+          "name": "coupon_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/stripe/delete-coupon",
+      "result_str_template": "Coupon deleted.",
+      "returns": {
+        "properties": {
+          "deleted": {
+            "description": "True when the coupon was deleted.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The deleted coupon's id (its code).",
+            "type": "string"
+          },
+          "object": {
+            "description": "What was deleted: coupon.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "delete_draft_invoice": {
+      "description": "Delete a Stripe invoice that is still a draft. A finalized invoice can only be voided.",
+      "display_name": "Delete a draft invoice",
+      "display_str_template": "Delete the draft invoice {invoice_id}.",
+      "handler": "actions.delete_draft_invoice",
+      "id": "stripe_delete_draft_invoice",
+      "method": "POST",
+      "mock_response": {
+        "deleted": true,
+        "id": "in_123",
+        "object": "invoice"
+      },
+      "name": "delete_draft_invoice",
+      "output_formatter": "actions.format_deleted_output",
+      "parameters": [
+        {
+          "description": "The invoice, by its id (in_...), as Create an invoice or List invoices gives it.",
+          "display_name": "Invoice ID",
+          "name": "invoice_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/stripe/delete-draft-invoice",
+      "result_str_template": "Draft invoice deleted.",
+      "returns": {
+        "properties": {
+          "deleted": {
+            "description": "True when the invoice was deleted.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The deleted invoice's id (in_...).",
+            "type": "string"
+          },
+          "object": {
+            "description": "What was deleted: invoice.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "finalize_invoice": {
+      "description": "Turn a draft Stripe invoice into a final one, with a number and a link to pay, without emailing it. It can't be edited after. One set to charge the saved card is then charged by Stripe.",
+      "display_name": "Finalize an invoice",
+      "display_str_template": "Finalize the invoice {invoice_id}.",
+      "handler": "actions.finalize_invoice",
+      "id": "stripe_finalize_invoice",
+      "method": "POST",
+      "mock_response": {
+        "amount_due": 12500,
+        "amount_paid": 0,
+        "amount_remaining": 12500,
+        "collection_method": "send_invoice",
+        "created": 1764633600,
+        "currency": "usd",
+        "customer": "cus_123",
+        "customer_email": "jane@example.com",
+        "customer_name": "Jane Doe",
+        "description": "Thanks for your business.",
+        "due_date": 1767225600,
+        "hosted_invoice_url": "https://invoice.stripe.com/i/acct_123/test_123",
+        "id": "in_123",
+        "invoice_pdf": "https://pay.stripe.com/invoice/acct_123/test_123/pdf",
+        "number": "A1B2C3-0001",
+        "status": "open",
+        "total": 12500
+      },
+      "name": "finalize_invoice",
+      "output_formatter": "actions.format_invoice_output",
+      "parameters": [
+        {
+          "description": "The invoice, by its id (in_...), as Create an invoice or List invoices gives it.",
+          "display_name": "Invoice ID",
+          "name": "invoice_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/stripe/finalize-invoice",
+      "result_str_template": "Invoice finalized.",
+      "returns": {
+        "description": "The invoice.",
+        "properties": {
+          "amount_due": {
+            "description": "What is due, in cents.",
+            "type": "number"
+          },
+          "amount_paid": {
+            "description": "What has been paid, in cents.",
+            "type": "number"
+          },
+          "amount_remaining": {
+            "description": "What is still to pay, in cents.",
+            "type": "number"
+          },
+          "collection_method": {
+            "description": "send_invoice (emailed to pay) or charge_automatically (their saved card is charged).",
+            "type": "string"
+          },
+          "created": {
+            "description": "When it was made, as a Unix timestamp.",
+            "type": "number"
+          },
+          "currency": {
+            "description": "The currency, such as usd.",
+            "type": "string"
+          },
+          "customer": {
+            "description": "The customer's id (cus_...).",
+            "type": "string"
+          },
+          "customer_email": {
+            "description": "The customer's email address.",
+            "type": "string"
+          },
+          "customer_name": {
+            "description": "The customer's name.",
+            "type": "string"
+          },
+          "description": {
+            "description": "The memo on the invoice.",
+            "type": "string"
+          },
+          "due_date": {
+            "description": "When payment is due, as a Unix timestamp; blank until finalized.",
+            "type": "number"
+          },
+          "hosted_invoice_url": {
+            "description": "The page where the customer views and pays the invoice, once finalized.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The invoice's id (in_...).",
+            "type": "string"
+          },
+          "invoice_pdf": {
+            "description": "A link to the invoice as a PDF, once finalized.",
+            "type": "string"
+          },
+          "number": {
+            "description": "The invoice number the customer sees; blank until it is finalized.",
+            "type": "string"
+          },
+          "status": {
+            "description": "draft, open (sent, waiting to be paid), paid, void or uncollectible.",
+            "type": "string"
+          },
+          "total": {
+            "description": "The invoice's total, in cents.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "get_invoice": {
+      "description": "Get one Stripe invoice: its status, total, what is still owed and the link to pay it.",
+      "display_name": "Get an invoice",
+      "display_str_template": "Get the invoice {invoice_id}.",
+      "handler": "actions.get_invoice",
+      "id": "stripe_get_invoice",
+      "method": "POST",
+      "mock_response": {
+        "amount_due": 12500,
+        "amount_paid": 0,
+        "amount_remaining": 12500,
+        "collection_method": "send_invoice",
+        "created": 1764633600,
+        "currency": "usd",
+        "customer": "cus_123",
+        "customer_email": "jane@example.com",
+        "customer_name": "Jane Doe",
+        "description": "Thanks for your business.",
+        "due_date": 1767225600,
+        "hosted_invoice_url": "https://invoice.stripe.com/i/acct_123/test_123",
+        "id": "in_123",
+        "invoice_pdf": "https://pay.stripe.com/invoice/acct_123/test_123/pdf",
+        "number": "A1B2C3-0001",
+        "status": "open",
+        "total": 12500
+      },
+      "name": "get_invoice",
+      "output_formatter": "actions.format_invoice_output",
+      "parameters": [
+        {
+          "description": "The invoice, by its id (in_...), as Create an invoice or List invoices gives it.",
+          "display_name": "Invoice ID",
+          "name": "invoice_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/stripe/get-invoice",
+      "result_str_template": "Invoice retrieved.",
+      "returns": {
+        "description": "The invoice.",
+        "properties": {
+          "amount_due": {
+            "description": "What is due, in cents.",
+            "type": "number"
+          },
+          "amount_paid": {
+            "description": "What has been paid, in cents.",
+            "type": "number"
+          },
+          "amount_remaining": {
+            "description": "What is still to pay, in cents.",
+            "type": "number"
+          },
+          "collection_method": {
+            "description": "send_invoice (emailed to pay) or charge_automatically (their saved card is charged).",
+            "type": "string"
+          },
+          "created": {
+            "description": "When it was made, as a Unix timestamp.",
+            "type": "number"
+          },
+          "currency": {
+            "description": "The currency, such as usd.",
+            "type": "string"
+          },
+          "customer": {
+            "description": "The customer's id (cus_...).",
+            "type": "string"
+          },
+          "customer_email": {
+            "description": "The customer's email address.",
+            "type": "string"
+          },
+          "customer_name": {
+            "description": "The customer's name.",
+            "type": "string"
+          },
+          "description": {
+            "description": "The memo on the invoice.",
+            "type": "string"
+          },
+          "due_date": {
+            "description": "When payment is due, as a Unix timestamp; blank until finalized.",
+            "type": "number"
+          },
+          "hosted_invoice_url": {
+            "description": "The page where the customer views and pays the invoice, once finalized.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The invoice's id (in_...).",
+            "type": "string"
+          },
+          "invoice_pdf": {
+            "description": "A link to the invoice as a PDF, once finalized.",
+            "type": "string"
+          },
+          "number": {
+            "description": "The invoice number the customer sees; blank until it is finalized.",
+            "type": "string"
+          },
+          "status": {
+            "description": "draft, open (sent, waiting to be paid), paid, void or uncollectible.",
+            "type": "string"
+          },
+          "total": {
+            "description": "The invoice's total, in cents.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
       ]
     },
     "get_payment": {
@@ -476,6 +1501,91 @@
           "status": {
             "description": "Where it stands: succeeded once the money is in, processing, requires_payment_method after a failed card, or canceled.",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_subscription": {
+      "description": "Get one Stripe subscription: its status, trial and whether it is set to end.",
+      "display_name": "Get a subscription",
+      "display_str_template": "Get the subscription {subscription_id}.",
+      "handler": "actions.get_subscription",
+      "id": "stripe_get_subscription",
+      "method": "POST",
+      "mock_response": {
+        "cancel_at": null,
+        "cancel_at_period_end": false,
+        "canceled_at": null,
+        "collection_method": "charge_automatically",
+        "customer": "cus_123",
+        "id": "sub_123",
+        "latest_invoice": "in_123",
+        "start_date": 1764633600,
+        "status": "trialing",
+        "trial_end": 1765238400
+      },
+      "name": "get_subscription",
+      "output_formatter": "actions.format_subscription_output",
+      "parameters": [
+        {
+          "description": "The subscription, by its id (sub_...), as Create a subscription, List subscriptions or a subscription trigger gives it.",
+          "display_name": "Subscription ID",
+          "name": "subscription_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/stripe/get-subscription",
+      "result_str_template": "Subscription retrieved.",
+      "returns": {
+        "description": "The subscription.",
+        "properties": {
+          "cancel_at": {
+            "description": "When it is set to end, as a Unix timestamp; blank if it isn't.",
+            "nullable": true,
+            "type": "number"
+          },
+          "cancel_at_period_end": {
+            "description": "True when it is set to end at the end of the period it has been paid for.",
+            "type": "boolean"
+          },
+          "canceled_at": {
+            "description": "When it was canceled, as a Unix timestamp; blank if it wasn't.",
+            "nullable": true,
+            "type": "number"
+          },
+          "collection_method": {
+            "description": "charge_automatically (their saved card) or send_invoice (an invoice each period).",
+            "type": "string"
+          },
+          "customer": {
+            "description": "The customer's id (cus_...).",
+            "type": "string"
+          },
+          "id": {
+            "description": "The subscription's id (sub_...).",
+            "type": "string"
+          },
+          "latest_invoice": {
+            "description": "The id of its most recent invoice.",
+            "type": "string"
+          },
+          "start_date": {
+            "description": "When it started, as a Unix timestamp.",
+            "type": "number"
+          },
+          "status": {
+            "description": "active, trialing, past_due, unpaid, canceled, incomplete or paused.",
+            "type": "string"
+          },
+          "trial_end": {
+            "description": "When its free trial ends, as a Unix timestamp; blank without a trial.",
+            "nullable": true,
+            "type": "number"
           }
         },
         "type": "object"
@@ -1466,6 +2576,177 @@
         "read"
       ]
     },
+    "list_subscriptions": {
+      "description": "List Stripe subscriptions, newest first, optionally only one customer's, one price's or those in one state. Without a state, canceled ones are left out.",
+      "display_name": "List subscriptions",
+      "display_str_template": "List subscriptions.",
+      "handler": "actions.list_subscriptions",
+      "id": "stripe_list_subscriptions",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "has_more": false,
+        "subscriptions": [
+          {
+            "cancel_at": null,
+            "cancel_at_period_end": false,
+            "canceled_at": null,
+            "collection_method": "charge_automatically",
+            "customer": "cus_123",
+            "id": "sub_123",
+            "latest_invoice": "in_123",
+            "start_date": 1764633600,
+            "status": "trialing",
+            "trial_end": 1765238400
+          }
+        ]
+      },
+      "name": "list_subscriptions",
+      "output_formatter": "actions.format_list_subscriptions_output",
+      "parameters": [
+        {
+          "description": "Only this customer's subscriptions.",
+          "display_name": "Customer",
+          "dynamic_source": "customers",
+          "dynamic_source_allows_custom": true,
+          "label_source": "customer_names",
+          "name": "customer_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only subscriptions to this price.",
+          "display_name": "Price",
+          "dynamic_source": "prices",
+          "dynamic_source_allows_custom": true,
+          "label_source": "price_names",
+          "name": "price_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only subscriptions in this state.",
+          "display_name": "Status",
+          "name": "status",
+          "options": [
+            {
+              "label": "Any, canceled included",
+              "value": "all"
+            },
+            {
+              "label": "Active",
+              "value": "active"
+            },
+            {
+              "label": "On a free trial",
+              "value": "trialing"
+            },
+            {
+              "label": "Payment overdue",
+              "value": "past_due"
+            },
+            {
+              "label": "Unpaid",
+              "value": "unpaid"
+            },
+            {
+              "label": "Canceled",
+              "value": "canceled"
+            },
+            {
+              "label": "First payment not made",
+              "value": "incomplete"
+            },
+            {
+              "label": "Paused",
+              "value": "paused"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The most to list, up to 100. Leave empty for 25.",
+          "display_name": "How many",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/stripe/list-subscriptions",
+      "result_str_template": "Subscriptions listed.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many were listed.",
+            "type": "number"
+          },
+          "has_more": {
+            "description": "True when there are more than were listed.",
+            "type": "boolean"
+          },
+          "subscriptions": {
+            "description": "The subscriptions, newest first.",
+            "items": {
+              "description": "The subscription.",
+              "properties": {
+                "cancel_at": {
+                  "description": "When it is set to end, as a Unix timestamp; blank if it isn't.",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "cancel_at_period_end": {
+                  "description": "True when it is set to end at the end of the period it has been paid for.",
+                  "type": "boolean"
+                },
+                "canceled_at": {
+                  "description": "When it was canceled, as a Unix timestamp; blank if it wasn't.",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "collection_method": {
+                  "description": "charge_automatically (their saved card) or send_invoice (an invoice each period).",
+                  "type": "string"
+                },
+                "customer": {
+                  "description": "The customer's id (cus_...).",
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The subscription's id (sub_...).",
+                  "type": "string"
+                },
+                "latest_invoice": {
+                  "description": "The id of its most recent invoice.",
+                  "type": "string"
+                },
+                "start_date": {
+                  "description": "When it started, as a Unix timestamp.",
+                  "type": "number"
+                },
+                "status": {
+                  "description": "active, trialing, past_due, unpaid, canceled, incomplete or paused.",
+                  "type": "string"
+                },
+                "trial_end": {
+                  "description": "When its free trial ends, as a Unix timestamp; blank without a trial.",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
     "lookup_customer_billing": {
       "description": "Beta. Find a customer by their email and get, in one step, the plan they are on and whether their last payment went through, with a summary ready to paste into a ticket note or a message. Use it to answer a billing question. Nobody with that email is an answer too (found is false), not a failure. monthly_amount is what they pay per month as a number, to compare with an amount such as 1000.",
       "display_name": "Look up a customer's billing",
@@ -1731,6 +3012,123 @@
         "read"
       ]
     },
+    "send_invoice": {
+      "description": "Email a Stripe invoice to the customer with a link to pay it. A draft is finalized first. Only for invoices set to be emailed; in test mode Stripe sends no email.",
+      "display_name": "Send an invoice",
+      "display_str_template": "Send the invoice {invoice_id}.",
+      "handler": "actions.send_invoice",
+      "id": "stripe_send_invoice",
+      "method": "POST",
+      "mock_response": {
+        "amount_due": 12500,
+        "amount_paid": 0,
+        "amount_remaining": 12500,
+        "collection_method": "send_invoice",
+        "created": 1764633600,
+        "currency": "usd",
+        "customer": "cus_123",
+        "customer_email": "jane@example.com",
+        "customer_name": "Jane Doe",
+        "description": "Thanks for your business.",
+        "due_date": 1767225600,
+        "hosted_invoice_url": "https://invoice.stripe.com/i/acct_123/test_123",
+        "id": "in_123",
+        "invoice_pdf": "https://pay.stripe.com/invoice/acct_123/test_123/pdf",
+        "number": "A1B2C3-0001",
+        "status": "open",
+        "total": 12500
+      },
+      "name": "send_invoice",
+      "output_formatter": "actions.format_invoice_output",
+      "parameters": [
+        {
+          "description": "The invoice, by its id (in_...), as Create an invoice or List invoices gives it.",
+          "display_name": "Invoice ID",
+          "name": "invoice_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/stripe/send-invoice",
+      "result_str_template": "Invoice sent.",
+      "returns": {
+        "description": "The invoice.",
+        "properties": {
+          "amount_due": {
+            "description": "What is due, in cents.",
+            "type": "number"
+          },
+          "amount_paid": {
+            "description": "What has been paid, in cents.",
+            "type": "number"
+          },
+          "amount_remaining": {
+            "description": "What is still to pay, in cents.",
+            "type": "number"
+          },
+          "collection_method": {
+            "description": "send_invoice (emailed to pay) or charge_automatically (their saved card is charged).",
+            "type": "string"
+          },
+          "created": {
+            "description": "When it was made, as a Unix timestamp.",
+            "type": "number"
+          },
+          "currency": {
+            "description": "The currency, such as usd.",
+            "type": "string"
+          },
+          "customer": {
+            "description": "The customer's id (cus_...).",
+            "type": "string"
+          },
+          "customer_email": {
+            "description": "The customer's email address.",
+            "type": "string"
+          },
+          "customer_name": {
+            "description": "The customer's name.",
+            "type": "string"
+          },
+          "description": {
+            "description": "The memo on the invoice.",
+            "type": "string"
+          },
+          "due_date": {
+            "description": "When payment is due, as a Unix timestamp; blank until finalized.",
+            "type": "number"
+          },
+          "hosted_invoice_url": {
+            "description": "The page where the customer views and pays the invoice, once finalized.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The invoice's id (in_...).",
+            "type": "string"
+          },
+          "invoice_pdf": {
+            "description": "A link to the invoice as a PDF, once finalized.",
+            "type": "string"
+          },
+          "number": {
+            "description": "The invoice number the customer sees; blank until it is finalized.",
+            "type": "string"
+          },
+          "status": {
+            "description": "draft, open (sent, waiting to be paid), paid, void or uncollectible.",
+            "type": "string"
+          },
+          "total": {
+            "description": "The invoice's total, in cents.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
     "update_customer": {
       "description": "Change a customer's email, name, phone number or note. Only the fields you fill in change.",
       "display_name": "Update a customer",
@@ -1834,13 +3232,130 @@
       "scopes": [
         "modify"
       ]
+    },
+    "void_invoice": {
+      "description": "Cancel a finalized Stripe invoice that hasn't been paid, so it can no longer be paid. Stripe keeps it, marked void. A draft is deleted instead.",
+      "display_name": "Void an invoice",
+      "display_str_template": "Void the invoice {invoice_id}.",
+      "handler": "actions.void_invoice",
+      "id": "stripe_void_invoice",
+      "method": "POST",
+      "mock_response": {
+        "amount_due": 12500,
+        "amount_paid": 0,
+        "amount_remaining": 12500,
+        "collection_method": "send_invoice",
+        "created": 1764633600,
+        "currency": "usd",
+        "customer": "cus_123",
+        "customer_email": "jane@example.com",
+        "customer_name": "Jane Doe",
+        "description": "Thanks for your business.",
+        "due_date": 1767225600,
+        "hosted_invoice_url": "https://invoice.stripe.com/i/acct_123/test_123",
+        "id": "in_123",
+        "invoice_pdf": "https://pay.stripe.com/invoice/acct_123/test_123/pdf",
+        "number": "A1B2C3-0001",
+        "status": "void",
+        "total": 12500
+      },
+      "name": "void_invoice",
+      "output_formatter": "actions.format_invoice_output",
+      "parameters": [
+        {
+          "description": "The invoice, by its id (in_...), as Create an invoice or List invoices gives it.",
+          "display_name": "Invoice ID",
+          "name": "invoice_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/stripe/void-invoice",
+      "result_str_template": "Invoice voided.",
+      "returns": {
+        "description": "The invoice.",
+        "properties": {
+          "amount_due": {
+            "description": "What is due, in cents.",
+            "type": "number"
+          },
+          "amount_paid": {
+            "description": "What has been paid, in cents.",
+            "type": "number"
+          },
+          "amount_remaining": {
+            "description": "What is still to pay, in cents.",
+            "type": "number"
+          },
+          "collection_method": {
+            "description": "send_invoice (emailed to pay) or charge_automatically (their saved card is charged).",
+            "type": "string"
+          },
+          "created": {
+            "description": "When it was made, as a Unix timestamp.",
+            "type": "number"
+          },
+          "currency": {
+            "description": "The currency, such as usd.",
+            "type": "string"
+          },
+          "customer": {
+            "description": "The customer's id (cus_...).",
+            "type": "string"
+          },
+          "customer_email": {
+            "description": "The customer's email address.",
+            "type": "string"
+          },
+          "customer_name": {
+            "description": "The customer's name.",
+            "type": "string"
+          },
+          "description": {
+            "description": "The memo on the invoice.",
+            "type": "string"
+          },
+          "due_date": {
+            "description": "When payment is due, as a Unix timestamp; blank until finalized.",
+            "type": "number"
+          },
+          "hosted_invoice_url": {
+            "description": "The page where the customer views and pays the invoice, once finalized.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The invoice's id (in_...).",
+            "type": "string"
+          },
+          "invoice_pdf": {
+            "description": "A link to the invoice as a PDF, once finalized.",
+            "type": "string"
+          },
+          "number": {
+            "description": "The invoice number the customer sees; blank until it is finalized.",
+            "type": "string"
+          },
+          "status": {
+            "description": "draft, open (sent, waiting to be paid), paid, void or uncollectible.",
+            "type": "string"
+          },
+          "total": {
+            "description": "The invoice's total, in cents.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
     }
   },
   "categories": [
     "Payments & Billing",
     "E-Commerce"
   ],
-  "description": "Take payments, send payment links, issue refunds and follow customers and subscriptions.",
+  "description": "Take payments, send payment links and invoices, issue refunds, manage subscriptions and coupons, and follow customers.",
   "display_name": "Stripe",
   "id": "stripe",
   "logo": "https://www.lodol.com/app-icons/stripe-icon-128.svg",
