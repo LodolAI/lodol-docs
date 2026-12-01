@@ -1,10 +1,10 @@
 ---
 title: Developer API
-description: Start workflows from your own code, pass them inputs, read what each run did, answer the approvals runs wait on, and create or change workflows. A small REST API with JSON bodies and API-key authentication.
+description: Start workflows from your own code, pass them inputs, read what each run did, answer the approvals runs wait on, create or change workflows, and manage the apps, values and folders they use. A small REST API with JSON bodies and API-key authentication.
 icon: Terminal
 ---
 
-The developer API lets your own systems use the workflows you've built in Lodol: list them, start runs with the inputs they need, follow each run to its result, answer the approval requests runs wait on, and stop, retry or delete a run. Workflows are usually built in Lodol or by your [AI tool](/docs/build-with-ai), and the API can create and change them too, in the [workflow format](/docs/api/workflow-format).
+The developer API lets your own systems use the workflows you've built in Lodol: list them, start runs with the inputs they need, follow each run to its result, answer the approval requests runs wait on, and stop, retry or delete a run. Workflows are usually built in Lodol or by your [AI tool](/docs/build-with-ai), and the API can create and change them too, in the [workflow format](/docs/api/workflow-format). It can also connect apps, keep the values workflows read, organize workflows into folders, and look up the apps, actions and triggers a workflow can use.
 
 <Cards>
   <Card title="Quickstart" description="Create a key, start a run and read its result, in about five minutes." href="/docs/api/quickstart" />
@@ -30,6 +30,15 @@ https://api-prod.lodol.com/api/v1
 | [`PATCH /workflows/:id`](/docs/api/workflows#edit-a-workflow) | Change part of a workflow's steps | `workflows:write` |
 | [`POST /workflows/validate`](/docs/api/workflows#validate-a-workflow) | Check a workflow without saving it | `workflows:write` |
 | [`DELETE /workflows/:id`](/docs/api/workflows#delete-a-workflow) | Move a workflow to the Trash | `workflows:delete` |
+| [`POST /workflows/:id/restore`](/docs/api/workflows#restore-a-workflow) | Restore a workflow from the Trash | `workflows:delete` |
+| [`POST /workflows/:id/duplicate`](/docs/api/workflows#duplicate-a-workflow) | Copy a workflow | `workflows:write` |
+| [`POST /workflows/:id/turn-on`](/docs/api/workflows#turn-a-workflow-on) | Turn on a workflow that starts itself | `workflows:execute` |
+| [`POST /workflows/:id/turn-off`](/docs/api/workflows#turn-a-workflow-off) | Turn it off | `workflows:execute` |
+| [`GET /workflows/:id/next-runs`](/docs/api/workflows#get-a-workflows-next-runs) | When a scheduled workflow runs next | `workflows:read` |
+| [`GET /workflows/:id/versions`](/docs/api/workflows#list-a-workflows-versions) | List a workflow's versions | `workflows:read` |
+| [`POST /workflows/:id/versions/:version_id/restore`](/docs/api/workflows#restore-a-version) | Make a past version the current one | `workflows:write` |
+| [`GET /workflows/:id/settings`](/docs/api/workflows#get-a-workflows-settings) | Who is told when it fails, and when it turns itself off | `workflows:read` |
+| [`PATCH /workflows/:id/settings`](/docs/api/workflows#change-a-workflows-settings) | Change those settings | `workflows:write` |
 | [`POST /workflows/:id/run-async`](/docs/api/runs#run-a-workflow) | Start a run | `workflows:execute` |
 | [`GET /executions`](/docs/api/runs#list-runs) | List runs | `executions:read` |
 | [`GET /executions/:id`](/docs/api/runs#get-a-run) | Get a run's status and results | `executions:read` |
@@ -39,6 +48,35 @@ https://api-prod.lodol.com/api/v1
 | [`GET /approvals`](/docs/api/approvals#list-approval-requests) | List approval requests | `executions:read` |
 | [`GET /approvals/:id`](/docs/api/approvals#get-an-approval-request) | Get one approval request | `executions:read` |
 | [`POST /approvals/:id/decision`](/docs/api/approvals#answer-an-approval-request) | Approve, reject or reply to one | `workflows:execute` |
+| [`GET /connections`](/docs/api/connections#list-connections) | List the apps the workspace is connected to | `connections:read` |
+| [`GET /connections/:id`](/docs/api/connections#get-a-connection) | Get one connection | `connections:read` |
+| [`POST /connections`](/docs/api/connections#connect-an-app) | Connect an app with credentials | `connections:write` |
+| [`POST /connections/:id/test`](/docs/api/connections#test-a-connection) | Check the app still accepts a connection | `connections:read` |
+| [`DELETE /connections/:id`](/docs/api/connections#remove-a-connection) | Remove a connection | `connections:write` |
+| [`GET /values`](/docs/api/values#list-values) | List values | `values:read` |
+| [`GET /values/:id`](/docs/api/values#get-a-value) | Get a value, or a table's rows | `values:read` |
+| [`POST /values`](/docs/api/values#create-a-value) | Create a value | `values:write` |
+| [`PATCH /values/:id`](/docs/api/values#change-a-value) | Change a value | `values:write` |
+| [`POST /values/:id/rows`](/docs/api/values#add-rows-to-a-table) | Add rows to a table | `values:write` |
+| [`PUT /values/:id/rows/:index`](/docs/api/values#replace-a-table-row) | Replace a table row | `values:write` |
+| [`DELETE /values/:id/rows/:index`](/docs/api/values#remove-a-table-row) | Remove a table row | `values:write` |
+| [`GET /folders`](/docs/api/folders#list-folders) | List folders | `workflows:read` |
+| [`GET /folders/:id`](/docs/api/folders#get-a-folder) | Get a folder and what's in it | `workflows:read` |
+| [`POST /folders`](/docs/api/folders#create-a-folder) | Create a folder | `workflows:write` |
+| [`PATCH /folders/:id`](/docs/api/folders#rename-a-folder) | Rename a folder | `workflows:write` |
+| [`POST /folders/move`](/docs/api/folders#move-into-a-folder) | Move workflows and folders | `workflows:write` |
+| [`DELETE /folders/:id`](/docs/api/folders#delete-a-folder) | Move a folder and what's in it to the Trash | `workflows:delete` |
+| [`POST /folders/:id/restore`](/docs/api/folders#restore-a-folder) | Restore a folder from the Trash | `workflows:delete` |
+| [`GET /trash`](/docs/api/folders#list-the-trash) | List what's in the Trash | `workflows:delete` |
+| [`GET /apps`](/docs/api/catalog#search-apps) | Search apps | None |
+| [`GET /apps/:app`](/docs/api/connections#how-an-app-connects) | How an app connects | None |
+| [`GET /apps/:app/actions`](/docs/api/catalog#list-an-apps-actions) | List an app's actions and triggers | None |
+| [`GET /actions`](/docs/api/catalog#search-actions) | Search actions | None |
+| [`GET /actions/:id`](/docs/api/catalog#get-an-action) | Get an action's fields | None |
+| [`GET /triggers`](/docs/api/catalog#search-triggers) | Search triggers | None |
+| [`GET /triggers/:id`](/docs/api/catalog#get-a-trigger) | Get a trigger's fields | None |
+| [`GET /usage`](/docs/api/limits#check-your-usage) | Runs used this month | `executions:read` |
+| [`GET /me`](/docs/api/authentication#see-what-a-key-can-do) | The workspace, member and scopes of the key | None |
 
 The API calls a run an **execution**: run IDs are `execution_id`, and their endpoints are under `/executions`.
 
@@ -53,7 +91,7 @@ The API calls a run an **execution**: run IDs are `execution_id`, and their endp
 
 ## Paging through lists
 
-[List runs](/docs/api/runs#list-runs) returns results a page at a time. Pass `limit` (1 to 100, default 20) for the page size, and `after` with the last ID of the page you have to get the next one. [List approval requests](/docs/api/approvals#list-approval-requests) pages the same way, but its cursor is `before`, set to the `next_before` the page came with.
+[List runs](/docs/api/runs#list-runs) returns results a page at a time. Pass `limit` (1 to 100, default 20) for the page size, and `after` with the last ID of the page you have to get the next one. [List approval requests](/docs/api/approvals#list-approval-requests) pages the same way, but its cursor is `before`, set to the `next_before` the page came with. [Values](/docs/api/values#list-values), [folders](/docs/api/folders#list-folders) and a [workflow's versions](/docs/api/workflows#list-a-workflows-versions) page with `limit` and `offset` instead: pass the `next_offset` a page came with as the next `offset`.
 
 ```bash
 # First page

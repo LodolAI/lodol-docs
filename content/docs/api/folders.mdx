@@ -1,0 +1,382 @@
+---
+title: Folders and Trash
+description: List folders and what's in them, create, rename and move them, move workflows between them, delete a folder and restore it, and see what's in the Trash.
+icon: Folder
+---
+
+Folders group a workspace's workflows, documents and websites the way the **Workflows** page in Lodol does, and they nest. They use the workflow scopes: `workflows:read` to read them, `workflows:write` to create, rename and move them, and `workflows:delete` to delete and restore them. The member who created the key needs the same role permissions and access to a folder as in Lodol.
+
+## The folder object
+
+```json
+{
+  "folder_id": "66c4e6a8b0d2f4a6c8e0a2b4",
+  "name": "Client reports",
+  "path": "Client reports",
+  "parent_folder_id": null,
+  "url": "https://app.lodol.com/workflows?folderId=66c4e6a8b0d2f4a6c8e0a2b4"
+}
+```
+
+<Fields title="Fields">
+<Field id="folder_id" type="string" description="The folder's ID." />
+<Field id="name" type="string" description="Its name." />
+<Field id="path" type="string" description="Its place from the top level, folder names separated by /, such as Client reports / Monthly." />
+<Field id="parent_folder_id" type="string or null" description="The folder it's in, or null at the top level." />
+<Field id="url" type="string" description="Where to open it in Lodol." />
+</Fields>
+
+---
+
+## List folders
+
+<Endpoint method="GET" path="/api/v1/folders" />
+
+Returns the workspace's folders that the key's member can see, a page at a time. Requires the `workflows:read` scope.
+
+<Fields title="Query parameters">
+<Field id="query" type="string" description="Only folders whose name contains this text, in any case." />
+<Field id="limit" type="integer" description="How many to return, from 1 to 500." facts="Default: `100`." />
+<Field id="offset" type="integer" description="How many to skip: the next_offset of the previous page." facts="Default: `0`." />
+</Fields>
+
+```bash tab="cURL" tab-group="lang"
+curl "https://api-prod.lodol.com/api/v1/folders?query=reports" \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+```js tab="JavaScript"
+const response = await fetch('https://api-prod.lodol.com/api/v1/folders?query=reports', {
+  headers: { Authorization: `Bearer ${process.env.LODOL_API_KEY}` },
+});
+const { folders, next_offset } = await response.json();
+```
+
+```python tab="Python"
+response = requests.get(
+    "https://api-prod.lodol.com/api/v1/folders",
+    headers={"Authorization": f"Bearer {os.environ['LODOL_API_KEY']}"},
+    params={"query": "reports"},
+)
+folders = response.json()["folders"]
+```
+
+**Response `200`:** each [folder](#the-folder-object) with how many folders, workflows, documents and websites it holds, and whether it's `restricted` to the people it's shared with. `total` is how many folders match, and `next_offset` is the `offset` for the next page, or `null` on the last.
+
+```json
+{
+  "folders": [
+    {
+      "folder_id": "66c4e6a8b0d2f4a6c8e0a2b4",
+      "name": "Client reports",
+      "path": "Client reports",
+      "parent_folder_id": null,
+      "url": "https://app.lodol.com/workflows?folderId=66c4e6a8b0d2f4a6c8e0a2b4",
+      "subfolders": 1,
+      "workflows": 1,
+      "documents": 0,
+      "websites": 0,
+      "restricted": false,
+      "public": false,
+      "on_explore": false
+    },
+    {
+      "folder_id": "66c4e6a8b0d2f4a6c8e0a2b6",
+      "name": "Monthly",
+      "path": "Client reports / Monthly",
+      "parent_folder_id": "66c4e6a8b0d2f4a6c8e0a2b4",
+      "url": "https://app.lodol.com/workflows?folderId=66c4e6a8b0d2f4a6c8e0a2b6",
+      "subfolders": 0,
+      "workflows": 0,
+      "documents": 0,
+      "websites": 0,
+      "restricted": false,
+      "public": false,
+      "on_explore": false
+    }
+  ],
+  "total": 2,
+  "next_offset": null
+}
+```
+
+---
+
+## Get a folder
+
+<Endpoint method="GET" path="/api/v1/folders/:id" />
+
+Returns a folder and what it holds: its subfolders, workflows, documents and websites, each with its ID. Requires the `workflows:read` scope. A folder that doesn't exist, or that the key's member can't open, returns `404`.
+
+```bash
+curl https://api-prod.lodol.com/api/v1/folders/66c4e6a8b0d2f4a6c8e0a2b4 \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:** the [folder](#the-folder-object), with the key's member's `access` to it and who can open it in `sharing`, then what it holds. Sharing is changed in Lodol.
+
+```json
+{
+  "folder": {
+    "folder_id": "66c4e6a8b0d2f4a6c8e0a2b4",
+    "name": "Client reports",
+    "path": "Client reports",
+    "parent_folder_id": null,
+    "url": "https://app.lodol.com/workflows?folderId=66c4e6a8b0d2f4a6c8e0a2b4",
+    "access": "edit",
+    "sharing": {
+      "restricted": false,
+      "who_can_open": "Everyone in the workspace",
+      "shared_with": [],
+      "your_access": "edit",
+      "public": false,
+      "public_link": null,
+      "on_explore": false,
+      "note": "Changing who can open it, or making it public or private, is done by a person in the web app."
+    }
+  },
+  "subfolders": [
+    {
+      "folder_id": "66c4e6a8b0d2f4a6c8e0a2b6",
+      "name": "Monthly",
+      "restricted": false,
+      "public": false,
+      "on_explore": false
+    }
+  ],
+  "workflows": [
+    {
+      "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
+      "name": "Monthly Client Report",
+      "url": "https://app.lodol.com/create?programId=665f1a2b3c4d5e6f7a8b9c0d",
+      "restricted": false,
+      "public": false
+    }
+  ],
+  "documents": [],
+  "websites": []
+}
+```
+
+---
+
+## Create a folder
+
+<Endpoint method="POST" path="/api/v1/folders" />
+
+Creates a folder, at the top level or inside another. Requires the `workflows:write` scope.
+
+<Fields title="Headers">
+<Field id="Idempotency-Key" type="string" description="Makes the request safe to retry: a repeat with the same key returns the first response instead of creating another folder. See Idempotency." />
+</Fields>
+
+<Fields title="Body">
+<Field id="name" type="string" description="The folder's name, up to 255 characters." facts="Required." />
+<Field id="parent_folder_id" type="string" description="The folder to create it in. Left out, it's created at the top level." />
+</Fields>
+
+```bash
+curl -X POST https://api-prod.lodol.com/api/v1/folders \
+  -H "Authorization: Bearer $LODOL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Monthly", "parent_folder_id": "66c4e6a8b0d2f4a6c8e0a2b4"}'
+```
+
+**Response `201`:**
+
+```json
+{
+  "folder_id": "66c4e6a8b0d2f4a6c8e0a2b6",
+  "name": "Monthly",
+  "path": "Client reports / Monthly",
+  "parent_folder_id": "66c4e6a8b0d2f4a6c8e0a2b4",
+  "url": "https://app.lodol.com/workflows?folderId=66c4e6a8b0d2f4a6c8e0a2b6",
+  "created": true
+}
+```
+
+---
+
+## Rename a folder
+
+<Endpoint method="PATCH" path="/api/v1/folders/:id" />
+
+Gives a folder a new name. Requires the `workflows:write` scope.
+
+<Fields title="Body">
+<Field id="name" type="string" description="The new name." facts="Required." />
+</Fields>
+
+```bash
+curl -X PATCH https://api-prod.lodol.com/api/v1/folders/66c4e6a8b0d2f4a6c8e0a2b4 \
+  -H "Authorization: Bearer $LODOL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Client reports (2026)"}'
+```
+
+**Response `200`:** the [folder](#the-folder-object) with its new name.
+
+---
+
+## Move into a folder
+
+<Endpoint method="POST" path="/api/v1/folders/move" />
+
+Moves workflows, folders, documents or websites into a folder, or out of their folders to the top level. Something is in one folder at most, so moving it takes it out of the one it was in. A folder moves with everything in it, and can't go inside itself. If any of them can't move, none do. Requires the `workflows:write` scope.
+
+Something moved into a restricted folder can be opened only by the people that folder is shared with.
+
+<Fields title="Body">
+<Field id="items" type="array" description="What to move, 1 to 50 things, each an object with a type (workflow, folder, document or website) and its id." facts="Required." />
+<Field id="folder_id" type="string or null" description="The folder to move them into. Left out or null, they move to the top level." />
+</Fields>
+
+```bash tab="cURL" tab-group="lang"
+curl -X POST https://api-prod.lodol.com/api/v1/folders/move \
+  -H "Authorization: Bearer $LODOL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "items": [{"type": "workflow", "id": "665f1a2b3c4d5e6f7a8b9c0d"}],
+    "folder_id": "66c4e6a8b0d2f4a6c8e0a2b4"
+  }'
+```
+
+```js tab="JavaScript"
+await fetch('https://api-prod.lodol.com/api/v1/folders/move', {
+  method: 'POST',
+  headers: {
+    Authorization: `Bearer ${process.env.LODOL_API_KEY}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    items: [{ type: 'workflow', id: '665f1a2b3c4d5e6f7a8b9c0d' }],
+    folder_id: '66c4e6a8b0d2f4a6c8e0a2b4',
+  }),
+});
+```
+
+```python tab="Python"
+requests.post(
+    "https://api-prod.lodol.com/api/v1/folders/move",
+    headers={"Authorization": f"Bearer {os.environ['LODOL_API_KEY']}"},
+    json={
+        "items": [{"type": "workflow", "id": "665f1a2b3c4d5e6f7a8b9c0d"}],
+        "folder_id": "66c4e6a8b0d2f4a6c8e0a2b4",
+    },
+)
+```
+
+**Response `200`:**
+
+```json
+{
+  "moved": [{ "type": "workflow", "id": "665f1a2b3c4d5e6f7a8b9c0d", "name": "Monthly Client Report" }],
+  "folder": {
+    "folder_id": "66c4e6a8b0d2f4a6c8e0a2b4",
+    "name": "Client reports",
+    "path": "Client reports",
+    "parent_folder_id": null,
+    "url": "https://app.lodol.com/workflows?folderId=66c4e6a8b0d2f4a6c8e0a2b4"
+  }
+}
+```
+
+---
+
+## Delete a folder
+
+<Endpoint method="DELETE" path="/api/v1/folders/:id" />
+
+Moves a folder and everything in it, at every depth, to the Trash. Workflows in it stop running and their triggers stop listening. It can all be restored for 30 days; after that it's deleted for good. To keep something that's in it, [move](#move-into-a-folder) it out first. Requires the `workflows:delete` scope.
+
+```bash
+curl -X DELETE https://api-prod.lodol.com/api/v1/folders/66c4e6a8b0d2f4a6c8e0a2b6 \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:** `items_deleted_with_it` says how many things went with it, and `restorable_until` when it leaves the Trash for good.
+
+```json
+{
+  "folder_id": "66c4e6a8b0d2f4a6c8e0a2b6",
+  "name": "Monthly",
+  "deleted": true,
+  "in_trash": true,
+  "items_deleted_with_it": 0,
+  "restorable_until": "2026-12-30T19:50:22.116306+00:00"
+}
+```
+
+---
+
+## Restore a folder
+
+<Endpoint method="POST" path="/api/v1/folders/:id/restore" />
+
+Brings a deleted folder back from the Trash, within 30 days, with everything deleted with it, where it was. Requires the `workflows:delete` scope.
+
+```bash
+curl -X POST https://api-prod.lodol.com/api/v1/folders/66c4e6a8b0d2f4a6c8e0a2b6/restore \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:**
+
+```json
+{
+  "folder_id": "66c4e6a8b0d2f4a6c8e0a2b6",
+  "name": "Monthly",
+  "url": "https://app.lodol.com/workflows?folderId=66c4e6a8b0d2f4a6c8e0a2b6",
+  "restored": true
+}
+```
+
+---
+
+## List the Trash
+
+<Endpoint method="GET" path="/api/v1/trash" />
+
+Returns what was deleted and can still be restored, most recently deleted first, as the **Trash** on the **Workflows** page lists it: what the key's member could edit. Something deleted with its folder isn't listed on its own: it comes back with the folder. Requires the `workflows:delete` scope, and the member who created the key must be allowed to delete workflows.
+
+<Fields title="Query parameters">
+<Field id="kind" type="string" description="Only this kind of thing: workflow, folder, document or website." />
+<Field id="query" type="string" description="Only things whose name contains this text, in any case." />
+<Field id="limit" type="integer" description="How many to return, from 1 to 200." facts="Default: `50`." />
+</Fields>
+
+```bash
+curl "https://api-prod.lodol.com/api/v1/trash?kind=workflow" \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:** `has_more` says whether there are more than `limit`.
+
+```json
+{
+  "items": [
+    {
+      "type": "workflow",
+      "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
+      "name": "Monthly Client Report",
+      "deleted_at": "2026-11-30T19:57:43.523000+00:00",
+      "deleted_by": "Ada Lovelace",
+      "deleted_for_good_at": "2026-12-30T19:57:43.523000+00:00",
+      "goes_back_to": "Client reports",
+      "restore_with": "POST /api/v1/workflows/<workflow_id>/restore"
+    }
+  ],
+  "has_more": false
+}
+```
+
+<Fields title="Item fields">
+<Field id="type" type="string" description="workflow, folder, document or website." />
+<Field id="workflow_id" type="string" description="Its ID, under its type's name: workflow_id, folder_id, document_id or website_id." />
+<Field id="name" type="string" description="Its name." />
+<Field id="deleted_at" type="string" description="When it was deleted, in ISO 8601." />
+<Field id="deleted_by" type="string or null" description="Who deleted it." />
+<Field id="deleted_for_good_at" type="string" description="When it leaves the Trash for good, in ISO 8601." />
+<Field id="goes_back_to" type="string" description="The folder it's restored into, or the top level." />
+<Field id="restore_with" type="string" description="The request that restores it, such as POST /api/v1/folders/<folder_id>/restore, which takes the ID given. A document or website, which the API doesn't restore, names the tool Lodol's AI tools restore it with instead." />
+</Fields>

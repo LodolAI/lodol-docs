@@ -1,6 +1,6 @@
 ---
 title: Workflows
-description: List the workspace's workflows, read one with its steps, create or change one, check a workflow before saving it, or delete one.
+description: List the workspace's workflows, read one with its steps, create, change, duplicate or delete one, turn one that starts itself on or off, restore a past version, and read or change its failure settings.
 icon: Workflow
 ---
 
@@ -11,12 +11,14 @@ icon: Workflow
   "id": "665f1a2b3c4d5e6f7a8b9c0d",
   "name": "Monthly Client Report",
   "description": "Builds a client's monthly report and emails it to them",
+  "url": "https://app.lodol.com/create?programId=665f1a2b3c4d5e6f7a8b9c0d",
   "created_by": "665f1a2b3c4d5e6f7a8b9c0e",
   "created_at": "2026-01-15T10:30:00+00:00",
   "updated_at": "2026-01-15T10:30:00+00:00",
   "last_run_at": "2026-03-17T08:00:00+00:00",
   "publish_state": "published",
   "starts_from_trigger": false,
+  "on": null,
   "inputs": [
     { "name": "client", "type": "text", "required": true, "default": null, "description": "The client to report on" },
     { "name": "month", "type": "text", "required": false, "default": "last month", "description": "" }
@@ -32,12 +34,14 @@ icon: Workflow
 <Field id="id" type="string" description="The workflow's ID. It stays the same when the workflow is edited, so it's safe to store." />
 <Field id="name" type="string" description="The workflow's name." />
 <Field id="description" type="string" description="What the workflow does." />
+<Field id="url" type="string" description="Where to open the workflow in Lodol." />
 <Field id="created_by" type="string or null" description="The ID of the member who created it." />
 <Field id="created_at" type="string or null" description="When it was created, in ISO 8601." />
 <Field id="updated_at" type="string or null" description="When it was last changed, in ISO 8601." />
 <Field id="last_run_at" type="string or null" description="When it last ran, in ISO 8601." />
 <Field id="publish_state" type="string" description="published, or draft for a workflow that can't be run until it's published in Lodol." />
 <Field id="starts_from_trigger" type="boolean" description="Whether it starts from its own trigger or schedule. Running one turns it on rather than running it to an end: see Workflows that start themselves." />
+<Field id="on" type="boolean or null" description="For a workflow that starts from its own trigger or schedule, whether it's on, listening for it. null for a workflow that runs only when it's started." />
 <Field id="inputs" type="array" description="The inputs the workflow declares, which a run can give values for. Empty if it declares none. A workflow that starts from a trigger or a schedule takes no inputs when run, whatever it declares." />
 <Field id="outputs" type="array" description="The outputs the workflow declares: what a run that succeeds hands back, in the run's outputs. Empty if it declares none." />
 </Fields>
@@ -103,10 +107,14 @@ workflows = response.json()["workflows"]
       "id": "665f1a2b3c4d5e6f7a8b9c0d",
       "name": "Monthly Client Report",
       "description": "Builds a client's monthly report and emails it to them",
+      "url": "https://app.lodol.com/create?programId=665f1a2b3c4d5e6f7a8b9c0d",
       "created_by": "665f1a2b3c4d5e6f7a8b9c0e",
       "created_at": "2026-01-15T10:30:00+00:00",
       "updated_at": "2026-01-15T10:30:00+00:00",
       "last_run_at": "2026-03-17T08:00:00+00:00",
+      "publish_state": "published",
+      "starts_from_trigger": false,
+      "on": null,
       "inputs": [
         { "name": "client", "type": "text", "required": true, "default": null, "description": "The client to report on" }
       ],
@@ -240,7 +248,6 @@ workflow = response.json()
 
 <Fields title="Also returned">
 <Field id="version_id" type="string" description="The ID of the version that was saved." />
-<Field id="url" type="string" description="Where to open the workflow in Lodol." />
 <Field id="apps_to_connect" type="array" description="Apps the workflow uses that the key's member hasn't connected yet. Connect them in Lodol before running it." />
 <Field id="note" type="string" description="Anything Lodol filled in for you, such as an empty branch for a step's failures. Left out when there's nothing to say." />
 </Fields>
@@ -253,6 +260,7 @@ workflow = response.json()
   "program": { "kind": "Program", "version": 1, "...": "..." },
   "publish_state": "published",
   "starts_from_trigger": false,
+  "on": null,
   "inputs": [{ "name": "who", "type": "text", "required": true, "default": null, "description": "" }],
   "outputs": [{ "name": "greeting", "type": "text", "description": "" }],
   "version_id": "6ae1295539658490afe878cc",
@@ -291,7 +299,7 @@ curl -X PUT https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d
 
 **Response `200`:** the workflow as saved, as for [Create a workflow](#create-a-workflow), and `trigger_paused`, which is `true` when the workflow was on and this save turned it off, and `false` otherwise.
 
-A workflow that's on runs as the member who turned it on. A change to its steps saved with that member's key keeps it on, listening with the new version. A change to its steps saved with anyone else's key turns it off, as does saving it as a draft or a change that leaves its trigger unable to start. A change to only its name or description keeps it on. To turn it back on with the new version, [run it](/docs/api/runs#run-a-workflow).
+A workflow that's on runs as the member who turned it on. A change to its steps saved with that member's key keeps it on, listening with the new version. A change to its steps saved with anyone else's key turns it off, as does saving it as a draft or a change that leaves its trigger unable to start. A change to only its name or description keeps it on. To turn it back on with the new version, [turn it on](#turn-a-workflow-on) or [run it](/docs/api/runs#run-a-workflow).
 
 ---
 
@@ -357,7 +365,7 @@ When it is, the response has the preview: `preview` (the dry run), `steps`, `act
 
 <Endpoint method="DELETE" path="/api/v1/workflows/:id" />
 
-Moves a workflow and every version of it to the Trash, as deleting it in Lodol does. It can be restored from the **Trash**, on the **Workflows** page, for 30 days; after that it's deleted for good. Requires the `workflows:delete` scope, and the member who created the key must be allowed to delete workflows (the **Delete workflows** role permission); otherwise the request gets `403`.
+Moves a workflow and every version of it to the Trash, as deleting it in Lodol does. It can be [restored](#restore-a-workflow) from the **Trash** for 30 days; after that it's deleted for good. Requires the `workflows:delete` scope, and the member who created the key must be allowed to delete workflows (the **Delete workflows** role permission); otherwise the request gets `403`.
 
 Deleting a workflow:
 
@@ -403,3 +411,328 @@ requests.delete(
 ```
 
 `restorable_until` is when it leaves the Trash for good. A workflow that doesn't exist, is already in the Trash, or that the member who created the key can't see returns `404`. One they can see but not edit returns `403` with the code `item_view_only`. A delete that fails returns `500` and leaves the workflow as it was. Deleting takes no `Idempotency-Key`, so if a delete times out, check with [Get a workflow](#get-a-workflow) before sending it again: it may have gone through.
+
+---
+
+## Restore a workflow
+
+<Endpoint method="POST" path="/api/v1/workflows/:id/restore" />
+
+Brings a deleted workflow back from the Trash, within 30 days of its delete, as restoring it in Lodol does: every version of it, its folder, its sharing, and its trigger or schedule if it was on. Requires the `workflows:delete` scope, and the member who created the key must be allowed to delete workflows. [List the Trash](/docs/api/folders#list-the-trash) finds what can be restored.
+
+```bash
+curl -X POST https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/restore \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:** `versions_restored` says how many versions came back, and `trigger_on` whether it's on again.
+
+```json
+{
+  "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
+  "name": "Monthly Client Report",
+  "url": "https://app.lodol.com/create?programId=665f1a2b3c4d5e6f7a8b9c0d",
+  "restored": true,
+  "versions_restored": 1,
+  "trigger_on": false
+}
+```
+
+A workflow that isn't in the Trash, because it was never deleted, has already been restored, or was deleted for good, returns `404`.
+
+---
+
+## Duplicate a workflow
+
+<Endpoint method="POST" path="/api/v1/workflows/:id/duplicate" />
+
+Copies a workflow into a new one beside it, in the same folder and shared with the same people, as **Duplicate** on the **Workflows** page does. The copy is off and hasn't run. Requires the `workflows:write` scope, and the member who created the key must be allowed to create workflows; being able to see the workflow is enough to copy it.
+
+<Fields title="Body" description="Optional.">
+<Field id="name" type="string" description="The copy's name. Left out, it's the original's name followed by (copy)." />
+</Fields>
+
+```bash
+curl -X POST https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/duplicate \
+  -H "Authorization: Bearer $LODOL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Monthly Client Report (EU)"}'
+```
+
+**Response `201`:** the copy's `workflow_id`, where it is, what it was copied from, what starts it, and the apps it uses that the key's member hasn't connected yet.
+
+```json
+{
+  "workflow_id": "6ae1295539658490afe878d1",
+  "name": "Monthly Client Report (EU)",
+  "url": "https://app.lodol.com/create?programId=6ae1295539658490afe878d1",
+  "folder_id": "66c4e6a8b0d2f4a6c8e0a2b4",
+  "copied_from": { "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d", "name": "Monthly Client Report" },
+  "starts": { "type": "manual" },
+  "apps_to_connect": [],
+  "created": true
+}
+```
+
+A copy of a workflow that starts itself comes with a `note` saying it's off until it's [turned on](#turn-a-workflow-on).
+
+---
+
+## Turn a workflow on
+
+<Endpoint method="POST" path="/api/v1/workflows/:id/turn-on" />
+
+Turns on a workflow that starts from its own trigger or schedule, as the switch in the editor does, so each event or scheduled time starts a run. It doesn't run it now, and its runs act as the member who created the key. Requires the `workflows:execute` scope, and the member who created the key must be allowed to run workflows.
+
+It stays off, and the request gets `400` with a message saying what to fix, while an app it uses isn't connected or one of its settings is blank. A workflow that runs only when it's started has no on or off: turning it on gets `400` with the code `workflow_not_runnable`, and [Run a workflow](/docs/api/runs#run-a-workflow) runs it.
+
+```bash tab="cURL" tab-group="lang"
+curl -X POST https://api-prod.lodol.com/api/v1/workflows/6ae1295539658490afe878d4/turn-on \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+```js tab="JavaScript"
+const response = await fetch(
+  'https://api-prod.lodol.com/api/v1/workflows/6ae1295539658490afe878d4/turn-on',
+  { method: 'POST', headers: { Authorization: `Bearer ${process.env.LODOL_API_KEY}` } },
+);
+const workflow = await response.json();
+```
+
+```python tab="Python"
+response = requests.post(
+    "https://api-prod.lodol.com/api/v1/workflows/6ae1295539658490afe878d4/turn-on",
+    headers={"Authorization": f"Bearer {os.environ['LODOL_API_KEY']}"},
+)
+workflow = response.json()
+```
+
+**Response `200`:** `starts` says what starts it, and `emails_you_on_failure` whether the key's member is emailed when one of its runs fails.
+
+```json
+{
+  "workflow_id": "6ae1295539658490afe878d4",
+  "name": "Hourly stock check",
+  "url": "https://app.lodol.com/create?programId=6ae1295539658490afe878d4",
+  "on": true,
+  "starts": {
+    "type": "schedule",
+    "value": 1,
+    "unit": "hours",
+    "triggers": [{ "id": "t0", "name": "schedule", "type": "schedule", "value": 1, "unit": "hours" }]
+  },
+  "emails_you_on_failure": false,
+  "note": "'Hourly stock check' is on: it listens, and each event or scheduled time starts a run of its own, as the person who turned it on. Nothing ran now; GET /api/v1/executions shows its runs as they come. POST /api/v1/workflows/<id>/turn-off turns it off."
+}
+```
+
+Turning on a workflow that's already on changes nothing: the response says so in `note`.
+
+[Running](/docs/api/runs#run-a-workflow) a workflow that starts itself turns it on too, and returns its listening run instead.
+
+---
+
+## Turn a workflow off
+
+<Endpoint method="POST" path="/api/v1/workflows/:id/turn-off" />
+
+Turns off a workflow that starts from its own trigger or schedule, so it stops listening. A run it already started finishes. Requires the `workflows:execute` scope, and the member who created the key must be allowed to run workflows and have the access to the workflow that running it takes.
+
+A workflow that runs only when it's started has no on or off: the request gets `400` with the code `workflow_not_runnable`.
+
+```bash
+curl -X POST https://api-prod.lodol.com/api/v1/workflows/6ae1295539658490afe878d4/turn-off \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:** `was_on` says whether it was on before, so turning off a workflow that's already off is safe to repeat.
+
+```json
+{
+  "id": "6ae1295539658490afe878d4",
+  "name": "Hourly stock check",
+  "url": "https://app.lodol.com/create?programId=6ae1295539658490afe878d4",
+  "on": false,
+  "was_on": true
+}
+```
+
+---
+
+## Get a workflow's next runs
+
+<Endpoint method="GET" path="/api/v1/workflows/:id/next-runs" />
+
+Says when a workflow that runs on a schedule runs next. Requires the `workflows:read` scope. A workflow without a schedule returns `400`.
+
+<Fields title="Query parameters">
+<Field id="count" type="integer" description="How many of its next runs to list, from 1 to 10." facts="Default: `3`." />
+</Fields>
+
+```bash
+curl "https://api-prod.lodol.com/api/v1/workflows/6ae1295539658490afe878d4/next-runs?count=3" \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:** each schedule, how often it repeats and the time zone it's read in, with its next runs: `at` in ISO 8601, and `when` in words. While the workflow is off, the times are when it would run if it were turned on now, and `note` says so.
+
+```json
+{
+  "workflow_id": "6ae1295539658490afe878d4",
+  "name": "Hourly stock check",
+  "url": "https://app.lodol.com/create?programId=6ae1295539658490afe878d4",
+  "on": true,
+  "schedules": [
+    {
+      "repeats": "every 1 hours",
+      "timezone": "UTC",
+      "runs": [
+        { "at": "2026-11-30T20:47:56.407000+00:00", "when": "Monday, November 30, 2026 at 8:47 PM" },
+        { "at": "2026-11-30T21:47:56.407000+00:00", "when": "Monday, November 30, 2026 at 9:47 PM" },
+        { "at": "2026-11-30T22:47:56.407000+00:00", "when": "Monday, November 30, 2026 at 10:47 PM" }
+      ]
+    }
+  ]
+}
+```
+
+---
+
+## List a workflow's versions
+
+<Endpoint method="GET" path="/api/v1/workflows/:id/versions" />
+
+Returns a workflow's saved versions, newest first, as its history in Lodol lists them. Requires the `workflows:read` scope, on a plan with version history; on other plans the request gets `400`.
+
+<Fields title="Query parameters">
+<Field id="limit" type="integer" description="How many to return, from 1 to 100." facts="Default: `20`." />
+<Field id="offset" type="integer" description="How many to skip: the next_offset of the previous page." facts="Default: `0`." />
+<Field id="named_only" type="boolean" description="Only the versions a person gave a name." facts="Default: `false`." />
+</Fields>
+
+```bash
+curl "https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/versions?limit=20" \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:** `current` marks the version the workflow is at now, which is the one that runs. `version_name` is there for a version a person named. `total` is how many there are, and `next_offset` is there when there are more.
+
+```json
+{
+  "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
+  "name": "Monthly Client Report",
+  "url": "https://app.lodol.com/create?programId=665f1a2b3c4d5e6f7a8b9c0d",
+  "versions": [
+    {
+      "version_id": "6683e1c4b2a9d7f0e5c3a1b4",
+      "version": 2,
+      "current": true,
+      "saved_at": "2026-11-30T19:53:28.579000+00:00",
+      "saved_by": "Ada Lovelace",
+      "saved_by_user_id": "665f1a2b3c4d5e6f7a8b9c0e",
+      "workflow_name": "Monthly Client Report"
+    },
+    {
+      "version_id": "665f1a2b3c4d5e6f7a8b9c0d",
+      "version": 1,
+      "current": false,
+      "saved_at": "2026-11-30T19:47:50.594000+00:00",
+      "saved_by": "Ada Lovelace",
+      "saved_by_user_id": "665f1a2b3c4d5e6f7a8b9c0e",
+      "workflow_name": "Monthly Client Report"
+    }
+  ],
+  "total": 2
+}
+```
+
+---
+
+## Restore a version
+
+<Endpoint method="POST" path="/api/v1/workflows/:id/versions/:version_id/restore" />
+
+Puts a past version of a workflow back, saved as a new version that becomes the current one. The version it replaces stays in the history, so a restore can be undone the same way. A workflow that was on stays on, running the restored version, unless `trigger_note` says it was turned off. Requires the `workflows:write` scope, on a plan with version history; the member who created the key must be allowed to edit workflows and have edit access to this one.
+
+It's checked as saving the workflow is, and refused with `400`, changing nothing, if the version can't be saved now, such as one that used a teammate's connection. Restoring the version the workflow is at now returns `400`.
+
+```bash
+curl -X POST https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/versions/665f1a2b3c4d5e6f7a8b9c0d/restore \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:**
+
+```json
+{
+  "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
+  "version_id": "6683e1c4b2a9d7f0e5c3a1b6",
+  "version": 3,
+  "restored_from_version": 1,
+  "name": "Monthly Client Report",
+  "url": "https://app.lodol.com/create?programId=665f1a2b3c4d5e6f7a8b9c0d",
+  "starts": { "type": "manual" },
+  "on": false,
+  "note": "Version 1 is back as version 3. The version it replaced stays in the history, so POST /api/v1/workflows/<workflow_id>/versions/<version_id>/restore can bring it back."
+}
+```
+
+---
+
+## Get a workflow's settings
+
+<Endpoint method="GET" path="/api/v1/workflows/:id/settings" />
+
+Returns who is told when a run of the workflow fails, and when it turns itself off after failing. Requires the `workflows:read` scope.
+
+```bash
+curl https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/settings \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:**
+
+```json
+{
+  "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
+  "name": "Monthly Client Report",
+  "url": "https://app.lodol.com/create?programId=665f1a2b3c4d5e6f7a8b9c0d",
+  "tell_person_it_runs_as": true,
+  "also_tell": [{ "name": "Grace Hopper", "email": "grace@example.com" }],
+  "turn_off_after_failures": 25,
+  "turns_off": "After its trigger or schedule starts 25 runs in a row that fail.",
+  "can_change": true
+}
+```
+
+<Fields title="Fields">
+<Field id="tell_person_it_runs_as" type="boolean" description="Whether the person a failing run ran as is told it failed." />
+<Field id="also_tell" type="array" description="The other members told when it fails, each with their name and email." />
+<Field id="turn_off_after_failures" type="integer" description="How many runs in a row its trigger or schedule starts that fail before it turns itself off; 0 for never. Runs started by hand don't count." />
+<Field id="turns_off" type="string" description="The same, in words." />
+<Field id="can_change" type="boolean" description="Whether the key's member may change these settings." />
+<Field id="turned_off_for_failing" type="object" description="Only when it turned itself off for failing: when (at), after how many failed runs in a row (failed_runs_in_a_row), the last run's error (last_error) and its execution_id (last_run_id)." />
+</Fields>
+
+---
+
+## Change a workflow's settings
+
+<Endpoint method="PATCH" path="/api/v1/workflows/:id/settings" />
+
+Changes who is told when a run fails, or when the workflow turns itself off after failing. Requires the `workflows:write` scope, and the member who created the key must be allowed to edit workflows and have edit access to this one.
+
+<Fields title="Body" description="At least one of these.">
+<Field id="tell_person_it_runs_as" type="boolean" description="Whether the person a failing run ran as is told it failed." />
+<Field id="also_tell" type="array" description="The email addresses of the workspace members to tell as well, up to 50. It replaces the whole list: give everyone who should be on it, or [] for nobody else. An address that isn't a member's returns 400." />
+<Field id="turn_off_after_failures" type="integer" description="Turn it off once its trigger or schedule has started this many runs in a row that fail, from 0 to 1,000; 0 for never." />
+</Fields>
+
+```bash
+curl -X PATCH https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/settings \
+  -H "Authorization: Bearer $LODOL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"also_tell": ["grace@example.com"], "turn_off_after_failures": 10}'
+```
+
+**Response `200`:** the settings as they are now, as [Get a workflow's settings](#get-a-workflows-settings) returns them.

@@ -35,8 +35,8 @@ When something goes wrong and you contact Lodol's support, quote it: it finds th
 | `401` | The API key is missing or invalid | Check the `Authorization` header and the key |
 | `402` | Lodol Local only: the installation needs a licence | Add the licence in **Settings** |
 | `403` | The key lacks a scope, its creator's role doesn't allow the action, or the plan doesn't include it | Use a key with the right scope, or change the creator's role |
-| `404` | The workflow, run or approval request doesn't exist, or was deleted | Check the ID |
-| `409` | A request with the same `Idempotency-Key` is still being processed, a run to delete hasn't finished, a run can't be retried, or an approval request has already been settled | Depends on the `error_code`: see [Error codes](#error-codes) |
+| `404` | What the request names, such as a workflow, run, connection or value, doesn't exist, was deleted, or isn't one the key's member can see | Check the ID |
+| `409` | A request with the same `Idempotency-Key` is still being processed, a run to delete hasn't finished, a run can't be retried, an approval request has already been settled, or a table row changed since it was read | Depends on the `error_code`: see [Error codes](#error-codes) |
 | `422` | The `Idempotency-Key` was already used for a different request that Lodol still remembers or is still processing | Use a new key for a new request |
 | `429` | Too many requests, or the month's runs are used up | Depends on the `error_code`: see [Error codes](#error-codes) |
 | `500` | Something went wrong on Lodol's side | Retry with backoff |
@@ -56,18 +56,23 @@ These name a problem precisely, so your code can handle each its own way:
 | `workspace_ip_not_allowed` | `403` | The workspace only accepts requests from certain networks | Send the request from an allowed network |
 | `workspace_policy_unavailable` | `403` | Lodol couldn't read the workspace's security policy to check the request against it | Retry after a short wait: the request itself is fine |
 | `invalid_inputs` | `400` | The run's inputs don't match what the workflow declares, or it takes none | Fix the inputs; the message names the one at fault |
-| `workflow_not_runnable` | `400` | The workflow is a draft, or isn't finished | Publish or fix it in Lodol |
+| `workflow_not_runnable` | `400` | The workflow is a draft, or isn't finished, or you asked to [turn on](/docs/api/workflows#turn-a-workflow-on) or [turn off](/docs/api/workflows#turn-a-workflow-off) one that runs only when it's started | Publish or fix it in Lodol |
 | `run_already_finished` | `400` | [Stop a run](/docs/api/runs#stop-a-run) on a run that has already finished | Nothing: the run is over. [Get it](/docs/api/runs#get-a-run) to see how it ended |
 | `run_not_finished` | `409` | [Delete a run](/docs/api/runs#delete-a-run) on a run that, or a run it started, hasn't finished | [Stop it](/docs/api/runs#stop-a-run), or wait for it to finish, then delete it |
 | `run_not_retryable` | `409` | [Retry a run](/docs/api/runs#retry-a-run) on a run that can't be retried that way, such as one that didn't fail | The message says why; some can still be retried from the start |
 | `invalid_workflow` | `400` | A workflow to [create](/docs/api/workflows#create-a-workflow) or change isn't valid, uses something the key's member can't, or would lose all its steps | Fix it; the message says what. [Validate a workflow](/docs/api/workflows#validate-a-workflow) checks without saving. A malformed request, such as an unknown field or a patch operation that can't be applied, gets `invalid_request` instead |
+| `connect_in_browser` | `400` | [Connect an app](/docs/api/connections#connect-an-app) on an app you connect by signing in, which takes a browser | Connect it on the **Apps** page in Lodol, at the body's `connect_url` |
+| `credentials_rejected` | `400` | [Connect an app](/docs/api/connections#connect-an-app) with credentials the app turned down. Nothing was saved | Check the credentials, and send them again |
 | `approval_already_answered` | `409` | [Answer an approval request](/docs/api/approvals#answer-an-approval-request) on one someone already answered | Nothing: read its `decision` to see the answer |
 | `approval_expired` | `409` | Nobody answered the request in time: it closed, or its time limit answered it | Nothing: the step has moved on as it was set to |
 | `approval_withdrawn` | `409` | The run was stopped, or its workflow deleted, before anyone answered | Nothing: there's no run waiting for an answer |
+| `row_changed` | `409` | [Replace](/docs/api/values#replace-a-table-row) or [remove a table row](/docs/api/values#remove-a-table-row) when the row has changed since you read it | [Get the value](/docs/api/values#get-a-value) again and send the row as it is now |
 | `request_in_progress` | `409` | A request with this `Idempotency-Key` is still being worked on | Retry after the `Retry-After` header's seconds |
 | `idempotency_key_reused` | `422` | This `Idempotency-Key` was already used for a different request that Lodol still remembers or is still processing | Use a new key for a new request |
 | `rate_limited` | `429` | Too many requests in the last minute | Retry after the `Retry-After` header's seconds |
 | `monthly_run_limit` | `429` | The month's runs are used up | Runs come back at `resets_at`; add runs or turn on extra runs in **Billing** to go on now |
+
+The endpoints for [connections](/docs/api/connections), [values](/docs/api/values), [folders](/docs/api/folders), the [catalog](/docs/api/catalog), the Trash, usage, and restoring, duplicating or turning on a workflow, its versions, next runs and settings, refuse anything else with `400` and the code `invalid_request`, saying why in `error`. That includes a field or query parameter they don't take.
 
 Any other error has the code for its kind of problem: `invalid_request` (`400`), `unauthorized` (`401`), `licence_required` (`402`), `forbidden` (`403`), `not_found` (`404`), `method_not_allowed` (`405`), `conflict` (`409`), `request_too_large` (`413`), `unprocessable_request` (`422`), `internal_error` (`500`) or `service_unavailable` (`503`).
 
@@ -178,7 +183,7 @@ Retry a request that starts a run or saves a workflow only with an idempotency k
 
 ## Idempotency
 
-Requests that do something, [Run a workflow](/docs/api/runs#run-a-workflow), [Stop a run](/docs/api/runs#stop-a-run), [Retry a run](/docs/api/runs#retry-a-run), [Answer an approval request](/docs/api/approvals#answer-an-approval-request) and [creating](/docs/api/workflows#create-a-workflow), [replacing](/docs/api/workflows#replace-a-workflow) or [editing](/docs/api/workflows#edit-a-workflow) a workflow, accept an `Idempotency-Key` header. Lodol remembers the response to the first request with each key that succeeds, and returns that same response to any later request with the same key, instead of doing the work again. A request that fails isn't remembered, so retrying it with the same key does the work.
+Requests that do something, [Run a workflow](/docs/api/runs#run-a-workflow), [Stop a run](/docs/api/runs#stop-a-run), [Retry a run](/docs/api/runs#retry-a-run), [Answer an approval request](/docs/api/approvals#answer-an-approval-request), [creating](/docs/api/workflows#create-a-workflow), [replacing](/docs/api/workflows#replace-a-workflow) or [editing](/docs/api/workflows#edit-a-workflow) a workflow, [connecting](/docs/api/connections#connect-an-app) or [removing](/docs/api/connections#remove-a-connection) a connection, and every `POST`, `PUT`, `PATCH` and `DELETE` to values, folders, and a workflow's turn-on, turn-off, duplicate, restore, versions and settings, accept an `Idempotency-Key` header. Lodol remembers the response to the first request with each key that succeeds, and returns that same response to any later request with the same key, instead of doing the work again. A request that fails isn't remembered, so retrying it with the same key does the work.
 
 ```bash
 curl -X POST https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/run-async \
@@ -191,4 +196,4 @@ curl -X POST https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0
 - **Requests in flight return `409`.** If the first request with a key is still being processed, a second one gets `409 Conflict` with `Retry-After: 5`.
 - **A key belongs to one request.** Reusing a key for a different request, such as the same workflow with different inputs, returns `422` while Lodol remembers the key or the first request with it is still in flight.
 
-`DELETE` requests take no idempotency key. Deleting a workflow or a run that's already gone returns `404`, so check with [Get a workflow](/docs/api/workflows#get-a-workflow) or [Get a run](/docs/api/runs#get-a-run) before retrying a delete that timed out.
+Deleting a workflow or a run takes no idempotency key. Deleting one that's already gone returns `404`, so check with [Get a workflow](/docs/api/workflows#get-a-workflow) or [Get a run](/docs/api/runs#get-a-run) before retrying a delete that timed out.
