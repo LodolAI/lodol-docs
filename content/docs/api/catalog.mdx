@@ -6,7 +6,7 @@ icon: LayoutGrid
 
 The catalog is what a workflow can be built from: the apps Lodol works with, the actions each can take, and the triggers that start a workflow. Use it with [Create a workflow](/docs/api/workflows#create-a-workflow) and the [workflow format](/docs/api/workflow-format). Any valid key can call these endpoints; they need no scope.
 
-Each search takes plain words: an app's name (`HubSpot`), something to do (`send an SMS`) or a category (`CRM`). Apps the workspace has hidden aren't listed.
+The searches take `search`, in plain words: an app's name (`HubSpot`), something to do (`send an SMS`) or a category (`CRM`). They need it: a search without it gets `400`. Each answers with its best `limit` matches, from 1 to 25 (10 unless you ask), on one page, with no cursor. Apps the workspace has hidden aren't listed.
 
 ---
 
@@ -41,28 +41,25 @@ response = requests.get(
 apps = response.json()["apps"]
 ```
 
-**Response `200`:** the best matches first. `connected` says whether the key's member has a connection to the app. `integrations_to_connect` lists the apps among them that aren't connected, with where to connect each in Lodol.
+**Response `200`:** the best matches first. `connected` says whether the key's member has a connection to the app.
 
 ```json
 {
   "apps": [
     {
       "id": "stripe",
-      "display_name": "Stripe",
+      "name": "Stripe",
       "description": "Take payments, send payment links and invoices, issue refunds, manage subscriptions and coupons, and follow customers.",
       "categories": ["Payments & Billing", "E-Commerce"],
       "connected": false
     },
     {
       "id": "govee",
-      "display_name": "Govee",
+      "name": "Govee",
       "description": "Control your Govee lights, plugs and appliances: turn them on or off, set brightness, color and scenes, and read sensors.",
       "categories": ["Smart Home & Cars"],
       "connected": false
     }
-  ],
-  "integrations_to_connect": [
-    { "id": "stripe", "name": "Stripe", "url": "https://app.lodol.com/apps?setup=stripe&teamId=665f1a2b3c4d5e6f7a8b9c00" }
   ]
 }
 ```
@@ -73,41 +70,71 @@ To see how an app connects and which credentials it takes, use [How an app conne
 
 ## List an app's actions
 
-<Endpoint method="GET" path="/api/v1/apps/:app/actions" />
+<Endpoint method="GET" path="/api/v1/apps/:app_id/actions" />
 
-Returns every action an app offers, and its triggers. `:app` is the app's ID, or its name. An app there's none of returns `404`, suggesting the closest.
+Returns the actions an app offers, a page at a time. [List an app's triggers](#list-an-apps-triggers) lists what can start a workflow from it. `:app_id` is the app's ID, or its name. An app there's none of returns `404`, suggesting the closest.
+
+<Fields title="Query parameters">
+<Field id="limit" type="integer" description="How many to return, from 1 to 100." facts="Default: `50`." />
+<Field id="cursor" type="string" description="For the next page: the next_cursor of the page you have." />
+</Fields>
 
 ```bash
 curl https://api-prod.lodol.com/api/v1/apps/stripe/actions \
   -H "Authorization: Bearer $LODOL_API_KEY"
 ```
 
-**Response `200`:** each action with its `id`, a `description`, the names of its `parameters`, and `scopes`, the kinds of thing it does in the app (`read`, `write`, `modify`, `delete`). Each trigger has its `id` and `description`.
+**Response `200`:** each action with its `id`, its app, a `description`, and whether the key's member has `connected` the app. `next_cursor` gets the next page; see [Paging through lists](/docs/api#paging-through-lists).
 
 ```json
 {
-  "app": "stripe",
-  "display_name": "Stripe",
   "actions": [
     {
       "id": "stripe_create_customer",
-      "scopes": ["write"],
+      "app_id": "stripe",
+      "app_name": "Stripe",
       "description": "Add a customer to Stripe with their email and, if you like, their name, phone number and a note.",
-      "parameters": ["email", "name", "description", "phone"]
+      "connected": false
     },
     "..."
   ],
+  "next_cursor": null
+}
+```
+
+---
+
+## List an app's triggers
+
+<Endpoint method="GET" path="/api/v1/apps/:app_id/triggers" />
+
+Returns the triggers an app offers, a page at a time, as [Search triggers](#search-triggers) describes them. An app there's none of returns `404`.
+
+<Fields title="Query parameters">
+<Field id="limit" type="integer" description="How many to return, from 1 to 100." facts="Default: `50`." />
+<Field id="cursor" type="string" description="For the next page: the next_cursor of the page you have." />
+</Fields>
+
+```bash
+curl https://api-prod.lodol.com/api/v1/apps/stripe/triggers \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:** `next_cursor` gets the next page.
+
+```json
+{
   "triggers": [
     {
-      "id": "stripe_checkout_completed_trigger",
-      "description": "Runs when a customer finishes a Stripe checkout page or payment link. Money from a bank debit may still be clearing."
+      "id": "stripe_new_payment_trigger",
+      "app_id": "stripe",
+      "app_name": "Stripe",
+      "name": "New payment",
+      "description": "Runs when someone pays you in Stripe or, with a status chosen, when a payment reaches that status."
     },
     "..."
   ],
-  "connected": false,
-  "integrations_to_connect": [
-    { "id": "stripe", "name": "Stripe", "url": "https://app.lodol.com/apps?setup=stripe&teamId=665f1a2b3c4d5e6f7a8b9c00" }
-  ]
+  "next_cursor": null
 }
 ```
 
@@ -136,18 +163,16 @@ curl "https://api-prod.lodol.com/api/v1/actions?search=create%20a%20refund&limit
   "actions": [
     {
       "id": "cash_app_create_refund",
-      "scopes": ["write"],
-      "application": "Cash App",
+      "app_id": "cash_app",
+      "app_name": "Cash App",
       "description": "Create a refund from a merchant to a customer.",
-      "app": "cash_app",
       "connected": false
     },
     {
-      "id": "amazon_pay_create_refund",
-      "scopes": ["write"],
-      "application": "Amazon Pay",
-      "description": "Create refund.",
-      "app": "amazon_pay",
+      "id": "quickbooks_create_refund_receipt",
+      "app_id": "quickbooks",
+      "app_name": "QuickBooks Online",
+      "description": "Refund a customer: record money paid back to them out of a bank account.",
       "connected": false
     }
   ]
@@ -174,16 +199,15 @@ curl https://api-prod.lodol.com/api/v1/actions/stripe_create_customer \
   -H "Authorization: Bearer $LODOL_API_KEY"
 ```
 
-**Response `200`:** `path` is how a workflow calls the action. `payload_skeleton` holds its required parameters, ready to fill in.
+**Response `200`:** `path` is how a workflow names the action, as the path argument of an app action's call in the [workflow format](/docs/api/workflow-format).
 
 ```json
 {
   "id": "stripe_create_customer",
-  "application": "Stripe",
-  "scopes": ["write"],
-  "method": "POST",
-  "path": "/actions/library/stripe/create-customer",
+  "app_id": "stripe",
+  "app_name": "Stripe",
   "description": "Add a customer to Stripe with their email and, if you like, their name, phone number and a note.",
+  "path": "/actions/library/stripe/create-customer",
   "parameters": [
     { "name": "email", "type": "string", "required": true, "description": "The customer's email address.", "dynamic": false },
     { "name": "name", "type": "string", "required": false, "description": "The customer's full name or business name.", "dynamic": false },
@@ -198,11 +222,7 @@ curl https://api-prod.lodol.com/api/v1/actions/stripe_create_customer \
       "email": { "type": "string", "description": "Their email address; blank when Stripe has none." },
       "...": "..."
     }
-  },
-  "payload_skeleton": { "email": "" },
-  "integrations_to_connect": [
-    { "id": "stripe", "name": "Stripe", "url": "https://app.lodol.com/apps?setup=stripe&teamId=665f1a2b3c4d5e6f7a8b9c00" }
-  ]
+  }
 }
 ```
 
@@ -224,35 +244,17 @@ curl "https://api-prod.lodol.com/api/v1/triggers?search=new%20stripe%20payment&l
   -H "Authorization: Bearer $LODOL_API_KEY"
 ```
 
-**Response `200`:** each trigger with its `params`, the settings it takes, and `output`, the fields of the event it starts a run with.
+**Response `200`:**
 
 ```json
 {
   "triggers": [
     {
       "id": "stripe_new_payment_trigger",
-      "display_name": "New payment",
-      "description": "Runs when someone pays you in Stripe or, with a status chosen, when a payment reaches that status.",
-      "params": [
-        {
-          "name": "status",
-          "arg_index": 0,
-          "required": false,
-          "description": "Only run for payments in this state, such as succeeded. Leave empty to run once for every new payment, including ones still waiting for the customer to pay."
-        },
-        {
-          "name": "minimum_amount",
-          "arg_index": 1,
-          "required": false,
-          "description": "Only run for payments of at least this much, in dollars (or your currency), not cents: 1000 means $1,000. Leave empty to run for every amount."
-        }
-      ],
-      "output": {
-        "payment_intent_id": "The payment's id in Stripe (pi_...).",
-        "amount": "The amount in cents (or the currency's smallest unit), so 5000 is $50.00.",
-        "currency": "The three-letter currency code, such as usd.",
-        "...": "..."
-      }
+      "app_id": "stripe",
+      "app_name": "Stripe",
+      "name": "New payment",
+      "description": "Runs when someone pays you in Stripe or, with a status chosen, when a payment reaches that status."
     }
   ]
 }
@@ -264,9 +266,41 @@ curl "https://api-prod.lodol.com/api/v1/triggers?search=new%20stripe%20payment&l
 
 <Endpoint method="GET" path="/api/v1/triggers/:id" />
 
-Returns one trigger, with the same fields as [Search triggers](#search-triggers). An ID there's no trigger with returns `404`, suggesting the closest.
+Returns one trigger, with its `parameters`, the settings it takes, and `output`, the fields of the event it starts a run with. An ID there's no trigger with returns `404`, suggesting the closest.
 
 ```bash
 curl https://api-prod.lodol.com/api/v1/triggers/stripe_new_payment_trigger \
   -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:**
+
+```json
+{
+  "id": "stripe_new_payment_trigger",
+  "app_id": "stripe",
+  "app_name": "Stripe",
+  "name": "New payment",
+  "description": "Runs when someone pays you in Stripe or, with a status chosen, when a payment reaches that status.",
+  "parameters": [
+    {
+      "name": "status",
+      "arg_index": 0,
+      "required": false,
+      "description": "Only run for payments in this state, such as succeeded. Leave empty to run once for every new payment, including ones still waiting for the customer to pay."
+    },
+    {
+      "name": "minimum_amount",
+      "arg_index": 1,
+      "required": false,
+      "description": "Only run for payments of at least this much, in dollars (or your currency), not cents: 1000 means $1,000. Leave empty to run for every amount."
+    }
+  ],
+  "output": {
+    "payment_intent_id": "The payment's id in Stripe (pi_...).",
+    "amount": "The amount in cents (or the currency's smallest unit), so 5000 is $50.00.",
+    "currency": "The three-letter currency code, such as usd.",
+    "...": "..."
+  }
+}
 ```

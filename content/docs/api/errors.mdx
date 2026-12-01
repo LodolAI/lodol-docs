@@ -8,7 +8,7 @@ The API uses standard HTTP status codes. Every error has a JSON body with a mess
 
 ```json
 {
-  "error": "Execution not found",
+  "error": "Run not found",
   "error_code": "not_found"
 }
 ```
@@ -72,7 +72,7 @@ These name a problem precisely, so your code can handle each its own way:
 | `rate_limited` | `429` | Too many requests in the last minute | Retry after the `Retry-After` header's seconds |
 | `monthly_run_limit` | `429` | The month's runs are used up | Runs come back at `resets_at`; add runs or turn on extra runs in **Billing** to go on now |
 
-The endpoints for [connections](/docs/api/connections), [values](/docs/api/values), [folders](/docs/api/folders), the [catalog](/docs/api/catalog), the Trash, usage, and restoring, duplicating or turning on a workflow, its versions, next runs and settings, refuse anything else with `400` and the code `invalid_request`, saying why in `error`. That includes a field or query parameter they don't take.
+The endpoints for [connections](/docs/api/connections), [values](/docs/api/values), [folders](/docs/api/folders), the [catalog](/docs/api/catalog), the Trash, and restoring, duplicating or turning on a workflow, its versions, next runs and settings, refuse anything else with `400` and the code `invalid_request`, saying why in `error`. That includes a field or query parameter they don't take.
 
 Any other error has the code for its kind of problem: `invalid_request` (`400`), `unauthorized` (`401`), `licence_required` (`402`), `forbidden` (`403`), `not_found` (`404`), `method_not_allowed` (`405`), `conflict` (`409`), `request_too_large` (`413`), `unprocessable_request` (`422`), `internal_error` (`500`) or `service_unavailable` (`503`).
 
@@ -183,10 +183,10 @@ Retry a request that starts a run or saves a workflow only with an idempotency k
 
 ## Idempotency
 
-Requests that do something, [Run a workflow](/docs/api/runs#run-a-workflow), [Stop a run](/docs/api/runs#stop-a-run), [Retry a run](/docs/api/runs#retry-a-run), [Answer an approval request](/docs/api/approvals#answer-an-approval-request), [creating](/docs/api/workflows#create-a-workflow), [replacing](/docs/api/workflows#replace-a-workflow) or [editing](/docs/api/workflows#edit-a-workflow) a workflow, [connecting](/docs/api/connections#connect-an-app) or [removing](/docs/api/connections#remove-a-connection) a connection, and every `POST`, `PUT`, `PATCH` and `DELETE` to values, folders, and a workflow's turn-on, turn-off, duplicate, restore, versions and settings, accept an `Idempotency-Key` header. Lodol remembers the response to the first request with each key that succeeds, and returns that same response to any later request with the same key, instead of doing the work again. A request that fails isn't remembered, so retrying it with the same key does the work.
+Requests that do something accept an `Idempotency-Key` header: every `POST`, `PUT`, `PATCH` and `DELETE` except [`POST /workflows/validate`](/docs/api/workflows#validate-a-workflow) and [`POST /connections/:id/test`](/docs/api/connections#test-a-connection), which change nothing. Lodol remembers the response to the first request with each key that succeeds, and returns that same response to any later request with the same key, instead of doing the work again. A request that fails isn't remembered, so retrying it with the same key does the work.
 
 ```bash
-curl -X POST https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/run-async \
+curl -X POST https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/run \
   -H "Authorization: Bearer $LODOL_API_KEY" \
   -H "Idempotency-Key: order-1042-confirmation"
 ```
@@ -196,4 +196,4 @@ curl -X POST https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0
 - **Requests in flight return `409`.** If the first request with a key is still being processed, a second one gets `409 Conflict` with `Retry-After: 5`.
 - **A key belongs to one request.** Reusing a key for a different request, such as the same workflow with different inputs, returns `422` while Lodol remembers the key or the first request with it is still in flight.
 
-Deleting a workflow or a run takes no idempotency key. Deleting one that's already gone returns `404`, so check with [Get a workflow](/docs/api/workflows#get-a-workflow) or [Get a run](/docs/api/runs#get-a-run) before retrying a delete that timed out.
+Send a key with deletes too: deleting something that's already gone returns `404`, but a repeat of a delete with the same key answers as the first did.

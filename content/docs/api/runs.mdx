@@ -4,29 +4,31 @@ description: Start a workflow run with inputs, follow it to what it hands back, 
 icon: Play
 ---
 
-A run is one pass through a workflow. Runs start in the background: you start one, get its ID straight away, and check it until it finishes. The API calls a run an **execution**, so its ID is `execution_id` and its endpoints are under `/executions`.
+A run is one pass through a workflow. Runs start in the background: you start one, get its ID straight away, and check it until it finishes. Reading runs needs the `executions:read` scope, and deleting them `executions:delete`.
 
 ## The run object
 
 ```json
 {
-  "execution_id": "683b2c3d4e5f6a7b8c9d0e1f",
+  "id": "683b2c3d4e5f6a7b8c9d0e1f",
   "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
-  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
   "workflow_name": "Monthly Client Report",
+  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
+  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f",
   "status": "success",
   "is_trigger_listener": false,
-  "created_at": "2026-01-15T10:30:00+00:00",
-  "started_at": "2026-01-15T10:30:00+00:00",
-  "completed_at": "2026-01-15T10:30:03+00:00",
   "error": null,
   "outputs": { "total": 1250, "summary": "A good month for Acme" },
-  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f"
+  "retry_of": null,
+  "retry_options": { "from_start": false, "from_failed_step": false },
+  "created_at": "2026-01-15T10:30:00+00:00",
+  "started_at": "2026-01-15T10:30:00+00:00",
+  "completed_at": "2026-01-15T10:30:03+00:00"
 }
 ```
 
 <Fields title="Fields">
-<Field id="execution_id" type="string" description="The run's ID." />
+<Field id="id" type="string" description="The run's ID." />
 <Field id="workflow_id" type="string" description="The ID of the workflow that ran. It stays the same when the workflow is edited." />
 <Field id="version_id" type="string" description="The ID of the version of the workflow that ran. It changes as the workflow is edited." />
 <Field id="workflow_name" type="string" description="The workflow's name." />
@@ -37,9 +39,9 @@ A run is one pass through a workflow. Runs start in the background: you start on
 <Field id="started_at" type="string or null" description="When it began working, in ISO 8601, or null while it's queued." />
 <Field id="completed_at" type="string or null" description="When it finished, in ISO 8601, or null while it's still going." />
 <Field id="error" type="string or null" description="Why the run failed, or null." />
-<Field id="outputs" type="object" description="What the run handed back: one field per output its workflow declares, by name. Empty until the run succeeds, and for a workflow that declares none. An output the run never set is null. Only Get a run includes it." />
-<Field id="retry_of" type="string or null" description="For a retry, the execution_id of the run it retried; otherwise null. Only Get a run includes it." />
-<Field id="retry_options" type="object" description="Which retries a failed run offers: from_start, and from_failed_step for a run that kept where it failed. Both are false for a run that didn't fail. Only Get a run includes it. See Retry a run." />
+<Field id="outputs" type="object" description="What the run handed back: one field per output its workflow declares, by name. Empty until the run succeeds, and for a workflow that declares none. An output the run never set is null. List runs leaves it out." />
+<Field id="retry_of" type="string or null" description="For a retry, the id of the run it retried; otherwise null. List runs leaves it out." />
+<Field id="retry_options" type="object" description="Which retries a failed run offers: from_start, and from_failed_step for a run that kept where it failed. Both are false for a run that didn't fail. List runs leaves it out. See Retry a run." />
 </Fields>
 
 ### Run statuses
@@ -64,7 +66,7 @@ A workflow that starts from its own trigger or schedule doesn't run to an end. R
 
 ## Run a workflow
 
-<Endpoint method="POST" path="/api/v1/workflows/:id/run-async" />
+<Endpoint method="POST" path="/api/v1/workflows/:id/run" />
 
 Starts a run in the background and returns its ID straight away; follow it with [Get a run](#get-a-run). Requires the `workflows:execute` scope, and the member who created the key must be allowed to run workflows (the **Run workflows** role permission).
 
@@ -111,7 +113,7 @@ A workflow that starts from its own trigger or schedule takes no inputs, and sen
 ### Example
 
 ```bash tab="cURL" tab-group="lang"
-curl -X POST https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/run-async \
+curl -X POST https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/run \
   -H "Authorization: Bearer $LODOL_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: acme-report-2026-05" \
@@ -120,7 +122,7 @@ curl -X POST https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0
 
 ```js tab="JavaScript"
 const response = await fetch(
-  'https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/run-async',
+  'https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/run',
   {
     method: 'POST',
     headers: {
@@ -136,7 +138,7 @@ const run = await response.json();
 
 ```python tab="Python"
 response = requests.post(
-    "https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/run-async",
+    "https://api-prod.lodol.com/api/v1/workflows/665f1a2b3c4d5e6f7a8b9c0d/run",
     headers={
         "Authorization": f"Bearer {os.environ['LODOL_API_KEY']}",
         "Idempotency-Key": "acme-report-2026-05",
@@ -146,18 +148,24 @@ response = requests.post(
 run = response.json()
 ```
 
-**Response `202`:**
+**Response `202`:** the new [run](#the-run-object).
 
 ```json
 {
-  "execution_id": "683b2c3d4e5f6a7b8c9d0e1f",
+  "id": "683b2c3d4e5f6a7b8c9d0e1f",
   "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
-  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
   "workflow_name": "Monthly Client Report",
+  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
+  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f",
   "status": "queued",
   "is_trigger_listener": false,
+  "error": null,
+  "outputs": {},
+  "retry_of": null,
+  "retry_options": { "from_start": false, "from_failed_step": false },
   "created_at": "2026-01-15T10:30:00+00:00",
-  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f"
+  "started_at": null,
+  "completed_at": null
 }
 ```
 
@@ -174,7 +182,7 @@ run = response.json()
 
 ## List runs
 
-<Endpoint method="GET" path="/api/v1/executions" />
+<Endpoint method="GET" path="/api/v1/runs" />
 
 Returns the workspace's runs, newest first, a page at a time. Requires the `executions:read` scope. The runs a [workflow that starts itself](#workflows-that-start-themselves) starts are listed too, beside its listening run. A workflow another run called isn't listed on its own: it's part of the run that called it.
 
@@ -184,55 +192,56 @@ Returns the workspace's runs, newest first, a page at a time. Requires the `exec
 <Field id="from" type="string" description="Only runs that started at or after this time, in ISO 8601, such as 2026-10-01 or 2026-10-01T09:00:00Z. A date alone is the start of that day; a time without an offset is UTC." />
 <Field id="to" type="string" description="Only runs that started before this time, in ISO 8601. It must be after from." />
 <Field id="search" type="string" description="Find runs by their workflow's name, or by a value in their data: the inputs or trigger event they started with, what they handed back, or their error." />
-<Field id="limit" type="integer" description="How many runs to return, from 1 to 100." facts="Default: `20`." />
-<Field id="after" type="string" description="For the next page: the execution_id of the last run on the page you have." />
+<Field id="limit" type="integer" description="How many runs to return, from 1 to 100." facts="Default: `50`." />
+<Field id="cursor" type="string" description="For the next page: the next_cursor of the page you have. See Paging through lists." />
 </Fields>
 
 ```bash tab="cURL" tab-group="lang"
-curl "https://api-prod.lodol.com/api/v1/executions?workflow_id=665f1a2b3c4d5e6f7a8b9c0d&limit=10" \
+curl "https://api-prod.lodol.com/api/v1/runs?workflow_id=665f1a2b3c4d5e6f7a8b9c0d&limit=10" \
   -H "Authorization: Bearer $LODOL_API_KEY"
 
 # Every run that failed since October 1
-curl "https://api-prod.lodol.com/api/v1/executions?status=failed&from=2026-10-01" \
+curl "https://api-prod.lodol.com/api/v1/runs?status=failed&from=2026-10-01" \
   -H "Authorization: Bearer $LODOL_API_KEY"
 ```
 
 ```js tab="JavaScript"
 const params = new URLSearchParams({ workflow_id: '665f1a2b3c4d5e6f7a8b9c0d', limit: '10' });
-const response = await fetch(`https://api-prod.lodol.com/api/v1/executions?${params}`, {
+const response = await fetch(`https://api-prod.lodol.com/api/v1/runs?${params}`, {
   headers: { Authorization: `Bearer ${process.env.LODOL_API_KEY}` },
 });
-const { executions } = await response.json();
+const { runs, next_cursor } = await response.json();
 ```
 
 ```python tab="Python"
 response = requests.get(
-    "https://api-prod.lodol.com/api/v1/executions",
+    "https://api-prod.lodol.com/api/v1/runs",
     headers={"Authorization": f"Bearer {os.environ['LODOL_API_KEY']}"},
     params={"workflow_id": "665f1a2b3c4d5e6f7a8b9c0d", "limit": 10},
 )
-executions = response.json()["executions"]
+runs = response.json()["runs"]
 ```
 
-**Response `200`:** a page of [run objects](#the-run-object), each with its `error` but without `outputs`: [Get a run](#get-a-run) has them.
+**Response `200`:** a page of [run objects](#the-run-object), each with its `error` but without `outputs`, `retry_of` and `retry_options`: [Get a run](#get-a-run) has them. `next_cursor` gets the next page, and is `null` on the last; see [Paging through lists](/docs/api#paging-through-lists).
 
 ```json
 {
-  "executions": [
+  "runs": [
     {
-      "execution_id": "683b2c3d4e5f6a7b8c9d0e1f",
+      "id": "683b2c3d4e5f6a7b8c9d0e1f",
       "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
-      "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
       "workflow_name": "Monthly Client Report",
+      "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
+      "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f",
       "status": "failed",
       "is_trigger_listener": false,
+      "error": "The sales sheet is empty this month.",
       "created_at": "2026-01-15T10:30:00+00:00",
       "started_at": "2026-01-15T10:30:00+00:00",
-      "completed_at": "2026-01-15T10:30:03+00:00",
-      "error": "The sales sheet is empty this month.",
-      "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f"
+      "completed_at": "2026-01-15T10:30:03+00:00"
     }
-  ]
+  ],
+  "next_cursor": null
 }
 ```
 
@@ -240,7 +249,7 @@ executions = response.json()["executions"]
 
 ## Get a run
 
-<Endpoint method="GET" path="/api/v1/executions/:id" />
+<Endpoint method="GET" path="/api/v1/runs/:id" />
 
 Returns one run, with the `outputs` it handed back once it has succeeded. Requires the `executions:read` scope. Step results are left out unless you ask for them, which keeps checking a run's status quick; they're for looking into how a run reached its result, while `outputs` is the result.
 
@@ -250,17 +259,17 @@ Returns one run, with the `outputs` it handed back once it has succeeded. Requir
 
 ```bash tab="cURL" tab-group="lang"
 # Check the status
-curl https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f \
+curl https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f \
   -H "Authorization: Bearer $LODOL_API_KEY"
 
 # Get every step's result once it has finished
-curl "https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f?include_step_results=true" \
+curl "https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f?include_step_results=true" \
   -H "Authorization: Bearer $LODOL_API_KEY"
 ```
 
 ```js tab="JavaScript"
 const response = await fetch(
-  'https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f?include_step_results=true',
+  'https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f?include_step_results=true',
   { headers: { Authorization: `Bearer ${process.env.LODOL_API_KEY}` } },
 );
 const run = await response.json();
@@ -268,7 +277,7 @@ const run = await response.json();
 
 ```python tab="Python"
 response = requests.get(
-    "https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f",
+    "https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f",
     headers={"Authorization": f"Bearer {os.environ['LODOL_API_KEY']}"},
     params={"include_step_results": "true"},
 )
@@ -279,18 +288,20 @@ run = response.json()
 
 ```json
 {
-  "execution_id": "683b2c3d4e5f6a7b8c9d0e1f",
+  "id": "683b2c3d4e5f6a7b8c9d0e1f",
   "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
-  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
   "workflow_name": "Monthly Client Report",
+  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
+  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f",
   "status": "running",
   "is_trigger_listener": false,
-  "created_at": "2026-01-15T10:30:00+00:00",
-  "started_at": "2026-01-15T10:30:00+00:00",
-  "completed_at": null,
   "error": null,
   "outputs": {},
-  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f"
+  "retry_of": null,
+  "retry_options": { "from_start": false, "from_failed_step": false },
+  "created_at": "2026-01-15T10:30:00+00:00",
+  "started_at": "2026-01-15T10:30:00+00:00",
+  "completed_at": null
 }
 ```
 
@@ -298,18 +309,20 @@ run = response.json()
 
 ```json
 {
-  "execution_id": "683b2c3d4e5f6a7b8c9d0e1f",
+  "id": "683b2c3d4e5f6a7b8c9d0e1f",
   "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
-  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
   "workflow_name": "Monthly Client Report",
+  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
+  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f",
   "status": "success",
   "is_trigger_listener": false,
+  "error": null,
+  "outputs": { "total": 1250, "summary": "A good month for Acme" },
+  "retry_of": null,
+  "retry_options": { "from_start": false, "from_failed_step": false },
   "created_at": "2026-01-15T10:30:00+00:00",
   "started_at": "2026-01-15T10:30:00+00:00",
   "completed_at": "2026-01-15T10:30:03+00:00",
-  "error": null,
-  "outputs": { "total": 1250, "summary": "A good month for Acme" },
-  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f",
   "steps": [
     { "index": 0, "status": "completed", "result": "..." },
     { "index": 1, "status": "completed", "result": "...", "attempts": 2 }
@@ -332,7 +345,7 @@ Each entry in `steps` says how one step went. A step inside a loop reports its l
 
 ## Stop a run
 
-<Endpoint method="POST" path="/api/v1/executions/:id/stop" />
+<Endpoint method="POST" path="/api/v1/runs/:id/stop" />
 
 Stops a run in progress. Steps that already finished aren't undone. Requires the `workflows:execute` scope, and the member who created the key must be allowed to run workflows. A run that has already finished (`success`, `failed` or `stopped`) returns `400` with the code `run_already_finished`: there's nothing to stop, and [Get a run](#get-a-run) says how it ended.
 
@@ -341,12 +354,12 @@ Stops a run in progress. Steps that already finished aren't undone. Requires the
 </Fields>
 
 ```bash tab="cURL" tab-group="lang"
-curl -X POST https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f/stop \
+curl -X POST https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f/stop \
   -H "Authorization: Bearer $LODOL_API_KEY"
 ```
 
 ```js tab="JavaScript"
-await fetch('https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f/stop', {
+await fetch('https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f/stop', {
   method: 'POST',
   headers: { Authorization: `Bearer ${process.env.LODOL_API_KEY}` },
 });
@@ -354,7 +367,7 @@ await fetch('https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e
 
 ```python tab="Python"
 requests.post(
-    "https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f/stop",
+    "https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f/stop",
     headers={"Authorization": f"Bearer {os.environ['LODOL_API_KEY']}"},
 )
 ```
@@ -363,20 +376,20 @@ requests.post(
 
 ```json
 {
-  "execution_id": "683b2c3d4e5f6a7b8c9d0e1f",
+  "id": "683b2c3d4e5f6a7b8c9d0e1f",
   "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
-  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
   "workflow_name": "Monthly Client Report",
+  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
+  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f",
   "status": "stopping",
   "is_trigger_listener": false,
-  "created_at": "2026-01-15T10:30:00+00:00",
-  "started_at": "2026-01-15T10:30:00+00:00",
-  "completed_at": null,
   "error": null,
   "outputs": {},
   "retry_of": null,
   "retry_options": { "from_start": false, "from_failed_step": false },
-  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683b2c3d4e5f6a7b8c9d0e1f"
+  "created_at": "2026-01-15T10:30:00+00:00",
+  "started_at": "2026-01-15T10:30:00+00:00",
+  "completed_at": null
 }
 ```
 
@@ -384,7 +397,7 @@ requests.post(
 
 ## Retry a run
 
-<Endpoint method="POST" path="/api/v1/executions/:id/retry" />
+<Endpoint method="POST" path="/api/v1/runs/:id/retry" />
 
 Starts a run that tries a failed one again, with the inputs or trigger event it started with. Requires the `workflows:execute` scope, and the member who created the key must be allowed to run workflows. The retry is a run of its own, which counts as one of your plan's monthly runs; the failed run stays as it was.
 
@@ -405,7 +418,7 @@ A run's [`retry_options`](#the-run-object) say which it offers. These return `40
 - from the failed step, a run that failed before runs kept where they failed, or whose version is gone: retry it from the start
 
 ```bash tab="cURL" tab-group="lang"
-curl -X POST https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f/retry \
+curl -X POST https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f/retry \
   -H "Authorization: Bearer $LODOL_API_KEY" \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: retry-683b2c3d" \
@@ -414,7 +427,7 @@ curl -X POST https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e
 
 ```js tab="JavaScript"
 const response = await fetch(
-  'https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f/retry',
+  'https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f/retry',
   {
     method: 'POST',
     headers: {
@@ -430,7 +443,7 @@ const retry = await response.json();
 
 ```python tab="Python"
 response = requests.post(
-    "https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f/retry",
+    "https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f/retry",
     headers={
         "Authorization": f"Bearer {os.environ['LODOL_API_KEY']}",
         "Idempotency-Key": "retry-683b2c3d",
@@ -440,42 +453,46 @@ response = requests.post(
 retry = response.json()
 ```
 
-**Response `202`:** the new run, which you follow with [Get a run](#get-a-run).
+**Response `202`:** the new [run](#the-run-object), which you follow with [Get a run](#get-a-run).
 
 ```json
 {
-  "execution_id": "683c4d5e6f7a8b9c0d1e2f3a",
-  "retry_of": "683b2c3d4e5f6a7b8c9d0e1f",
+  "id": "683c4d5e6f7a8b9c0d1e2f3a",
   "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
-  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
   "workflow_name": "Monthly Client Report",
-  "from": "failed_step",
-  "version": "latest",
-  "failed_step": { "index": 1, "error_type": "error", "retryable": false },
+  "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
+  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683c4d5e6f7a8b9c0d1e2f3a",
   "status": "queued",
-  "url": "https://app.lodol.com/runs/665f1a2b3c4d5e6f7a8b9c0d?executionId=683c4d5e6f7a8b9c0d1e2f3a"
+  "is_trigger_listener": false,
+  "error": null,
+  "outputs": {},
+  "retry_of": "683b2c3d4e5f6a7b8c9d0e1f",
+  "retry_options": { "from_start": false, "from_failed_step": false },
+  "created_at": "2026-01-15T10:30:00+00:00",
+  "started_at": null,
+  "completed_at": null
 }
 ```
 
-`version` says which version of the workflow the retry runs. From the start, it's `latest`, the workflow as it is now, unless it no longer has a published version to run, when it's `original`, the version that failed. From the failed step, it's `latest` when the workflow as it is now is published and agrees with what ran up to the failed step, otherwise `original`. `failed_step` describes the step that failed the run, or is `null` for a run that failed before runs kept it.
+The new run's `retry_of` is the ID of the run it retried. A retry from the failed step runs the workflow as it is now when that's published and agrees with what ran up to the failed step, and the version that failed otherwise; its `version_id` says which ran.
 
 ---
 
 ## Delete a run
 
-<Endpoint method="DELETE" path="/api/v1/executions/:id" />
+<Endpoint method="DELETE" path="/api/v1/runs/:id" />
 
 Deletes a finished run from the history, as deleting it in Lodol does. This can't be undone. Requires the `executions:delete` scope, and the member who created the key must be allowed to delete runs (the **Delete runs** role permission); otherwise the request gets `403`.
 
 The runs it started go with it: the runs its trigger started, and the runs of the workflows it called. A run that hasn't finished, or that started one that hasn't, returns `409` with the code `run_not_finished`; [stop it](#stop-a-run) first, or wait for it to finish. Deleting a run doesn't give back the run it [counted as](/docs/concepts/runs#what-counts-as-a-run).
 
 ```bash tab="cURL" tab-group="lang"
-curl -X DELETE https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f \
+curl -X DELETE https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f \
   -H "Authorization: Bearer $LODOL_API_KEY"
 ```
 
 ```js tab="JavaScript"
-await fetch('https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f', {
+await fetch('https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f', {
   method: 'DELETE',
   headers: { Authorization: `Bearer ${process.env.LODOL_API_KEY}` },
 });
@@ -483,7 +500,7 @@ await fetch('https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e
 
 ```python tab="Python"
 requests.delete(
-    "https://api-prod.lodol.com/api/v1/executions/683b2c3d4e5f6a7b8c9d0e1f",
+    "https://api-prod.lodol.com/api/v1/runs/683b2c3d4e5f6a7b8c9d0e1f",
     headers={"Authorization": f"Bearer {os.environ['LODOL_API_KEY']}"},
 )
 ```
@@ -492,10 +509,10 @@ requests.delete(
 
 ```json
 {
-  "execution_id": "683b2c3d4e5f6a7b8c9d0e1f",
+  "id": "683b2c3d4e5f6a7b8c9d0e1f",
   "deleted": true,
-  "started_runs_deleted": 0
+  "restorable_until": null
 }
 ```
 
-`started_runs_deleted` says how many of the runs it started went with it. A run that doesn't exist, or is already deleted, returns `404`. Deleting takes no `Idempotency-Key`, so if a delete times out, check with [Get a run](#get-a-run) before sending it again: it may have gone through.
+`restorable_until` is always `null`: a deleted run can't be restored. A run that doesn't exist, or is already deleted, returns `404`. To retry a delete that timed out safely, send it with an `Idempotency-Key`: a repeat with the same key answers as the first did, rather than with `404`. See [Idempotency](/docs/api/errors#idempotency).
