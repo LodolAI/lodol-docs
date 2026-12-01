@@ -37,12 +37,20 @@ Each key has one or more scopes, which decide the endpoints it can call:
 
 | Scope | Allows |
 | --- | --- |
-| `workflows:read` | Listing workflows and reading a workflow |
-| `workflows:write` | Creating workflows, changing them, and checking one before it's saved |
-| `workflows:execute` | Starting, stopping and retrying runs, and answering approval requests |
-| `executions:read` | Listing runs and reading a run, and listing and reading approval requests |
-| `workflows:delete` | Deleting workflows. Not included unless you tick **Delete workflows, folders, documents and websites** when you create the key. |
+| `workflows:read` | Listing workflows and reading a workflow, its versions, its next runs and its settings, and listing and reading folders |
+| `workflows:write` | Creating, changing and duplicating workflows, checking one before it's saved, restoring a past version, changing a workflow's settings, and creating, renaming and moving folders |
+| `workflows:execute` | Starting, stopping and retrying runs, turning workflows on and off, and answering approval requests |
+| `executions:read` | Listing runs and reading a run, listing and reading approval requests, and reading the workspace's [usage](/docs/api/limits#check-your-usage) |
+| `values:read` | Listing and reading [values](/docs/api/values) |
+| `values:write` | Creating and changing values, and the rows of a table |
+| `workflows:delete` | Deleting workflows and folders, restoring them, and listing the Trash. Not included unless you tick **Delete workflows, folders, documents and websites** when you create the key. |
 | `executions:delete` | Deleting runs. Not included unless you tick **Delete runs** when you create the key. |
+| `connections:read` | Listing and reading [connections](/docs/api/connections), and testing one. Not included unless you tick **See connected apps** when you create the key. |
+| `connections:write` | Connecting an app with credentials, and removing a connection. Not included unless you tick **Connect and remove apps** when you create the key. |
+
+Only API keys can hold the two `connections` scopes. AI tools that connect to Lodol by signing in are never offered them.
+
+[`GET /me`](#see-what-a-key-can-do) and the [catalog](/docs/api/catalog) of apps, actions and triggers need no scope: any valid key can call them.
 
 Scopes add up: a key with `workflows:read` and `workflows:execute` can list and run workflows, but can't read runs without `executions:read`. Give each key only the scopes its job needs.
 
@@ -54,8 +62,41 @@ A request has to be allowed by both the key's scopes and the [role](/docs/concep
 - Creating a workflow also needs the creator's role to include **Create workflows**, and changing one needs **Edit workflows** and edit access to that workflow.
 - Deleting a workflow also needs the creator's role to include **Delete workflows**.
 - Deleting a run also needs the creator's role to include **Delete runs**.
+- Connecting an app, or removing a connection, also needs the creator's role to include **Run workflows** for a personal connection, or **Manage apps** for one shared with the workspace.
 
 If the creator's role loses a permission, their keys lose it too. If the creator leaves the workspace, their keys stop working on every endpoint, so create replacement keys before someone leaves.
+
+## See what a key can do
+
+<Endpoint method="GET" path="/api/v1/me" />
+
+Returns the workspace a key belongs to, the member it acts for, and its scopes. Any valid key can call it, so it's a quick way to check a key works, or to see why a request was refused.
+
+```bash
+curl https://api-prod.lodol.com/api/v1/me \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:**
+
+```json
+{
+  "workspace": { "id": "665f1a2b3c4d5e6f7a8b9c00", "name": "Acme", "handle": "acme" },
+  "member": { "id": "665f1a2b3c4d5e6f7a8b9c0e", "name": "Ada Lovelace", "email": "ada@example.com" },
+  "key": {
+    "name": "Invoice sync",
+    "prefix": "sk_live_3zzc",
+    "scopes": ["workflows:read", "workflows:execute", "executions:read"],
+    "expires_at": "2027-03-01T00:00:00+00:00"
+  }
+}
+```
+
+<Fields title="Fields">
+<Field id="workspace" type="object" description="The workspace the key belongs to: its id, name and handle." />
+<Field id="member" type="object" description="The member who created the key, whom it acts for: their id, name and email." />
+<Field id="key" type="object" description="The key itself: its name, prefix (its first characters, as the API Keys page shows them), scopes, and expires_at, when it stops working, in ISO 8601, or null if it doesn't expire." />
+</Fields>
 
 ## Keep keys safe
 
