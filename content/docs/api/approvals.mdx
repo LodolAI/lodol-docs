@@ -11,14 +11,14 @@ A workflow's [Ask a person](/docs/guides/approvals) step pauses its run until so
 ```json
 {
   "id": "6ae123ec738a4977fdb31728",
-  "kind": "approval",
+  "type": "approval",
   "status": "pending",
   "title": "Pay the Acme invoice",
   "details": "Invoice INV-7 for $1,200",
   "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d",
   "version_id": "6683e1c4b2a9d7f0e5c3a1b2",
   "workflow_name": "Pay bills",
-  "execution_id": "683b2c3d4e5f6a7b8c9d0e1f",
+  "run_id": "683b2c3d4e5f6a7b8c9d0e1f",
   "step_index": 2,
   "created_at": "2026-10-27T09:00:00+00:00",
   "expires_at": "2026-10-30T09:00:00+00:00",
@@ -33,14 +33,14 @@ A workflow's [Ask a person](/docs/guides/approvals) step pauses its run until so
 
 <Fields title="Fields">
 <Field id="id" type="string" description="The request's ID." />
-<Field id="kind" type="string" description="approval, answered with Approve or Reject; or reply, for every other request: one with buttons of its own, or one answered in writing alone." />
+<Field id="type" type="string" description="approval, answered with Approve or Reject; or reply, for every other request: one with buttons of its own, or one answered in writing alone." />
 <Field id="status" type="string" description="pending while it waits for an answer; approved, rejected or replied once answered; expired when nobody answered in time and the step was set to fail; or cancelled when the run was stopped, or its workflow deleted, first." />
 <Field id="title" type="string" description="What the step asks, as it wrote it." />
 <Field id="details" type="string" description="More about what's being asked, as the step wrote it." />
 <Field id="workflow_id" type="string" description="The ID of the workflow whose run asked. It stays the same when the workflow is edited." />
 <Field id="version_id" type="string" description="The ID of the version of the workflow that ran." />
 <Field id="workflow_name" type="string" description="The workflow's name." />
-<Field id="execution_id" type="string" description="The ID of the run that's waiting." />
+<Field id="run_id" type="string" description="The ID of the run that's waiting." />
 <Field id="step_index" type="integer" description="Which step of the workflow asked." />
 <Field id="created_at" type="string" description="When it asked, in ISO 8601." />
 <Field id="expires_at" type="string or null" description="When the step stops waiting, in ISO 8601, or null if it waits as long as it takes." />
@@ -49,10 +49,12 @@ A workflow's [Ask a person](/docs/guides/approvals) step pauses its run until so
 <Field id="written_answer" type="string" description="How much they write alongside: none, optional or required." />
 <Field id="draft" type="string" description="Text the person can change before they answer, as the step gave it; empty when there is none." />
 <Field id="timeout_answer" type="string" description="The button pressed for them if nobody answers in time; empty when there is none." />
-<Field id="decision" type="object or null" description="How it was answered: answer (the button pressed; empty for a written reply), reply (what was written), draft (the text as left), decision (approved, rejected or replied), comment, decided_by (who answered, with their name), decided_at and via (app, email, api or timeout). Null until it's answered." />
+<Field id="decision" type="object or null" description="How it was answered: answer (the button pressed; empty for a written reply), reply (what was written), draft (the text as left), decision (approved, rejected or replied), comment, decided_by (who answered, a person as described below), decided_at and via (app, email, api or timeout). Null until it's answered." />
 </Fields>
 
-A request also lists who may answer it in Lodol (`approvers`, `approver_group`), the member the run runs as (`requested_by`), and its history (`events`).
+A request also lists who may answer it in Lodol (`approvers`, `approver_group`), the member the run runs as (`requested_by`), and its history (`events`), each event with its `type`, when it `occurred_at`, and who it was `by`.
+
+A person here, in `requested_by`, `approvers`, `decision.decided_by` and each event's `by`, is an object with their `id`, `name` and `email`. One who isn't a member, such as a role or an email list, also has a `type` saying which, and its `id` can be `null`. When Lodol has no name for someone, `name` is their email.
 
 ---
 
@@ -64,20 +66,20 @@ Returns approval requests, newest first, a page at a time. Requires the `executi
 
 <Fields title="Query parameters">
 <Field id="status" type="string" description="pending for the ones still waiting; decided for the ones answered, expired or withdrawn; or all." facts="Default: `pending`." />
-<Field id="execution_id" type="string" description="Only the requests one run made: the run's execution_id." />
+<Field id="run_id" type="string" description="Only the requests one run made: the run's id." />
 <Field id="workflow_id" type="string" description="Only requests from this workflow, from every version of it. Takes the workflow's id or the ID of any of its versions." />
-<Field id="limit" type="integer" description="How many requests to read for the page, from 1 to 100." facts="Default: `20`." />
-<Field id="before" type="string" description="For the next page: the next_before of the page you have." />
+<Field id="limit" type="integer" description="How many requests to read for the page, from 1 to 100." facts="Default: `50`." />
+<Field id="cursor" type="string" description="For the next page: the next_cursor of the page you have." />
 </Fields>
 
 ```bash tab="cURL" tab-group="lang"
 # The request a run you started is waiting on
-curl "https://api-prod.lodol.com/api/v1/approvals?execution_id=683b2c3d4e5f6a7b8c9d0e1f" \
+curl "https://api-prod.lodol.com/api/v1/approvals?run_id=683b2c3d4e5f6a7b8c9d0e1f" \
   -H "Authorization: Bearer $LODOL_API_KEY"
 ```
 
 ```js tab="JavaScript"
-const params = new URLSearchParams({ execution_id: '683b2c3d4e5f6a7b8c9d0e1f' });
+const params = new URLSearchParams({ run_id: '683b2c3d4e5f6a7b8c9d0e1f' });
 const response = await fetch(`https://api-prod.lodol.com/api/v1/approvals?${params}`, {
   headers: { Authorization: `Bearer ${process.env.LODOL_API_KEY}` },
 });
@@ -88,23 +90,23 @@ const { approvals } = await response.json();
 response = requests.get(
     "https://api-prod.lodol.com/api/v1/approvals",
     headers={"Authorization": f"Bearer {os.environ['LODOL_API_KEY']}"},
-    params={"execution_id": "683b2c3d4e5f6a7b8c9d0e1f"},
+    params={"run_id": "683b2c3d4e5f6a7b8c9d0e1f"},
 )
 approvals = response.json()["approvals"]
 ```
 
-**Response `200`:** a page of [approval requests](#the-approval-request-object), and `next_before`, the cursor for the next page, or `null` when there are no more.
+**Response `200`:** a page of [approval requests](#the-approval-request-object), and `next_cursor`, for the next page, or `null` when there are no more. See [Paging through lists](/docs/api#paging-through-lists).
 
 ```json
 {
   "approvals": [
-    { "id": "6ae123ec738a4977fdb31728", "kind": "approval", "status": "pending", "...": "..." }
+    { "id": "6ae123ec738a4977fdb31728", "type": "approval", "status": "pending", "...": "..." }
   ],
-  "next_before": null
+  "next_cursor": null
 }
 ```
 
-A page can hold fewer requests than `limit`, even none, when some it read were from workflows the key's member can't see. Keep going while `next_before` isn't `null`.
+A page can hold fewer requests than `limit`, even none, when some it read were from workflows the key's member can't see. Keep going while `next_cursor` isn't `null`.
 
 ---
 

@@ -13,13 +13,13 @@ The connection endpoints need their own scopes, `connections:read` and `connecti
 ```json
 {
   "id": "66a2c4e6f8a0b2c4d6e8f0a1",
-  "app": "stripe",
+  "app_id": "stripe",
   "app_name": "Stripe",
   "name": "Live key",
   "status": "connected",
   "sharing": "workspace",
   "in_use": true,
-  "connected_by_you": true,
+  "connected_by": { "id": "665f1a2b3c4d5e6f7a8b9c0e", "name": "Ada Lovelace" },
   "last_test": null,
   "expires_at": null,
   "created_at": "2026-10-20T15:02:11+00:00",
@@ -29,13 +29,13 @@ The connection endpoints need their own scopes, `connections:read` and `connecti
 
 <Fields title="Fields">
 <Field id="id" type="string" description="The connection's ID." />
-<Field id="app" type="string" description="The ID of the app it connects, such as stripe. GET /apps/:app says how that app connects." />
+<Field id="app_id" type="string" description="The ID of the app it connects, such as stripe. GET /apps/:app_id says how that app connects." />
 <Field id="app_name" type="string" description="The app's name, as Lodol shows it." />
 <Field id="name" type="string" description="The connection's name, as the Apps page shows it." />
 <Field id="status" type="string" description="connected; needs_sign_in, for one that was added but never signed in to, or whose sign-in has lapsed; or failing." />
 <Field id="sharing" type="string" description="Whose runs can use it: personal (only the member who connected it), workspace (everyone's), or roles (members with the roles chosen on the Apps page)." />
 <Field id="in_use" type="boolean" description="Whether it's the connection the key's member's runs use for this app. A workspace can have several connections to one app." />
-<Field id="connected_by_you" type="boolean" description="Whether the member who created the key added it." />
+<Field id="connected_by" type="object or null" description="The member who added it: their id and name." />
 <Field id="last_test" type="object or null" description="What the last test of it found, or null if it hasn't been tested. outcome is working, failed, or unknown for an app with no safe way to test an account; message says it in words; tested_at is when, in ISO 8601." />
 <Field id="expires_at" type="string or null" description="When the connection stops working, in ISO 8601, for an app whose sign-in expires; otherwise null." />
 <Field id="created_at" type="string or null" description="When it was added, in ISO 8601." />
@@ -51,16 +51,18 @@ The connection endpoints need their own scopes, `connections:read` and `connecti
 Returns the connections the member who created the key can use, newest first. A teammate's personal connection isn't listed. Requires the `connections:read` scope.
 
 <Fields title="Query parameters">
-<Field id="app" type="string" description="Only connections to this app, such as stripe." />
+<Field id="app_id" type="string" description="Only connections to this app, such as stripe." />
+<Field id="limit" type="integer" description="How many to return, from 1 to 100." facts="Default: `50`." />
+<Field id="cursor" type="string" description="For the next page: the next_cursor of the page you have." />
 </Fields>
 
 ```bash tab="cURL" tab-group="lang"
-curl "https://api-prod.lodol.com/api/v1/connections?app=stripe" \
+curl "https://api-prod.lodol.com/api/v1/connections?app_id=stripe" \
   -H "Authorization: Bearer $LODOL_API_KEY"
 ```
 
 ```js tab="JavaScript"
-const response = await fetch('https://api-prod.lodol.com/api/v1/connections?app=stripe', {
+const response = await fetch('https://api-prod.lodol.com/api/v1/connections?app_id=stripe', {
   headers: { Authorization: `Bearer ${process.env.LODOL_API_KEY}` },
 });
 const { connections } = await response.json();
@@ -70,7 +72,7 @@ const { connections } = await response.json();
 response = requests.get(
     "https://api-prod.lodol.com/api/v1/connections",
     headers={"Authorization": f"Bearer {os.environ['LODOL_API_KEY']}"},
-    params={"app": "stripe"},
+    params={"app_id": "stripe"},
 )
 connections = response.json()["connections"]
 ```
@@ -82,13 +84,13 @@ connections = response.json()["connections"]
   "connections": [
     {
       "id": "66a2c4e6f8a0b2c4d6e8f0a2",
-      "app": "stripe",
+      "app_id": "stripe",
       "app_name": "Stripe",
       "name": "Test mode key",
       "status": "connected",
       "sharing": "personal",
       "in_use": true,
-      "connected_by_you": true,
+      "connected_by": { "id": "665f1a2b3c4d5e6f7a8b9c0e", "name": "Ada Lovelace" },
       "last_test": null,
       "expires_at": null,
       "created_at": "2026-11-01T11:30:00+00:00",
@@ -96,19 +98,20 @@ connections = response.json()["connections"]
     },
     {
       "id": "66a2c4e6f8a0b2c4d6e8f0a1",
-      "app": "stripe",
+      "app_id": "stripe",
       "app_name": "Stripe",
       "name": "Live key",
       "status": "connected",
       "sharing": "workspace",
       "in_use": false,
-      "connected_by_you": false,
+      "connected_by": { "id": "665f1a2b3c4d5e6f7a8b9c0f", "name": "Grace Hopper" },
       "last_test": null,
       "expires_at": null,
       "created_at": "2026-10-20T15:02:11+00:00",
       "updated_at": "2026-10-20T15:02:11+00:00"
     }
-  ]
+  ],
+  "next_cursor": null
 }
 ```
 
@@ -129,9 +132,9 @@ curl https://api-prod.lodol.com/api/v1/connections/66a2c4e6f8a0b2c4d6e8f0a1 \
 
 ## How an app connects
 
-<Endpoint method="GET" path="/api/v1/apps/:app" />
+<Endpoint method="GET" path="/api/v1/apps/:app_id" />
 
-Says how an app connects, and for one that takes credentials, which ones to send to [Connect an app](#connect-an-app). Any valid key can call it; it needs no scope. `:app` is the app's ID, which [Search apps](/docs/api/catalog#search-apps) finds.
+Says how an app connects, and for one that takes credentials, which ones to send to [Connect an app](#connect-an-app). Any valid key can call it; it needs no scope. `:app_id` is the app's ID, which [Search apps](/docs/api/catalog#search-apps) finds.
 
 ```bash
 curl https://api-prod.lodol.com/api/v1/apps/slack \
@@ -199,7 +202,7 @@ Before anything is saved, Lodol asks the app whether it accepts the credentials.
 </Fields>
 
 <Fields title="Body">
-<Field id="app" type="string" description="The ID of the app to connect, such as stripe." facts="Required." />
+<Field id="app_id" type="string" description="The ID of the app to connect, such as stripe." facts="Required." />
 <Field id="credentials" type="object" description="The app's credentials, by the field IDs How an app connects lists, such as secretKey for Stripe. Every required field needs a value." />
 <Field id="name" type="string" description="What to call the connection. Left out, Lodol names it." />
 <Field id="sharing" type="string" description="personal, so only the member who created the key runs with it, or workspace, so everyone's runs can. To share it with particular roles, change it on the Apps page." />
@@ -213,7 +216,7 @@ curl -X POST https://api-prod.lodol.com/api/v1/connections \
   -H "Content-Type: application/json" \
   -H "Idempotency-Key: connect-stripe-live" \
   -d '{
-    "app": "stripe",
+    "app_id": "stripe",
     "credentials": { "secretKey": "'"$STRIPE_SECRET_KEY"'" },
     "name": "Live key",
     "sharing": "workspace"
@@ -229,7 +232,7 @@ const response = await fetch('https://api-prod.lodol.com/api/v1/connections', {
     'Idempotency-Key': 'connect-stripe-live',
   },
   body: JSON.stringify({
-    app: 'stripe',
+    app_id: 'stripe',
     credentials: { secretKey: process.env.STRIPE_SECRET_KEY },
     name: 'Live key',
     sharing: 'workspace',
@@ -246,7 +249,7 @@ response = requests.post(
         "Idempotency-Key": "connect-stripe-live",
     },
     json={
-        "app": "stripe",
+        "app_id": "stripe",
         "credentials": {"secretKey": os.environ["STRIPE_SECRET_KEY"]},
         "name": "Live key",
         "sharing": "workspace",
@@ -260,13 +263,13 @@ connection = response.json()
 ```json
 {
   "id": "66a2c4e6f8a0b2c4d6e8f0a1",
-  "app": "stripe",
+  "app_id": "stripe",
   "app_name": "Stripe",
   "name": "Live key",
   "status": "connected",
   "sharing": "workspace",
   "in_use": true,
-  "connected_by_you": true,
+  "connected_by": { "id": "665f1a2b3c4d5e6f7a8b9c0e", "name": "Ada Lovelace" },
   "last_test": null,
   "expires_at": null,
   "created_at": "2026-10-20T15:02:11+00:00",
@@ -310,13 +313,13 @@ curl -X POST https://api-prod.lodol.com/api/v1/connections/66a2c4e6f8a0b2c4d6e8f
 ```json
 {
   "id": "66a2c4e6f8a0b2c4d6e8f0a3",
-  "app": "alienvault_otx",
+  "app_id": "alienvault_otx",
   "app_name": "AlienVault OTX",
   "name": "Threat lookups",
   "status": "connected",
   "sharing": "personal",
   "in_use": true,
-  "connected_by_you": true,
+  "connected_by": { "id": "665f1a2b3c4d5e6f7a8b9c0e", "name": "Ada Lovelace" },
   "last_test": {
     "outcome": "unknown",
     "message": "AlienVault OTX has no safe way to test an account. It will be checked the next time a workflow uses it.",
@@ -349,7 +352,7 @@ curl -X DELETE https://api-prod.lodol.com/api/v1/connections/66a2c4e6f8a0b2c4d6e
 **Response `200`:**
 
 ```json
-{ "id": "66a2c4e6f8a0b2c4d6e8f0a1", "app": "stripe", "removed": true }
+{ "id": "66a2c4e6f8a0b2c4d6e8f0a1", "deleted": true, "restorable_until": null }
 ```
 
-A connection that doesn't exist, has already been removed, or that the key's member can't use returns `404`.
+`restorable_until` is always `null`: a removed connection can't be restored. A connection that doesn't exist, has already been removed, or that the key's member can't use returns `404`.

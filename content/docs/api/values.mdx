@@ -1,40 +1,55 @@
 ---
 title: Values
-description: List, read, create and change the values your workflows keep between runs, and add, replace or remove the rows of a table.
+description: List, read, create, change and delete the values your workflows keep between runs, and list, add, replace or remove the rows of a table.
 icon: Database
 ---
 
-A value is data kept for workflows to read and save between runs: a setting, a counter, a list, a record or a table of rows. Workflows read one as `@values.NAME`. Reading values requires the `values:read` scope, and changing them `values:write`.
+A value is data kept for workflows to read and save between runs: a setting, a counter, a list, a record or a table of rows. Workflows read one as `@values.NAME`. Reading values requires the `values:read` scope, changing them `values:write`, and deleting them `values:delete`.
 
-Secrets, such as API keys and passwords, are listed by name only: their values are never returned, and they're added and changed only on the **Secrets** page in Lodol.
+Secrets, such as API keys and passwords, aren't values here: they're never listed, and they're added and changed only on the **Secrets** page in Lodol.
 
 ## The value object
 
 ```json
 {
-  "value_id": "66b3d5f7a9c1e3f5a7b9c1d2",
+  "id": "66b3d5f7a9c1e3f5a7b9c1d2",
   "name": "approval_threshold",
-  "kind": "number",
+  "type": "number",
   "applies_to": "all_workflows",
+  "workflows": [],
   "workflows_can_change": false,
-  "value": 250,
-  "updated_at": "2026-11-30T19:50:02.495000+00:00"
+  "updated_at": "2026-11-30T19:50:02.495000+00:00",
+  "value": 250
+}
+```
+
+A table has its `columns` and `row_count` in place of `value`. Its rows are a list of their own: see [List a table's rows](#list-a-tables-rows).
+
+```json
+{
+  "id": "66b3d5f7a9c1e3f5a7b9c1d3",
+  "name": "customers",
+  "type": "table",
+  "applies_to": "chosen_workflows",
+  "workflows": [{ "id": "665f1a2b3c4d5e6f7a8b9c0d", "name": "Monthly Client Report" }],
+  "workflows_can_change": true,
+  "updated_at": "2026-11-30T19:50:02.240000+00:00",
+  "columns": ["name", "email", "plan"],
+  "row_count": 2
 }
 ```
 
 <Fields title="Fields">
-<Field id="value_id" type="string" description="The value's ID." />
+<Field id="id" type="string" description="The value's ID." />
 <Field id="name" type="string" description="Its name, which workflows read it by. It can't be changed." />
-<Field id="kind" type="string" description="What it holds: text, number, yes/no, list, record, table or empty. A secret is secret." />
+<Field id="type" type="string" description="What it holds, in the workflow format's words: text, number, boolean, list, object, null, or table." />
 <Field id="applies_to" type="string" description="Which workflows can use it: all_workflows, or chosen_workflows for the ones in workflows." />
-<Field id="workflows" type="array" description="With chosen_workflows, the workflows that can use it, each with its workflow_id and name." />
+<Field id="workflows" type="array" description="With chosen_workflows, the workflows that can use it, each with its id and name. Empty otherwise." />
 <Field id="workflows_can_change" type="boolean" description="Whether running workflows may change it, such as a counter they add to or a table they add rows to. Otherwise they only read it." />
-<Field id="value" type="any" description="What it holds. A table has row_count, columns and rows instead." />
-<Field id="row_count" type="integer" description="For a table: how many rows it has." />
+<Field id="updated_at" type="string or null" description="When it last changed, in ISO 8601. null in List values." />
+<Field id="value" type="any" description="What a value that isn't a table holds. List values leaves it out: Get a value has it." />
 <Field id="columns" type="array" description="For a table: its column names, in order." />
-<Field id="rows" type="array" description="For a table: a page of its rows, each with its index (counting from 0) and the row, an object of column name to cell. Only Get a value includes it." />
-<Field id="next_row_offset" type="integer" description="For a table with more rows than were returned: the row_offset that gets the next page." />
-<Field id="updated_at" type="string" description="When it last changed, in ISO 8601. Only Get a value includes it." />
+<Field id="row_count" type="integer" description="For a table: how many rows it has." />
 </Fields>
 
 A value can hold text and records of up to 60 KB, and a table up to 5,000 rows and 1 MB.
@@ -45,63 +60,55 @@ A value can hold text and records of up to 60 KB, and a table up to 5,000 rows a
 
 <Endpoint method="GET" path="/api/v1/values" />
 
-Returns the values the member who created the key can see, in order of name. Requires the `values:read` scope.
+Returns the values the member who created the key can see, in order of name, a page at a time. Requires the `values:read` scope.
 
 <Fields title="Query parameters">
-<Field id="query" type="string" description="Only values whose name contains this text, in any case." />
-<Field id="limit" type="integer" description="How many to return, from 1 to 100." facts="Default: `100`." />
-<Field id="offset" type="integer" description="How many to skip: the next_offset of the previous page." facts="Default: `0`." />
+<Field id="search" type="string" description="Only values whose name contains this text, in any case." />
+<Field id="limit" type="integer" description="How many to return, from 1 to 100." facts="Default: `50`." />
+<Field id="cursor" type="string" description="For the next page: the next_cursor of the page you have." />
 </Fields>
 
 ```bash tab="cURL" tab-group="lang"
-curl "https://api-prod.lodol.com/api/v1/values?query=customers" \
+curl "https://api-prod.lodol.com/api/v1/values?search=customers" \
   -H "Authorization: Bearer $LODOL_API_KEY"
 ```
 
 ```js tab="JavaScript"
-const response = await fetch('https://api-prod.lodol.com/api/v1/values?query=customers', {
+const response = await fetch('https://api-prod.lodol.com/api/v1/values?search=customers', {
   headers: { Authorization: `Bearer ${process.env.LODOL_API_KEY}` },
 });
-const { values } = await response.json();
+const { values, next_cursor } = await response.json();
 ```
 
 ```python tab="Python"
 response = requests.get(
     "https://api-prod.lodol.com/api/v1/values",
     headers={"Authorization": f"Bearer {os.environ['LODOL_API_KEY']}"},
-    params={"query": "customers"},
+    params={"search": "customers"},
 )
 values = response.json()["values"]
 ```
 
-**Response `200`:** each value with a short `preview` of what it holds in place of `value`, or for a table, its `row_count` and `columns` without its rows. A secret has only its `name` and `kind`.
+**Response `200`:** a page of [values](#the-value-object), each without what it holds and with `updated_at` set to `null`: [Get a value](#get-a-value) has both. `next_cursor` gets the next page; see [Paging through lists](/docs/api#paging-through-lists).
 
 ```json
 {
   "values": [
     {
-      "value_id": "66b3d5f7a9c1e3f5a7b9c1d3",
+      "id": "66b3d5f7a9c1e3f5a7b9c1d3",
       "name": "customers",
-      "kind": "table",
-      "row_count": 2,
-      "columns": ["name", "email", "plan"],
+      "type": "table",
       "applies_to": "chosen_workflows",
-      "workflows": [{ "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d", "name": "Monthly Client Report" }],
-      "workflows_can_change": true
-    },
-    {
-      "value_id": "66b3d5f7a9c1e3f5a7b9c1d2",
-      "name": "approval_threshold",
-      "kind": "number",
-      "preview": "250",
-      "applies_to": "all_workflows",
-      "workflows_can_change": false
+      "workflows": [{ "id": "665f1a2b3c4d5e6f7a8b9c0d", "name": "Monthly Client Report" }],
+      "workflows_can_change": true,
+      "updated_at": null,
+      "columns": ["name", "email", "plan"],
+      "row_count": 2
     }
-  ]
+  ],
+  "next_cursor": null
 }
 ```
-
-When there are more, the response has `next_offset`, and a `note` saying how many.
 
 ---
 
@@ -109,15 +116,10 @@ When there are more, the response has `next_offset`, and a `note` saying how man
 
 <Endpoint method="GET" path="/api/v1/values/:id" />
 
-Returns one [value](#the-value-object) in full. A table's rows come a page at a time. Requires the `values:read` scope. A value that doesn't exist, or that the key's member can't see, returns `404`.
-
-<Fields title="Query parameters">
-<Field id="row_offset" type="integer" description="For a table: the first row to return, counting from 0." facts="Default: `0`." />
-<Field id="row_limit" type="integer" description="For a table: the most rows to return, from 1 to 500." facts="Default: `100`." />
-</Fields>
+Returns one [value](#the-value-object), with what it holds. Requires the `values:read` scope. A value that doesn't exist, or that the key's member can't see, returns `404`.
 
 ```bash
-curl https://api-prod.lodol.com/api/v1/values/66b3d5f7a9c1e3f5a7b9c1d3 \
+curl https://api-prod.lodol.com/api/v1/values/66b3d5f7a9c1e3f5a7b9c1d2 \
   -H "Authorization: Bearer $LODOL_API_KEY"
 ```
 
@@ -125,19 +127,14 @@ curl https://api-prod.lodol.com/api/v1/values/66b3d5f7a9c1e3f5a7b9c1d3 \
 
 ```json
 {
-  "value_id": "66b3d5f7a9c1e3f5a7b9c1d3",
-  "name": "customers",
-  "kind": "table",
-  "applies_to": "chosen_workflows",
-  "workflows": [{ "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d", "name": "Monthly Client Report" }],
-  "workflows_can_change": true,
-  "row_count": 2,
-  "columns": ["name", "email", "plan"],
-  "updated_at": "2026-11-30T19:50:02.240000+00:00",
-  "rows": [
-    { "index": 0, "row": { "name": "Ada Lovelace", "email": "ada@example.com", "plan": "Pro" } },
-    { "index": 1, "row": { "name": "Grace Hopper", "email": "grace@example.com", "plan": "Builder" } }
-  ]
+  "id": "66b3d5f7a9c1e3f5a7b9c1d2",
+  "name": "approval_threshold",
+  "type": "number",
+  "applies_to": "all_workflows",
+  "workflows": [],
+  "workflows_can_change": false,
+  "updated_at": "2026-11-30T19:50:02.495000+00:00",
+  "value": 250
 }
 ```
 
@@ -200,14 +197,15 @@ value = response.json()
 
 ```json
 {
-  "value_id": "66b3d5f7a9c1e3f5a7b9c1d3",
+  "id": "66b3d5f7a9c1e3f5a7b9c1d3",
   "name": "customers",
-  "kind": "table",
+  "type": "table",
   "applies_to": "chosen_workflows",
-  "workflows": [{ "workflow_id": "665f1a2b3c4d5e6f7a8b9c0d", "name": "Monthly Client Report" }],
+  "workflows": [{ "id": "665f1a2b3c4d5e6f7a8b9c0d", "name": "Monthly Client Report" }],
   "workflows_can_change": true,
-  "row_count": 0,
-  "columns": ["name", "email", "plan"]
+  "updated_at": "2026-11-30T19:49:41.106000+00:00",
+  "columns": ["name", "email", "plan"],
+  "row_count": 0
 }
 ```
 
@@ -235,16 +233,69 @@ curl -X PATCH https://api-prod.lodol.com/api/v1/values/66b3d5f7a9c1e3f5a7b9c1d2 
   -d '{"value": 300}'
 ```
 
-**Response `200`:** the [value](#the-value-object) as it is now.
+**Response `200`:** the [value](#the-value-object) as it now is.
 
 ```json
 {
-  "value_id": "66b3d5f7a9c1e3f5a7b9c1d2",
+  "id": "66b3d5f7a9c1e3f5a7b9c1d2",
   "name": "approval_threshold",
-  "kind": "number",
+  "type": "number",
   "applies_to": "all_workflows",
+  "workflows": [],
   "workflows_can_change": false,
+  "updated_at": "2026-11-30T19:50:02.495000+00:00",
   "value": 300
+}
+```
+
+---
+
+## Delete a value
+
+<Endpoint method="DELETE" path="/api/v1/values/:id" />
+
+Deletes a value for good, a table with all its rows. It can't be restored, and a workflow step that reads it finds nothing after. Requires the `values:delete` scope (**Delete values**, which you tick when you create the key), and the role permissions [Create a value](#create-a-value) needs.
+
+```bash
+curl -X DELETE https://api-prod.lodol.com/api/v1/values/66b3d5f7a9c1e3f5a7b9c1d2 \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:**
+
+```json
+{ "id": "66b3d5f7a9c1e3f5a7b9c1d2", "deleted": true, "restorable_until": null }
+```
+
+A value that doesn't exist, or has already been deleted, returns `404`.
+
+---
+
+## List a table's rows
+
+<Endpoint method="GET" path="/api/v1/values/:id/rows" />
+
+Returns a table's rows, in order, a page at a time. Requires the `values:read` scope.
+
+<Fields title="Query parameters">
+<Field id="limit" type="integer" description="How many rows to return, from 1 to 100." facts="Default: `50`." />
+<Field id="cursor" type="string" description="For the next page: the next_cursor of the page you have." />
+</Fields>
+
+```bash
+curl "https://api-prod.lodol.com/api/v1/values/66b3d5f7a9c1e3f5a7b9c1d3/rows?limit=2" \
+  -H "Authorization: Bearer $LODOL_API_KEY"
+```
+
+**Response `200`:** each row with its `index`, counting from 0, which replacing and removing a row take, and its `data`, an object of column name to cell.
+
+```json
+{
+  "rows": [
+    { "index": 0, "data": { "name": "Ada Lovelace", "email": "ada@example.com", "plan": "Pro" } },
+    { "index": 1, "data": { "name": "Grace Hopper", "email": "grace@example.com", "plan": "Builder" } }
+  ],
+  "next_cursor": null
 }
 ```
 
@@ -270,15 +321,19 @@ curl -X POST https://api-prod.lodol.com/api/v1/values/66b3d5f7a9c1e3f5a7b9c1d3/r
   ]}'
 ```
 
-**Response `201`:**
+**Response `201`:** the table, as a [value](#the-value-object), with its new `row_count`.
 
 ```json
 {
-  "value_id": "66b3d5f7a9c1e3f5a7b9c1d3",
+  "id": "66b3d5f7a9c1e3f5a7b9c1d3",
   "name": "customers",
-  "row_count": 2,
+  "type": "table",
+  "applies_to": "chosen_workflows",
+  "workflows": [{ "id": "665f1a2b3c4d5e6f7a8b9c0d", "name": "Monthly Client Report" }],
+  "workflows_can_change": true,
+  "updated_at": "2026-11-30T19:50:02.240000+00:00",
   "columns": ["name", "email", "plan"],
-  "added": 2
+  "row_count": 2
 }
 ```
 
@@ -290,12 +345,12 @@ If a row can't be added, the rows before it stay added, and the message says how
 
 <Endpoint method="PUT" path="/api/v1/values/:id/rows/:index" />
 
-Replaces one row of a table. `:index` is the row's `index` as [Get a value](#get-a-value) returned it. Requires the `values:write` scope.
+Replaces one row of a table. `:index` is the row's `index` as [List a table's rows](#list-a-tables-rows) returned it. Requires the `values:write` scope.
 
-Send the row as you last read it in `current`. If a workflow or a person has changed that row since, nothing is changed and the request gets `409` with the code `row_changed`: read the table again and use the row as it is now.
+Send the row's `data` as you last read it in `current`. If a workflow or a person has changed that row since, nothing is changed and the request gets `409` with the code `row_changed`: read the rows again and use the row as it is now.
 
 <Fields title="Body">
-<Field id="current" type="object" description="The row exactly as Get a value returned it." facts="Required." />
+<Field id="current" type="object" description="The row's data exactly as List a table's rows returned it." facts="Required." />
 <Field id="row" type="object" description="The row to put in its place." facts="Required." />
 </Fields>
 
@@ -309,22 +364,17 @@ curl -X PUT https://api-prod.lodol.com/api/v1/values/66b3d5f7a9c1e3f5a7b9c1d3/ro
   }'
 ```
 
-**Response `200`:**
+**Response `200`:** the row as it now is.
 
 ```json
-{
-  "value_id": "66b3d5f7a9c1e3f5a7b9c1d3",
-  "name": "customers",
-  "row_count": 2,
-  "columns": ["name", "email", "plan"]
-}
+{ "index": 1, "data": { "name": "Grace Hopper", "email": "grace@example.com", "plan": "Pro" } }
 ```
 
 **Response `409`,** when the row changed since you read it:
 
 ```json
 {
-  "error": "That row has changed since you read it (a workflow or a person changed the table), so it was left as it is. Read the table again with GET /api/v1/values/<value_id> and use the row as it is now.",
+  "error": "That row has changed since you read it (a workflow or a person changed the table), so it was left as it is. Read the table again with GET /api/v1/values/<value_id>/rows and use the row as it is now.",
   "error_code": "row_changed"
 }
 ```
@@ -335,10 +385,10 @@ curl -X PUT https://api-prod.lodol.com/api/v1/values/66b3d5f7a9c1e3f5a7b9c1d3/ro
 
 <Endpoint method="DELETE" path="/api/v1/values/:id/rows/:index" />
 
-Removes one row from a table, for good. Rows after it move up one place, so their indexes change. Like replacing a row, it takes the row as you last read it, in a JSON body, and removes nothing, answering `409` with the code `row_changed`, if the row has changed since. Requires the `values:write` scope.
+Removes one row from a table, for good. Rows after it move up one place, so their indexes change. Like replacing a row, it takes the row's `data` as you last read it, in a JSON body, and removes nothing, answering `409` with the code `row_changed`, if the row has changed since. Requires the `values:write` scope.
 
 <Fields title="Body">
-<Field id="current" type="object" description="The row exactly as Get a value returned it." facts="Required." />
+<Field id="current" type="object" description="The row's data exactly as List a table's rows returned it." facts="Required." />
 </Fields>
 
 ```bash
@@ -351,10 +401,5 @@ curl -X DELETE https://api-prod.lodol.com/api/v1/values/66b3d5f7a9c1e3f5a7b9c1d3
 **Response `200`:**
 
 ```json
-{
-  "value_id": "66b3d5f7a9c1e3f5a7b9c1d3",
-  "name": "customers",
-  "row_count": 1,
-  "columns": ["name", "email", "plan"]
-}
+{ "index": 0, "deleted": true, "restorable_until": null }
 ```
