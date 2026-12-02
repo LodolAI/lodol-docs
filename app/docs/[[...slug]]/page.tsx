@@ -1,4 +1,7 @@
 import { source } from '@/lib/source';
+import { treeForPage } from '@/lib/page-tree';
+import { baseOptions } from '@/lib/layout.shared';
+import { DocsLayout } from 'fumadocs-ui/layouts/notebook';
 import {
   DocsBody,
   DocsDescription,
@@ -54,19 +57,29 @@ export default async function Page(props: {
   if (!page) notFound();
 
   const { body: MDX, toc } = await page.data.load();
+  const base = baseOptions();
 
+  // Documentation, Integrations and API are top-level tabs in the navbar,
+  // each with its own sidebar: the folders marked "root" in content/docs.
   return (
-    <DocsPage toc={toc} full={page.data.full}>
-      {page.data.integration ? (
-        <IntegrationHeader data={page.data} />
-      ) : (
-        <DocsTitle className="lodol-page-title">{page.data.title}</DocsTitle>
-      )}
-      <DocsDescription>{page.data.description}</DocsDescription>
-      <DocsBody>
-        <MDX components={getMDXComponents()} />
-      </DocsBody>
-    </DocsPage>
+    <DocsLayout
+      {...base}
+      tree={treeForPage(source.pageTree, { url: page.url, title: page.data.title })}
+      nav={{ ...base.nav, mode: 'top' }}
+      tabMode="navbar"
+    >
+      <DocsPage toc={toc} full={page.data.full}>
+        {page.data.integration ? (
+          <IntegrationHeader data={page.data} />
+        ) : (
+          <DocsTitle className="lodol-page-title">{page.data.title}</DocsTitle>
+        )}
+        <DocsDescription>{page.data.description}</DocsDescription>
+        <DocsBody>
+          <MDX components={getMDXComponents()} />
+        </DocsBody>
+      </DocsPage>
+    </DocsLayout>
   );
 }
 

@@ -1,20 +1,8 @@
-import { source } from '@/lib/source';
-import { DocsLayout } from 'fumadocs-ui/layouts/notebook';
-import { baseOptions } from '@/lib/layout.shared';
 import type { ReactNode } from 'react';
 
-// Documentation, Integrations and API are top-level tabs in the navbar, each
-// with its own sidebar: the folders marked "root" in content/docs.
+// Each page draws the docs layout itself (app/docs/[[...slug]]/page.tsx), so
+// its sidebar can include that page when the sidebar doesn't list it: most
+// apps (lib/page-tree.ts).
 export default function Layout({ children }: { children: ReactNode }) {
-  const base = baseOptions();
-  return (
-    <DocsLayout
-      {...base}
-      tree={source.pageTree}
-      nav={{ ...base.nav, mode: 'top' }}
-      tabMode="navbar"
-    >
-      {children}
-    </DocsLayout>
-  );
+  return children;
 }

@@ -1067,18 +1067,51 @@ class GenerateMetaJsonTests(unittest.TestCase):
         self.assertEqual(meta["title"], "Integrations")
         self.assertTrue(meta["root"])
 
-    def test_built_in_steps_come_first_then_apps_by_name(self):
+    def test_built_in_steps_come_first_then_popular_apps_by_name(self):
         providers = [
             {"id": "zzz", "display_name": "Zeta", "actions": {}},
             {"id": "ebay", "display_name": "eBay", "actions": {}},
             {"id": "skipflow_text", "display_name": "Text", "actions": {}},
             {"id": "aaa", "display_name": "Alpha", "actions": {}},
         ]
-        meta = json.loads(ren.generate_meta_json(providers))
+        meta = json.loads(ren.generate_meta_json(providers, {"popular": ["zzz", "aaa", "ebay"]}))
         self.assertEqual(
             meta["pages"],
-            ["index", "---Built-in steps---", "...built-in", "---Apps---", "aaa", "ebay", "zzz"],
+            [
+                "index",
+                "---Built-in steps---",
+                "...built-in",
+                "---Popular apps---",
+                "aaa",
+                "ebay",
+                "zzz",
+                "[LayoutGrid][All 3 apps](/docs/integrations)",
+            ],
         )
+
+    def test_sidebar_names_only_the_most_popular_apps(self):
+        # Every page carries the sidebar, so listing every app made the
+        # build grow with the square of the catalog.
+        providers = [
+            {"id": f"app_{i:04d}", "display_name": f"App {i:04d}", "actions": {}}
+            for i in range(3000)
+        ]
+        popular = [p["id"] for p in reversed(providers)]
+        meta = json.loads(ren.generate_meta_json(providers, {"popular": popular}))
+        apps = meta["pages"][2:-1]
+        self.assertEqual(len(apps), ren.SIDEBAR_APPS)
+        self.assertIn("app-2999", apps)
+        self.assertNotIn("app-0000", apps)
+        self.assertEqual(meta["pages"][-1], "[LayoutGrid][All 3,000 apps](/docs/integrations)")
+
+    def test_without_popularity_falls_back_to_the_default_popular_apps(self):
+        providers = [
+            {"id": "gmail", "display_name": "Gmail", "actions": {}},
+            {"id": "zzz", "display_name": "Zeta", "actions": {}},
+        ]
+        meta = json.loads(ren.generate_meta_json(providers))
+        self.assertIn("gmail", meta["pages"])
+        self.assertNotIn("zzz", meta["pages"])
 
     def test_underscores_converted_to_hyphens(self):
         meta = json.loads(ren.generate_meta_json([{"id": "google_sheets", "display_name": "Google Sheets", "actions": {}}]))
