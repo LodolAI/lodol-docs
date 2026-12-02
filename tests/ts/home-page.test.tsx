@@ -1,5 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
-import HomePage from '@/app/(home)/page';
+import HomePage, { generateMetadata } from '@/app/(home)/page';
 import type { Catalog } from '@/lib/catalog';
 
 jest.mock('next/link', () => {
@@ -42,6 +42,7 @@ const catalog: Catalog = {
 };
 
 jest.mock('@/lib/catalog', () => ({
+  ...jest.requireActual('@/lib/catalog'),
   getCatalog: () => catalog,
 }));
 
@@ -71,6 +72,27 @@ describe('HomePage', () => {
     expect(screen.getByRole('link', { name: /Add to Cursor/ }).getAttribute('href')).toContain(
       'cursor.com/install-mcp?name=lodol',
     );
+  });
+
+  it('gives the home page its own title, description and canonical', () => {
+    const metadata = generateMetadata();
+    expect(metadata.title).toEqual({ absolute: 'Lodol Docs: connect your AI, build and run workflows' });
+    expect(metadata.description).toContain('every one of 800+ apps');
+    expect(metadata.alternates?.canonical).toBe('https://docs.lodol.com/');
+  });
+
+  it('says in the hero that the AI tool connects over MCP', () => {
+    render(<HomePage />);
+    expect(
+      screen.getByText('Connect your AI tool to Lodol over MCP, learn how workflows run, and look up every app and step.'),
+    ).toBeInTheDocument();
+  });
+
+  it('describes the docs as a WebSite published by Lodol', () => {
+    const { container } = render(<HomePage />);
+    const json = JSON.parse(container.querySelector('script[type="application/ld+json"]')!.textContent!);
+    expect(json['@type']).toBe('WebSite');
+    expect(json.publisher['@id']).toBe('https://www.lodol.com/#organization');
   });
 
   it('offers a search of the docs', () => {
