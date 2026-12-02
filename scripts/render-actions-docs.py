@@ -96,6 +96,7 @@ TYPE_LABELS = {
 BUILT_IN_ICONS = {
     "skipflow_agent": "Sparkles",
     "skipflow_code": "CodeXml",
+    "skipflow_collect": "Layers",
     "skipflow_conditions": "Split",
     "skipflow_crypto": "Lock",
     "skipflow_datetime": "CalendarClock",
