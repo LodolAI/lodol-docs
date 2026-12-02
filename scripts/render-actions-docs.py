@@ -156,6 +156,13 @@ POPULAR_APPS = [
     "quickbooks",
 ]
 
+#: How many apps the Integrations sidebar names, the most popular first.
+#: The sidebar goes into every page of the site, several times over (the HTML,
+#: and the data Next sends with it), so naming all ~3,300 apps put ~600 KB in
+#: each page and grew the build with the square of the catalog: past 35 GB,
+#: which filled the deploy's disk. The rest are a search away in the directory.
+SIDEBAR_APPS = 20
+
 #: An app page lists its actions in a table at the top once it has this many.
 OVERVIEW_MIN_ACTIONS = 3
 
@@ -1064,13 +1071,23 @@ def _yaml_line(key: str, value: str) -> str:
     return f"{key}: {_yaml_quote(value)}"
 
 
-def generate_meta_json(providers: list[dict]) -> str:
-    apps = sorted((p for p in providers if not is_built_in(p)), key=_sort_key)
+def generate_meta_json(providers: list[dict], app_data: dict | None = None) -> str:
+    """The Integrations sidebar: the built-in steps, the most popular apps
+    by name, and a link to the directory for every app. Apps left out still
+    get their pages; they just aren't listed in the sidebar."""
+    app_data = app_data if isinstance(app_data, dict) else {}
+    apps = {str(p["id"]): p for p in providers if not is_built_in(p)}
+    popular = app_data.get("popular") if isinstance(app_data.get("popular"), list) else None
+    shown = [apps[pid] for pid in dict.fromkeys(popular or POPULAR_APPS) if pid in apps]
+    shown = sorted(shown[:SIDEBAR_APPS], key=_sort_key)
     pages = ["index"]
     if any(is_built_in(p) for p in providers):
         pages += ["---Built-in steps---", f"...{BUILT_IN_DIR}"]
-    pages.append("---Apps---")
-    pages += [provider_path(p) for p in apps]
+    if apps:
+        pages.append("---Popular apps---")
+        pages += [provider_path(p) for p in shown]
+        noun = "app" if len(apps) == 1 else "apps"
+        pages.append(f"[LayoutGrid][All {len(apps):,} {noun}]({BASE_URL})")
     meta = {
         "title": "Integrations",
         "description": "Apps and built-in steps",
@@ -1248,7 +1265,7 @@ def render(
     output_dir.mkdir(parents=True)
 
     written = 0
-    _write(output_dir / "meta.json", generate_meta_json(providers))
+    _write(output_dir / "meta.json", generate_meta_json(providers, app_data))
     _write(output_dir / "index.mdx", generate_index_mdx(providers))
     _write(
         output_dir / "catalog.json",

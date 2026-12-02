@@ -42,6 +42,19 @@ jobs:
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker us-west1-docker.pkg.dev --quiet
 
+      # The runner's disk holds the swap file below, the Docker build (the
+      # source, node_modules, the compiled site) and the exported image all at
+      # once, and the action specs grow with every app the server adds: the
+      # deploy after 190 new specs ran out of space mid-build. The runner image
+      # ships toolchains this build never uses, so remove the largest first.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          docker image prune --all --force > /dev/null
+          df -h /
+
       # The runner has 16 GB of memory, and compiling the site's ~790 pages
       # uses most of it. Swap gives the build room past that at its peak,
       # instead of the runner running out and being shut down mid-build.
@@ -81,6 +94,14 @@ jobs:
           else
             echo "The build fit in the runner's memory: nothing was written to swap."
           fi
+
+      # How close the build came to filling the disk, so a growing site shows
+      # up here before it fails a deploy.
+      - name: Report disk used by the build
+        if: always()
+        run: |
+          df -h /
+          docker system df
 
       # Note the revision serving before this deploy, so a failed deploy can be
       # rolled back with a single command from the job log.
