@@ -107,7 +107,7 @@
       ]
     },
     "cancel_call": {
-      "description": "Cancel a call that has not finished: queued, dialing or in progress. The call ends with outcome failed_cancelled. Returns `{\"cancelled\": true}` when it was cancelled, and `{\"cancelled\": false}` for a call that already finished (or reached its own outcome first), an unknown call_id or another key's call. It never returns 404, so it is safe to retry. Cancelling is free before anyone answers and within the first 30 seconds after the callee answers; cancelling 30 seconds or more after the callee answered is charged 10 credits.",
+      "description": "Cancel a call that hasn't finished. Returns whether it was cancelled, and a call that already finished is simply reported as not cancelled, so it is safe to retry. Cancelling is free before anyone answers and in the first 30 seconds after, then costs 10 credits.",
       "display_name": "Cancel a queued or active call",
       "display_str_template": "Cancel queued or active call {call_id}.",
       "handler": "actions.cancel_call",
@@ -556,7 +556,7 @@
       ]
     },
     "get_batch": {
-      "description": "Status, progress and ETA for a submitted job. When `status` is `completed`, the response carries `results.files[]` with a presigned download URL (expires in about 15 minutes; poll again for a fresh one). The file is gzipped JSONL: one result line per input row, in input order.",
+      "description": "Get a submitted job's status, progress and estimated time left. When it completes, the response includes a download link for the results, which expires in about 15 minutes. The file has one result line per input row, in input order.",
       "display_name": "Get batch job status and results",
       "display_str_template": "Get batch job status and results.",
       "handler": "actions.get_batch",
@@ -781,7 +781,7 @@
       ]
     },
     "get_call": {
-      "description": "Poll a single call. Returns the full detail fields (including transcript_full and transcript_status) that the list endpoint omits. The transcript is complete once transcript_status reads final, usually one to two minutes after the call ends. A declined call never gets there: when recording_declined is true it stays null for good. A call that is still running also lists the questions it is waiting on in pending_questions: answer each with POST /calls/{call_id}/answer.",
+      "description": "Get one call with its full detail, including the transcript once it is final, usually one to two minutes after the call ends. A call that is still running also lists the questions it is waiting on. Calls where recording was declined never get a transcript.",
       "display_name": "Get a call",
       "display_str_template": "Get call {call_id}.",
       "handler": "actions.get_call",
@@ -1425,7 +1425,7 @@
       ]
     },
     "get_identity": {
-      "description": "Returns the identity and quota for this API key, with key metadata. It is lighter than GET /v1/usage.",
+      "description": "Get the identity and quota for the API key, with its metadata.",
       "display_name": "Get your identity and quota",
       "display_str_template": "Get your identity and quota.",
       "handler": "actions.get_identity",
@@ -1601,7 +1601,7 @@
       ]
     },
     "get_pricing": {
-      "description": "What a call, a place lookup, a single-record validation and an enrichment field cost, in credits (`enrichment` has the whole per-field table), and what a new account gets free (`free`), read from the gateway's own pricing. No key needed: quote a job before you spend. `operator_owned` is false for every rate today (the field is kept). Packs are at `/checkout/packs`; rates that depend on your key are on `GET /v1/usage`.",
+      "description": "Get what a call, a place lookup, a validation and each enrichment field cost in credits, and what a new account gets free. No key is needed, so you can quote a job before spending anything.",
       "display_name": "Get the public credit rate card",
       "display_str_template": "Get the public credit rate card.",
       "handler": "actions.get_pricing",
@@ -2137,7 +2137,7 @@
       ]
     },
     "list_calls": {
-      "description": "List your own calls, most recent first. Each entry omits transcript_full; fetch a single call for the transcript.",
+      "description": "List your calls, most recent first. The transcript is left out; get a single call to read it.",
       "display_name": "List calls",
       "display_str_template": "List calls.",
       "handler": "actions.list_calls",
@@ -2672,7 +2672,7 @@
       ]
     },
     "place_call": {
-      "description": "Place an outbound AI phone call: send target_phone and a plain-language brief. The structured shape (intent + slots) and the kind and skill fields were removed and are refused with 422 field_removed. The optional `disclosure` and `record_call` fields change or turn off the call's opening notice and its recording, and `voice` picks how the agent sounds. A refusal below places no call and costs nothing. Two answers below are not refusals, because they cannot say whether a call was placed: 409 idempotency_state_unknown and 502. Their entries say how to recover.",
+      "description": "Place an outbound AI phone call from a phone number and a plain-language brief. You can change or turn off the opening notice and the recording, and choose the voice. A refused request places no call and costs nothing.",
       "display_name": "Place a call",
       "display_str_template": "Place a call.",
       "handler": "actions.place_call",
@@ -2938,7 +2938,7 @@
       ]
     },
     "suggest_places": {
-      "description": "Turn a plain-English request (\"a quiet Italian place in Wicker Park for Saturday 8pm, two people\") into up to six US places to call. Each card has a dialable phone_e164, a reason it was picked, what the call should confirm, and a ready call_brief for POST /calls. Send the card's suggestion_id with that call to link the two. Billing: an answered request currently costs 5 credits, a degraded answer included; 5 are held while it runs, and a refused or failed request is free. Limits: 10 requests a minute and 1000 a UTC day per account, separate from call limits. why, fit_note, product_match and",
+      "description": "Turn a plain-English request, such as a quiet Italian place for Saturday at 8pm, into up to six US places to call. Each suggestion has a phone number, why it was picked, what the call should confirm and a ready-to-use call brief. An answered request costs 5 credits; a refused or failed one is free.",
       "display_name": "Suggest places to call",
       "display_str_template": "Suggest places to call.",
       "handler": "actions.suggest_places",
@@ -3308,7 +3308,7 @@
       ]
     },
     "validate_batch": {
-      "description": "Submit 1 to 10,000 places for asynchronous validation. Each downloaded JSON Lines row follows the POST /v1/validate response contract. Save batch_id and poll GET /v1/jobs/{batch_id} after acceptance. For an uncertain submission, retry promptly with the same Idempotency-Key and identical body. Replay only applies while the idempotency record is retained and the job is not cancelled. Reusing a key after cancellation or retention expiry can create new work and charges. While replay applies, a different body returns 409 IDEMPOTENCY_CONFLICT. Use a new key for new work.",
+      "description": "Submit 1 to 10,000 places for validation as one job, then check the job's status to get the results. If a submission is uncertain, retry it with the same idempotency key and identical details to avoid duplicate work and charges.",
       "display_name": "Validate places in bulk",
       "display_str_template": "Validate places in bulk.",
       "handler": "actions.validate_batch",

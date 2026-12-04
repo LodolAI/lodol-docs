@@ -1,0 +1,1686 @@
+{
+  "actions": {
+    "create_prescreen": {
+      "description": "Creates a prescreen for the order and starts it: Substrate fetches the patient's relevant records, evaluates the payer's coverage policies, and returns findings you can act on before the patient.",
+      "display_name": "Start an order prescreen",
+      "display_str_template": "Start an order prescreen.",
+      "handler": "actions.create_prescreen",
+      "id": "substrate_create_prescreen",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "prescreen": {
+            "completed_at": "2026-01-15T12:00:00Z",
+            "created_at": "2026-01-15T12:00:00Z",
+            "error_stage": "Example error stage",
+            "id": "00000000-0000-4000-8000-000000000001",
+            "order_id": "Example order id",
+            "report_url": "https://example.com/",
+            "result": {},
+            "status": "pending"
+          }
+        },
+        "has_more": false,
+        "next_cursor": null
+      },
+      "name": "create_prescreen",
+      "output_formatter": "catalog_rest.format_result",
+      "parameters": [
+        {
+          "description": "Your id for the order (the accession). An integer is accepted and read as its digits.",
+          "display_name": "Order id",
+          "name": "order_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The scheduled appointment date.",
+          "display_name": "Service date",
+          "name": "service_date",
+          "required": true,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "The procedures to use.",
+          "display_name": "Procedures",
+          "name": "procedures",
+          "required": true,
+          "schema": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "pattern": "^[0-9A-Za-z]{5}$",
+                  "type": "string"
+                },
+                "description": {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "modifiers": {
+                  "items": {
+                    "pattern": "^[0-9A-Za-z]{2}$",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "code"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "ICD-10 codes recorded on the order. Omit this, or send an empty list, when the order does not have them yet; rules that depend on a diagnosis are then reported as `unverifiable`. Substrate never.",
+          "display_name": "Diagnosis codes",
+          "name": "diagnosis_codes",
+          "required": false,
+          "schema": {
+            "items": {
+              "pattern": "^[A-Za-z][0-9][0-9A-Za-z]\\.?[0-9A-Za-z]{0,4}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "The patient to use.",
+          "display_name": "Patient",
+          "name": "patient",
+          "required": false,
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "date_of_birth": {
+                "format": "date",
+                "type": "string"
+              },
+              "first_name": {
+                "maxLength": 128,
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 128,
+                "type": "string"
+              },
+              "last_name": {
+                "maxLength": 128,
+                "type": "string"
+              },
+              "sex": {
+                "enum": [
+                  "M",
+                  "F",
+                  "U"
+                ],
+                "type": "string"
+              },
+              "state": {
+                "pattern": "^[A-Za-z]{2}$",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "ParameterType.OBJECT"
+        },
+        {
+          "description": "The order's **primary** coverage. Substrate chooses which payer's policies apply from what you send here, so send `type`, `payer_id` and a descriptive `name` together when you can; they complement.",
+          "display_name": "Payer",
+          "name": "payer",
+          "required": true,
+          "schema": {
+            "additionalProperties": false,
+            "properties": {
+              "member_id": {
+                "maxLength": 64,
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 128,
+                "type": "string"
+              },
+              "payer_id": {
+                "maxLength": 32,
+                "type": "string"
+              },
+              "state": {
+                "pattern": "^[A-Za-z]{2}$",
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "commercial",
+                  "medicare_advantage",
+                  "medicare_ffs",
+                  "medicaid_mco",
+                  "medicaid_ffs",
+                  "dual_snp",
+                  "ipa_delegated",
+                  "tpa",
+                  "tricare",
+                  "workers_comp",
+                  "auto_liability"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "type": "object"
+          },
+          "type": "ParameterType.OBJECT"
+        },
+        {
+          "description": "Evaluate as of this moment: records dated after it are ignored (the order's own requisition is always kept). A datetime with an offset, or a date (read in the account's facility time zone, which.",
+          "display_name": "As of",
+          "name": "as_of",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How far back before `as_of` to look for records. Defaults to 365.",
+          "display_name": "Lookback days",
+          "maximum": 3650,
+          "minimum": 1,
+          "name": "lookback_days",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/substrate/create-prescreen",
+      "result_str_template": "Request completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The value returned by the service.",
+            "properties": {
+              "prescreen": {
+                "description": "The value returned by the service.",
+                "properties": {
+                  "completed_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "error_stage": {
+                    "description": "When `failed`, the stage that failed.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "description": "The value returned by the service.",
+                    "type": "string"
+                  },
+                  "order_id": {
+                    "description": "The `order_id` you sent.",
+                    "type": "string"
+                  },
+                  "report_url": {
+                    "description": "A link to the PDF report, while it is still valid.",
+                    "format": "uri",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "result": {
+                    "description": "Null until `status` is `completed`.",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "description": "`waiting` means the evaluation is in progress.",
+                    "enum": [
+                      "pending",
+                      "running",
+                      "waiting",
+                      "completed",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "has_more": {
+            "description": "Whether the service returned a continuation cursor.",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "description": "The cursor to resume at when there is another page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "get_eligibility_check": {
+      "description": "Fetch a single eligibility check, including the parsed 271.",
+      "display_name": "Get an eligibility check",
+      "display_str_template": "Get eligibility check {eligibility_check_id}.",
+      "handler": "actions.get_eligibility_check",
+      "id": "substrate_get_eligibility_check",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "eligibility_check": {
+            "created_at": "2026-01-15T12:00:00Z",
+            "error_message": "Example error message",
+            "has_pds_errors": false,
+            "id": "00000000-0000-4000-8000-000000000001",
+            "insurance_plan_id": "Example insurance plan id",
+            "member_id": "Example member id",
+            "pds_summary": {},
+            "status": "pending",
+            "updated_at": "2026-01-15T12:00:00Z"
+          }
+        },
+        "has_more": false,
+        "next_cursor": null
+      },
+      "name": "get_eligibility_check",
+      "output_formatter": "catalog_rest.format_result",
+      "parameters": [
+        {
+          "description": "Eligibility check prefix ID (e.g. `ec_789`).",
+          "display_name": "Eligibility check id",
+          "name": "eligibility_check_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/substrate/get-eligibility-check",
+      "result_str_template": "Request completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The value returned by the service.",
+            "properties": {
+              "eligibility_check": {
+                "description": "The value returned by the service.",
+                "properties": {
+                  "created_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "error_message": {
+                    "description": "The value returned by the service.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "has_pds_errors": {
+                    "description": "The payer answered with an error (e.g. subscriber not found) instead of coverage.",
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "description": "The value returned by the service.",
+                    "type": "string"
+                  },
+                  "insurance_plan_id": {
+                    "description": "The value returned by the service.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "member_id": {
+                    "description": "The value returned by the service.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "pds_summary": {
+                    "description": "Normalized view of the payer's 271 eligibility response. Every top-level key is always present: list sections default to `[]`, keyed sections (`deductibles`, `out_of_pocket`,.",
+                    "type": "object"
+                  },
+                  "status": {
+                    "description": "The value returned by the service.",
+                    "enum": [
+                      "pending",
+                      "success",
+                      "failed"
+                    ],
+                    "type": "string"
+                  },
+                  "updated_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "has_more": {
+            "description": "Whether the service returned a continuation cursor.",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "description": "The cursor to resume at when there is another page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_encounter": {
+      "description": "Fetch a single encounter.",
+      "display_name": "Get an encounter",
+      "display_str_template": "Get encounter {encounter_id}.",
+      "handler": "actions.get_encounter",
+      "id": "substrate_get_encounter",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "encounter": {
+            "billing_provider_npi": "Example billing provider npi",
+            "claims": [],
+            "created_at": "2026-01-15T12:00:00Z",
+            "ehr_patient_account": "Example ehr patient account",
+            "eligibility": [],
+            "evaluation": {},
+            "first_service_date": "2026-01-15",
+            "has_payer_claim": false,
+            "id": "00000000-0000-4000-8000-000000000001",
+            "insurance_plans": [],
+            "internal_status": "Example internal status",
+            "last_service_date": "2026-01-15",
+            "org_level": "Example org level",
+            "organization_name": "Example organization name",
+            "patient": {},
+            "payer_patient_account_number": "Example payer patient account number",
+            "payer_resolution": {},
+            "rendering_provider_npi": "Example rendering provider npi",
+            "service_date": "2026-01-15",
+            "tax_id_number": "Example tax id number",
+            "updated_at": "2026-01-15T12:00:00Z"
+          }
+        },
+        "has_more": false,
+        "next_cursor": null
+      },
+      "name": "get_encounter",
+      "output_formatter": "catalog_rest.format_result",
+      "parameters": [
+        {
+          "description": "Encounter prefix ID (e.g. `enc_abc123`).",
+          "display_name": "Encounter id",
+          "name": "encounter_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/substrate/get-encounter",
+      "result_str_template": "Request completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The value returned by the service.",
+            "properties": {
+              "encounter": {
+                "description": "Encounter snapshot . top-level encounter attributes plus nested patient/claims/insurance/eligibility/payer-resolution.",
+                "properties": {
+                  "billing_provider_npi": {
+                    "description": "The value returned by the service.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "claims": {
+                    "description": "The value returned by the service.",
+                    "type": "array"
+                  },
+                  "created_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "ehr_patient_account": {
+                    "description": "The value returned by the service.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "eligibility": {
+                    "description": "The value returned by the service.",
+                    "type": "array"
+                  },
+                  "evaluation": {
+                    "description": "Provisional: this shape may change within v1. The customer-facing evaluation of the encounter (the Evaluation tab and work-queue export). Internal record IDs are removed from text fields.",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "first_service_date": {
+                    "description": "The value returned by the service.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "has_payer_claim": {
+                    "description": "The value returned by the service.",
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "description": "The value returned by the service.",
+                    "type": "string"
+                  },
+                  "insurance_plans": {
+                    "description": "The value returned by the service.",
+                    "type": "array"
+                  },
+                  "internal_status": {
+                    "description": "The value returned by the service.",
+                    "type": "string"
+                  },
+                  "last_service_date": {
+                    "description": "The value returned by the service.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "org_level": {
+                    "description": "Practice identifier, as sent on `POST /v1/encounters`.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "organization_name": {
+                    "description": "The value returned by the service.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "patient": {
+                    "description": "The value returned by the service.",
+                    "type": "object"
+                  },
+                  "payer_patient_account_number": {
+                    "description": "The value returned by the service.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "payer_resolution": {
+                    "description": "One per encounter, so it has no `id` of its own.",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "rendering_provider_npi": {
+                    "description": "The value returned by the service.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "service_date": {
+                    "description": "The value returned by the service.",
+                    "format": "date",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tax_id_number": {
+                    "description": "The value returned by the service.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "updated_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "has_more": {
+            "description": "Whether the service returned a continuation cursor.",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "description": "The cursor to resume at when there is another page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_encounter_action": {
+      "description": "Returns the state of the most recent run of this action type on the encounter, whether it was started through the API or by Substrate.",
+      "display_name": "Get an encounter action",
+      "display_str_template": "Get an encounter action.",
+      "handler": "actions.get_encounter_action",
+      "id": "substrate_get_encounter_action",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "action": {
+            "completed_at": "2026-01-15T12:00:00Z",
+            "encounter_id": "Example encounter id",
+            "operation_id": "Example operation id",
+            "requested_at": "2026-01-15T12:00:00Z",
+            "started_at": "2026-01-15T12:00:00Z",
+            "status": "none",
+            "type": "claim_status"
+          }
+        },
+        "has_more": false,
+        "next_cursor": null
+      },
+      "name": "get_encounter_action",
+      "output_formatter": "catalog_rest.format_result",
+      "parameters": [
+        {
+          "description": "Encounter prefix ID (e.g. `enc_abc123`).",
+          "display_name": "Encounter id",
+          "name": "encounter_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "`claim_status` re-checks claim status and re-runs the evaluation; `eligibility` runs a fresh eligibility check; `cpt_coverage` runs the CPT coverage (payer policy) research and reports its status.",
+          "display_name": "Type",
+          "name": "type",
+          "options": [
+            {
+              "label": "claim_status",
+              "value": "claim_status"
+            },
+            {
+              "label": "eligibility",
+              "value": "eligibility"
+            },
+            {
+              "label": "cpt_coverage",
+              "value": "cpt_coverage"
+            },
+            {
+              "label": "appeal",
+              "value": "appeal"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/substrate/get-encounter-action",
+      "result_str_template": "Request completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The value returned by the service.",
+            "properties": {
+              "action": {
+                "description": "The value returned by the service.",
+                "properties": {
+                  "completed_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "encounter_id": {
+                    "description": "The value returned by the service.",
+                    "type": "string"
+                  },
+                  "operation_id": {
+                    "description": "ID of the underlying run: pipeline run (`cst_*`) for `claim_status`, eligibility check (`ec_*`) for `eligibility` (fetch it with `GET /v1/eligibility_checks/{id}`), research request id for.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "requested_at": {
+                    "description": "When the last API request for this action was accepted (kept for 30 minutes).",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "started_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "description": "`none`: never run. `queued`: accepted, not yet started. `in_progress`: running. `stale`: started but never confirmed finished; not treated as in progress. A request whose job finds nothing to do.",
+                    "enum": [
+                      "none",
+                      "queued",
+                      "in_progress",
+                      "completed",
+                      "failed",
+                      "canceled",
+                      "stale"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "description": "The value returned by the service.",
+                    "enum": [
+                      "claim_status",
+                      "eligibility",
+                      "cpt_coverage",
+                      "appeal"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "has_more": {
+            "description": "Whether the service returned a continuation cursor.",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "description": "The cursor to resume at when there is another page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_prescreen": {
+      "description": "Fetch a prescreen and, once completed, its result.",
+      "display_name": "Get an order prescreen",
+      "display_str_template": "Get order prescreen {prescreen_id}.",
+      "handler": "actions.get_prescreen",
+      "id": "substrate_get_prescreen",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "prescreen": {
+            "completed_at": "2026-01-15T12:00:00Z",
+            "created_at": "2026-01-15T12:00:00Z",
+            "error_stage": "Example error stage",
+            "id": "00000000-0000-4000-8000-000000000001",
+            "order_id": "Example order id",
+            "report_url": "https://example.com/",
+            "result": {},
+            "status": "pending"
+          }
+        },
+        "has_more": false,
+        "next_cursor": null
+      },
+      "name": "get_prescreen",
+      "output_formatter": "catalog_rest.format_result",
+      "parameters": [
+        {
+          "description": "Prescreen prefix ID (e.g. `pso_abc123`).",
+          "display_name": "Prescreen id",
+          "name": "prescreen_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/substrate/get-prescreen",
+      "result_str_template": "Request completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The value returned by the service.",
+            "properties": {
+              "prescreen": {
+                "description": "The value returned by the service.",
+                "properties": {
+                  "completed_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "created_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "error_stage": {
+                    "description": "When `failed`, the stage that failed.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "id": {
+                    "description": "The value returned by the service.",
+                    "type": "string"
+                  },
+                  "order_id": {
+                    "description": "The `order_id` you sent.",
+                    "type": "string"
+                  },
+                  "report_url": {
+                    "description": "A link to the PDF report, while it is still valid.",
+                    "format": "uri",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "result": {
+                    "description": "Null until `status` is `completed`.",
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "description": "`waiting` means the evaluation is in progress.",
+                    "enum": [
+                      "pending",
+                      "running",
+                      "waiting",
+                      "completed",
+                      "failed"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "has_more": {
+            "description": "Whether the service returned a continuation cursor.",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "description": "The cursor to resume at when there is another page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_eligibility_checks": {
+      "description": "Pages through the account's eligibility checks, newest first (by `created_at`, then `id`). Each item is the summary shown in `encounter.eligibility[]`; fetch one check for the parsed 271. Filters.",
+      "display_name": "List eligibility checks",
+      "display_str_template": "List eligibility checks.",
+      "handler": "actions.list_eligibility_checks",
+      "id": "substrate_list_eligibility_checks",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "eligibility_checks": [
+            {}
+          ],
+          "next_cursor": "Example next cursor"
+        },
+        "has_more": false,
+        "next_cursor": null
+      },
+      "name": "list_eligibility_checks",
+      "output_formatter": "catalog_rest.format_result",
+      "parameters": [
+        {
+          "description": "Checks for the encounter's primary and additional insurance plans.",
+          "display_name": "Encounter id",
+          "name": "encounter_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Checks for one insurance plan.",
+          "display_name": "Insurance plan id",
+          "name": "insurance_plan_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Eligibility check prefix IDs. Unknown IDs and IDs from other accounts are omitted.",
+          "display_name": "Ids",
+          "name": "ids",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Page size.",
+          "display_name": "Limit",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Opaque `next_cursor` from the previous page.",
+          "display_name": "Cursor",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/substrate/list-eligibility-checks",
+      "result_str_template": "Request completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The value returned by the service.",
+            "properties": {
+              "eligibility_checks": {
+                "description": "The value returned by the service.",
+                "items": {
+                  "description": "The value returned by the service.",
+                  "type": "object"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "next_cursor": {
+                "description": "Pass as `cursor` to fetch the next page; `null` on the last page.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "has_more": {
+            "description": "Whether the service returned a continuation cursor.",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "description": "The cursor to resume at when there is another page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_encounters": {
+      "description": "Pages through the account's encounters, newest first (by `created_at`, then `id`). Filters combine with AND, including `ids[]`. List filters (`status`, `procedure_code`) take several values.",
+      "display_name": "List encounters",
+      "display_str_template": "List encounters.",
+      "handler": "actions.list_encounters",
+      "id": "substrate_list_encounters",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "encounters": [
+            {}
+          ],
+          "next_cursor": "Example next cursor"
+        },
+        "has_more": false,
+        "next_cursor": null
+      },
+      "name": "list_encounters",
+      "output_formatter": "catalog_rest.format_result",
+      "parameters": [
+        {
+          "description": "Encounter prefix IDs. Unknown IDs, malformed IDs and IDs from other accounts are omitted from the results.",
+          "display_name": "Ids",
+          "name": "ids",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "`internal_status`, any of the given values. Comma-separated (`status=created,claim_status_running`); the bracketed form `status[]=created&status[]=claim_status_running` is also accepted.",
+          "display_name": "Status",
+          "multi_select": true,
+          "name": "status",
+          "options": [
+            {
+              "label": "created",
+              "value": "created"
+            },
+            {
+              "label": "processing",
+              "value": "processing"
+            },
+            {
+              "label": "claim_status_running",
+              "value": "claim_status_running"
+            },
+            {
+              "label": "claim_status_completed",
+              "value": "claim_status_completed"
+            },
+            {
+              "label": "claim_status_failed",
+              "value": "claim_status_failed"
+            },
+            {
+              "label": "claim_status_interrupted",
+              "value": "claim_status_interrupted"
+            },
+            {
+              "label": "appeal_running",
+              "value": "appeal_running"
+            },
+            {
+              "label": "appeal_submitted",
+              "value": "appeal_submitted"
+            },
+            {
+              "label": "appeal_failed",
+              "value": "appeal_failed"
+            }
+          ],
+          "required": false,
+          "schema": {
+            "items": {
+              "enum": [
+                "created",
+                "processing",
+                "claim_status_running",
+                "claim_status_completed",
+                "claim_status_failed",
+                "claim_status_interrupted",
+                "appeal_running",
+                "appeal_submitted",
+                "appeal_failed"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Substring match on the payer name of any of the encounter's insurance plans (primary or additional); case- and space-insensitive.",
+          "display_name": "Payer",
+          "name": "payer",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Patient name, parsed into first and last name and prefix-matched case-insensitively. `Jane Doe` and `Doe, Jane` both require first name starting `Jane` and last name starting `Doe`; a single token.",
+          "display_name": "Patient name",
+          "name": "patient_name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Exact, case-insensitive match on the encounter's `ehr_patient_account`.",
+          "display_name": "Ehr patient account",
+          "name": "ehr_patient_account",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Case-insensitive substring match on the member ID of any of the encounter's insurance plans (primary or additional). With `payer`, both must match the same plan.",
+          "display_name": "Member id",
+          "name": "member_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Exact match on the encounter's `org_level`.",
+          "display_name": "Org level",
+          "name": "org_level",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Inclusive lower bound on `service_date`.",
+          "display_name": "Service date from",
+          "name": "service_date_from",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "Inclusive upper bound on `service_date`.",
+          "display_name": "Service date to",
+          "name": "service_date_to",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "Inclusive lower bound on the encounter's `created_at`. ISO 8601 timestamp, or `YYYY-MM-DD` for the start of that UTC day.",
+          "display_name": "Created from",
+          "name": "created_from",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "description": "Inclusive upper bound on the encounter's `created_at`. ISO 8601 timestamp, or `YYYY-MM-DD` for the end of that UTC day.",
+          "display_name": "Created to",
+          "name": "created_to",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "description": "The encounter's claims carry every given code. Alphanumeric, at most 6. Comma-separated (`procedure_code=99213,99214`); the bracketed form `procedure_code[]=99213&procedure_code[]=99214` is also.",
+          "display_name": "Procedure code",
+          "name": "procedure_code",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Page size.",
+          "display_name": "Limit",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Opaque `next_cursor` from the previous page.",
+          "display_name": "Cursor",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/substrate/list-encounters",
+      "result_str_template": "Request completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The value returned by the service.",
+            "properties": {
+              "encounters": {
+                "description": "The value returned by the service.",
+                "items": {
+                  "description": "Encounter snapshot . top-level encounter attributes plus nested patient/claims/insurance/eligibility/payer-resolution.",
+                  "type": "object"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              "next_cursor": {
+                "description": "Pass as `cursor` to fetch the next page; `null` on the last page.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          "has_more": {
+            "description": "Whether the service returned a continuation cursor.",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "description": "The cursor to resume at when there is another page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_prescreens": {
+      "description": "Returns up to 25 prescreens for the order, newest first. `order_id` is required; a missing one returns `400`.",
+      "display_name": "List order prescreens",
+      "display_str_template": "List order prescreens.",
+      "handler": "actions.list_prescreens",
+      "id": "substrate_list_prescreens",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "prescreens": [
+            {}
+          ]
+        },
+        "has_more": false,
+        "next_cursor": null
+      },
+      "name": "list_prescreens",
+      "output_formatter": "catalog_rest.format_result",
+      "parameters": [
+        {
+          "description": "The `order_id` the prescreens were created with.",
+          "display_name": "Order id",
+          "name": "order_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/substrate/list-prescreens",
+      "result_str_template": "Request completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The value returned by the service.",
+            "properties": {
+              "prescreens": {
+                "description": "The value returned by the service.",
+                "items": {
+                  "description": "The value returned by the service.",
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "has_more": {
+            "description": "Whether the service returned a continuation cursor.",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "description": "The cursor to resume at when there is another page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "request_encounter_action": {
+      "description": "Queues the action and returns `202` immediately. With webhooks enabled, an `encounter.action_completed` event is sent when it finishes; otherwise poll the `GET` on the same path for its status.",
+      "display_name": "Start an encounter action",
+      "display_str_template": "Start an encounter action.",
+      "handler": "actions.request_encounter_action",
+      "id": "substrate_request_encounter_action",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "action": {
+            "completed_at": "2026-01-15T12:00:00Z",
+            "encounter_id": "Example encounter id",
+            "operation_id": "Example operation id",
+            "requested_at": "2026-01-15T12:00:00Z",
+            "started_at": "2026-01-15T12:00:00Z",
+            "status": "none",
+            "type": "claim_status"
+          }
+        },
+        "has_more": false,
+        "next_cursor": null
+      },
+      "name": "request_encounter_action",
+      "output_formatter": "catalog_rest.format_result",
+      "parameters": [
+        {
+          "description": "Encounter prefix ID (e.g. `enc_abc123`).",
+          "display_name": "Encounter id",
+          "name": "encounter_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "`claim_status` re-checks claim status and re-runs the evaluation; `eligibility` runs a fresh eligibility check; `cpt_coverage` runs the CPT coverage (payer policy) research and reports its status.",
+          "display_name": "Type",
+          "name": "type",
+          "options": [
+            {
+              "label": "claim_status",
+              "value": "claim_status"
+            },
+            {
+              "label": "eligibility",
+              "value": "eligibility"
+            },
+            {
+              "label": "cpt_coverage",
+              "value": "cpt_coverage"
+            },
+            {
+              "label": "appeal",
+              "value": "appeal"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/substrate/request-encounter-action",
+      "result_str_template": "Request completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The value returned by the service.",
+            "properties": {
+              "action": {
+                "description": "The value returned by the service.",
+                "properties": {
+                  "completed_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "encounter_id": {
+                    "description": "The value returned by the service.",
+                    "type": "string"
+                  },
+                  "operation_id": {
+                    "description": "ID of the underlying run: pipeline run (`cst_*`) for `claim_status`, eligibility check (`ec_*`) for `eligibility` (fetch it with `GET /v1/eligibility_checks/{id}`), research request id for.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "requested_at": {
+                    "description": "When the last API request for this action was accepted (kept for 30 minutes).",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "started_at": {
+                    "description": "The value returned by the service.",
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "description": "`none`: never run. `queued`: accepted, not yet started. `in_progress`: running. `stale`: started but never confirmed finished; not treated as in progress. A request whose job finds nothing to do.",
+                    "enum": [
+                      "none",
+                      "queued",
+                      "in_progress",
+                      "completed",
+                      "failed",
+                      "canceled",
+                      "stale"
+                    ],
+                    "type": "string"
+                  },
+                  "type": {
+                    "description": "The value returned by the service.",
+                    "enum": [
+                      "claim_status",
+                      "eligibility",
+                      "cpt_coverage",
+                      "appeal"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "has_more": {
+            "description": "Whether the service returned a continuation cursor.",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "description": "The cursor to resume at when there is another page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "upsert_encounters": {
+      "description": "Creates or updates encounters and triggers claim-status processing for newly created work. Accepts either a single encounter object or an array of encounters in one request. Up to 100 encounters.",
+      "display_name": "Create or update encounters",
+      "display_str_template": "Create or update encounters.",
+      "handler": "actions.upsert_encounters",
+      "id": "substrate_upsert_encounters",
+      "method": "POST",
+      "mock_response": {
+        "data": {
+          "encounters": [
+            {}
+          ],
+          "errors": [
+            {}
+          ]
+        },
+        "has_more": false,
+        "next_cursor": null
+      },
+      "name": "upsert_encounters",
+      "output_formatter": "catalog_rest.format_result",
+      "parameters": [
+        {
+          "description": "Patient\u2019s first name.",
+          "display_name": "First name",
+          "name": "first_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Patient\u2019s last name.",
+          "display_name": "Last name",
+          "name": "last_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Patient\u2019s date of birth.",
+          "display_name": "Date of birth",
+          "name": "date_of_birth",
+          "required": true,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "Name of the insurance payer.",
+          "display_name": "Payer name",
+          "name": "payer_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Member ID on the insurance plan.",
+          "display_name": "Member id",
+          "name": "member_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Group number on the insurance plan.",
+          "display_name": "Group number",
+          "name": "group_number",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Policy number on the insurance plan.",
+          "display_name": "Policy number",
+          "name": "policy_number",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Provider ID in the Substrate encounter.",
+          "display_name": "Provider id",
+          "name": "provider_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Date the services were provided.",
+          "display_name": "Date of service",
+          "name": "date_of_service",
+          "required": true,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "Patient account in your electronic health record.",
+          "display_name": "Ehr patient account",
+          "name": "ehr_patient_account",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Organization level used to route the encounter.",
+          "display_name": "Org level",
+          "name": "org_level",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Name of the organization.",
+          "display_name": "Organization name",
+          "name": "organization_name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "National Provider Identifier of the rendering provider.",
+          "display_name": "Rendering provider npi",
+          "name": "rendering_provider_npi",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "National Provider Identifier of the billing provider.",
+          "display_name": "Billing provider npi",
+          "name": "billing_provider_npi",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Provider Transaction Access Number.",
+          "display_name": "Ptan",
+          "name": "ptan",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Provider tax ID number.",
+          "display_name": "Tax id number",
+          "name": "tax_id_number",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Additional encounter context.",
+          "display_name": "Note",
+          "multiline": true,
+          "name": "note",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/substrate/upsert-encounters",
+      "result_str_template": "Request completed.",
+      "returns": {
+        "properties": {
+          "data": {
+            "description": "The value returned by the service.",
+            "properties": {
+              "encounters": {
+                "description": "The value returned by the service.",
+                "items": {
+                  "description": "Encounter snapshot . top-level encounter attributes plus nested patient/claims/insurance/eligibility/payer-resolution.",
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "errors": {
+                "description": "The value returned by the service.",
+                "items": {
+                  "description": "The value returned by the service.",
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "has_more": {
+            "description": "Whether the service returned a continuation cursor.",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "description": "The cursor to resume at when there is another page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    }
+  },
+  "categories": [
+    "Accounting & Finance"
+  ],
+  "description": "Work with Substrate encounters, eligibility checks, and order prescreens.",
+  "display_name": "Substrate",
+  "id": "substrate",
+  "logo": "https://www.lodol.com/app-icons/substrate-icon.png",
+  "triggers": {
+    "substrate_new_encounter_trigger": {
+      "description": "Runs when Substrate adds an encounter created in the past day.",
+      "display_name": "New encounter",
+      "id": "substrate_new_encounter_trigger",
+      "output": {
+        "encounter": "The record returned by the service",
+        "id": "Unique event identifier"
+      },
+      "parameters": []
+    },
+    "substrate_prescreen_completed_trigger": {
+      "description": "Runs when the selected order prescreen first reports completed.",
+      "display_name": "Order prescreen completed",
+      "id": "substrate_prescreen_completed_trigger",
+      "output": {
+        "id": "Unique event identifier",
+        "prescreen": "The record returned by the service"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The ID from Start an order prescreen.",
+          "display_name": "Prescreen ID",
+          "name": "prescreen_id",
+          "required": true
+        }
+      ]
+    },
+    "substrate_prescreen_failed_trigger": {
+      "description": "Runs when the selected order prescreen first reports failed.",
+      "display_name": "Order prescreen failed",
+      "id": "substrate_prescreen_failed_trigger",
+      "output": {
+        "id": "Unique event identifier",
+        "prescreen": "The record returned by the service"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The ID from Start an order prescreen.",
+          "display_name": "Prescreen ID",
+          "name": "prescreen_id",
+          "required": true
+        }
+      ]
+    }
+  }
+}
