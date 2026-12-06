@@ -119,6 +119,7 @@ BUILT_IN_ICONS = {
     "skipflow_variables": "Database",
     "skipflow_webhook": "Webhook",
     "skipflow_workflows": "Workflow",
+    "skipflow_workspace": "Users",
 }
 DEFAULT_BUILT_IN_ICON = "Box"
 
