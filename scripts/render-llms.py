@@ -195,7 +195,7 @@ def llms_index(sections: list[tuple[str, list[Page]]], catalog: dict) -> str:
     lines += [
         "## Integrations",
         "",
-        f"- [Integrations]({markdown_url('/docs/integrations')}): The {catalog.get('apps', 0)} "
+        f"- [Integrations]({markdown_url('/docs/integrations')}): The {catalog.get('apps', 0):,} "
         "apps and the built-in steps a workflow can use, one line each, linking to a "
         "page with each one's triggers and actions and their inputs and outputs.",
         "",

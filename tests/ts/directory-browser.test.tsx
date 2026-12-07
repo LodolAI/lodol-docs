@@ -70,6 +70,15 @@ describe('DirectoryBrowser', () => {
     );
   });
 
+  it('writes a count over a thousand with a separator', () => {
+    render(<DirectoryBrowser items={items} popular={[]} groups={groups} apps={3556} />);
+    expect(screen.getByLabelText('Search integrations')).toHaveAttribute(
+      'placeholder',
+      'Search 3,556 apps and built-in steps',
+    );
+    expect(screen.getByRole('heading', { name: 'All 3,556 apps' })).toBeInTheDocument();
+  });
+
   it('shows built-in steps, popular apps and every app before a search', () => {
     renderDirectory();
     expect(screen.getByRole('heading', { name: 'Built-in steps' })).toBeInTheDocument();
