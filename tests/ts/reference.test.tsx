@@ -81,9 +81,9 @@ describe('Example', () => {
 
 describe('Endpoint', () => {
   it('shows the method and the path', () => {
-    render(<Endpoint method="POST" path="/api/v1/workflows/:id/run-async" />);
+    render(<Endpoint method="POST" path="/api/v1/workflows/:id/run" />);
     expect(screen.getByText('POST')).toBeInTheDocument();
-    expect(screen.getByText('/api/v1/workflows/:id/run-async')).toBeInTheDocument();
+    expect(screen.getByText('/api/v1/workflows/:id/run')).toBeInTheDocument();
   });
 });
 
