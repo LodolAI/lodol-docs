@@ -317,7 +317,7 @@ export function DirectoryBrowser({ items, popular, groups, apps }: DirectoryBrow
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={`Search ${apps} apps and built-in steps`}
+          placeholder={`Search ${apps.toLocaleString('en-US')} apps and built-in steps`}
           autoComplete="off"
           spellCheck={false}
           className="h-12 w-full rounded-xl border border-fd-border bg-fd-background pl-11 pr-11 text-[15px] text-fd-foreground shadow-sm outline-none transition-shadow placeholder:text-fd-muted-foreground focus:border-fd-primary/50 focus:ring-4 focus:ring-fd-primary/10 [&::-webkit-search-cancel-button]:hidden"
@@ -361,7 +361,7 @@ export function DirectoryBrowser({ items, popular, groups, apps }: DirectoryBrow
           <SectionHeading id="popular-apps" title="Popular apps" />
           <TileGrid items={popularItems} />
 
-          <SectionHeading id="all-apps" title={`All ${apps} apps`}>
+          <SectionHeading id="all-apps" title={`All ${apps.toLocaleString('en-US')} apps`}>
             The number beside each app is how many actions it offers.
           </SectionHeading>
           <AppIndex items={appItems} />

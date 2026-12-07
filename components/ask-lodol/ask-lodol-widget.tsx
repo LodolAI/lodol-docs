@@ -17,7 +17,7 @@ import { createSseDecoder } from '@/components/ask-lodol/stream';
 const API_BASE = (
   process.env.NEXT_PUBLIC_LODOL_API_BASE ?? 'https://api-dev.lodol.com'
 ).replace(/\/+$/, '');
-// Client-side caps matching the server (chat_route.py DOCS_CHAT_* constants):
+// Client-side caps matching the server (skipflow/ask_lodol/constants.py):
 // query/message char limits mirror the server exactly; history is a tighter
 // cap than the server's accepted max (50) since it keeps only the last 10 turns.
 const MAX_QUERY_CHARS = 2000;

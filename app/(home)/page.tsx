@@ -34,7 +34,7 @@ const EXAMPLE_STEPS = [
 ];
 const RUN_CALL = [
   'API=https://api-prod.lodol.com/api/v1',
-  'curl -X POST $API/workflows/$ID/run-async \\',
+  'curl -X POST $API/workflows/$ID/run \\',
   '  -H "Authorization: Bearer $LODOL_API_KEY"',
 ];
 
@@ -370,7 +370,7 @@ export default function HomePage() {
         <section aria-labelledby="integrations">
           <SectionHeader
             id="integrations"
-            title={`${catalog.apps} apps, ${catalog.appActions.toLocaleString('en-US')} actions`}
+            title={`${catalog.apps.toLocaleString('en-US')} apps, ${catalog.appActions.toLocaleString('en-US')} actions`}
             description="Every action documented with its inputs, outputs and an example. Anything else with an API is one Call an API step away."
             action={<MoreLink href="/docs/integrations">Browse integrations</MoreLink>}
           />

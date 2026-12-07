@@ -1034,7 +1034,7 @@ def generate_index_markdown(providers: list[dict], app_data: dict | None = None)
     lines = [
         "# Integrations",
         "",
-        f"> The {len(apps)} apps and the built-in steps a Lodol workflow can use. Each "
+        f"> The {len(apps):,} apps and the built-in steps a Lodol workflow can use. Each "
         "page lists an app's triggers and actions, with every input and output.",
         "",
         "To reach a service that isn't listed, use the HTTP built-in step: "
@@ -1056,7 +1056,7 @@ def generate_index_mdx(providers: list[dict]) -> str:
         "title: Integrations",
         _yaml_line(
             "description",
-            f"The {len(apps)} apps and the built-in steps a workflow can use, "
+            f"The {len(apps):,} apps and the built-in steps a workflow can use, "
             "with every action's inputs and outputs.",
         ),
         "full: true",
