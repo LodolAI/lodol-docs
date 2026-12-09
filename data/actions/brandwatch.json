@@ -1,23 +1,46 @@
 {
   "actions": {
-    "create_category": {
-      "description": "Create category.",
-      "display_name": "Create category",
-      "display_str_template": "Create category.",
-      "handler": "actions.create_category",
-      "id": "brandwatch_create_category",
+    "create_alert": {
+      "description": "Add a custom alert that emails mentions of some queries on a schedule, or when their volume spikes.",
+      "display_name": "Create custom alert",
+      "display_str_template": "Create custom alert {name}.",
+      "handler": "actions.create_alert",
+      "id": "brandwatch_create_alert",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "id": 13,
-          "name": "QA category"
+        "alert": {
+          "alertTypes": [
+            "scheduled"
+          ],
+          "created": "2025-02-18T15:38:53.596+0000",
+          "createdBy": "analyst@example.com",
+          "enabled": true,
+          "filter": {
+            "queryId": [
+              1999934807
+            ]
+          },
+          "frequency": 1440,
+          "id": 2046442302,
+          "lastModified": "2025-02-18T15:38:53.596Z",
+          "mentionsPerAlert": 5,
+          "name": "Daily Pepsi digest",
+          "nextRun": "2025-02-19T09:00:00.000+0000",
+          "projectId": 398748937,
+          "queryIds": [
+            1999934807
+          ],
+          "recipients": [],
+          "repeatOnDayOfWeek": null,
+          "repeatOnHourOfDay": 9,
+          "thresholdVolume": null
         }
       },
-      "name": "create_category",
-      "output_formatter": "documented_api.render_response",
+      "name": "create_alert",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Project ID.",
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
           "display_name": "Project",
           "dynamic_source": "projects",
           "dynamic_source_allows_custom": true,
@@ -26,39 +49,684 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Name.",
+          "description": "The alert's name, unique in the project.",
           "display_name": "Name",
           "name": "name",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Multiple.",
-          "display_name": "Multiple",
-          "name": "multiple",
-          "required": false,
-          "type": "ParameterType.BOOLEAN"
+          "description": "The queries it watches.",
+          "display_name": "Queries",
+          "dynamic_source": "queries",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "multi_select": true,
+          "name": "query_ids",
+          "required": true,
+          "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Children.",
-          "display_name": "Children",
-          "name": "children",
-          "required": false,
-          "schema": {
-            "items": {
-              "type": "object"
+          "description": "On a schedule, when mention volume spikes, or both. New alerts default to a schedule.",
+          "display_name": "Send",
+          "multi_select": true,
+          "name": "alert_types",
+          "options": [
+            {
+              "label": "On a schedule",
+              "value": "scheduled"
             },
-            "type": "array"
-          },
+            {
+              "label": "When volume spikes",
+              "value": "threshold"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "How often a scheduled alert is sent. New alerts default to daily.",
+          "display_name": "Frequency",
+          "name": "frequency",
+          "options": [
+            {
+              "label": "As it happens (every 5 minutes)",
+              "value": "5"
+            },
+            {
+              "label": "Every 15 minutes",
+              "value": "15"
+            },
+            {
+              "label": "Every 30 minutes",
+              "value": "30"
+            },
+            {
+              "label": "Hourly",
+              "value": "60"
+            },
+            {
+              "label": "Twice a day",
+              "value": "720"
+            },
+            {
+              "label": "Daily",
+              "value": "1440"
+            },
+            {
+              "label": "Weekly",
+              "value": "10080"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Email addresses to send it to, your own included. Leave blank to email nobody.",
+          "display_name": "Recipients",
+          "name": "recipients",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "For a volume alert: how many more mentions than usual set it off.",
+          "display_name": "Volume threshold",
+          "maximum": 10000000,
+          "minimum": 1,
+          "name": "threshold_volume",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The hour (0 to 23) it is sent at. New alerts default to 9.",
+          "display_name": "Hour of day",
+          "maximum": 23,
+          "minimum": 0,
+          "name": "hour_of_day",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "How many mentions each alert email shows, 0 to 50. Brandwatch's default is 5.",
+          "display_name": "Mentions shown",
+          "maximum": 50,
+          "minimum": 0,
+          "name": "mentions_per_alert",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/brandwatch/create-alert",
+      "result_str_template": "Custom alert created.",
+      "returns": {
+        "properties": {
+          "alert": {
+            "additionalProperties": true,
+            "description": "The custom alert",
+            "properties": {
+              "alertTypes": {
+                "description": "scheduled, threshold or both",
+                "nullable": true,
+                "type": "array"
+              },
+              "created": {
+                "description": "When it was made",
+                "nullable": true,
+                "type": "string"
+              },
+              "createdBy": {
+                "description": "Who made it",
+                "nullable": true,
+                "type": "string"
+              },
+              "enabled": {
+                "description": "True while it is switched on",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "filter": {
+                "description": "Extra filters on the mentions it reports",
+                "nullable": true,
+                "type": "object"
+              },
+              "frequency": {
+                "description": "Minutes between scheduled alerts",
+                "nullable": true,
+                "type": "number"
+              },
+              "id": {
+                "description": "The custom alert's ID",
+                "type": "number"
+              },
+              "lastModified": {
+                "description": "When it last changed",
+                "nullable": true,
+                "type": "string"
+              },
+              "mentionsPerAlert": {
+                "description": "How many mentions each alert email shows",
+                "nullable": true,
+                "type": "number"
+              },
+              "name": {
+                "description": "The custom alert's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "nextRun": {
+                "description": "When it next runs",
+                "nullable": true,
+                "type": "string"
+              },
+              "projectId": {
+                "description": "The project it is in",
+                "nullable": true,
+                "type": "number"
+              },
+              "queryIds": {
+                "description": "The queries it watches",
+                "nullable": true,
+                "type": "array"
+              },
+              "recipients": {
+                "description": "Who it is emailed to",
+                "nullable": true,
+                "type": "array"
+              },
+              "repeatOnDayOfWeek": {
+                "description": "The day of the week it is sent (1 is Monday)",
+                "nullable": true,
+                "type": "number"
+              },
+              "repeatOnHourOfDay": {
+                "description": "The hour of the day it is sent (0 to 23)",
+                "nullable": true,
+                "type": "number"
+              },
+              "thresholdVolume": {
+                "description": "The mention volume that sets off a volume alert",
+                "nullable": true,
+                "type": "number"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "create_author_list": {
+      "description": "Save a list of authors (handles or names) in a project, to filter mentions by.",
+      "display_name": "Create author list",
+      "display_str_template": "Create author list {name}.",
+      "handler": "actions.create_author_list",
+      "id": "brandwatch_create_author_list",
+      "method": "POST",
+      "mock_response": {
+        "author_list": {
+          "authors": [
+            "reuters",
+            "bbcnews"
+          ],
+          "id": 192667484,
+          "name": "Media handles",
+          "shared": "public",
+          "sharedProjectIds": [
+            398748937
+          ],
+          "userId": 117025679,
+          "userName": "analyst@example.com"
+        }
+      },
+      "name": "create_author_list",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The list's name.",
+          "display_name": "Name",
+          "name": "name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The authors' handles or names, such as reuters.",
+          "display_name": "Authors",
+          "name": "authors",
+          "required": true,
           "type": "ParameterType.ARRAY"
         }
       ],
-      "path": "/actions/library/brandwatch/create-category",
-      "result_str_template": "Request completed.",
+      "path": "/actions/library/brandwatch/create-author-list",
+      "result_str_template": "Author list created.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "author_list": {
+            "additionalProperties": true,
+            "description": "The author list",
+            "properties": {
+              "authors": {
+                "description": "The authors on the list",
+                "nullable": true,
+                "type": "array"
+              },
+              "id": {
+                "description": "The author list's ID",
+                "type": "number"
+              },
+              "name": {
+                "description": "The author list's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "shared": {
+                "description": "Who may edit it, such as public",
+                "nullable": true,
+                "type": "string"
+              },
+              "sharedProjectIds": {
+                "description": "The projects it is shared with",
+                "nullable": true,
+                "type": "array"
+              },
+              "userId": {
+                "description": "The ID of the user who made it",
+                "nullable": true,
+                "type": "number"
+              },
+              "userName": {
+                "description": "Who made it",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "create_category": {
+      "description": "Add a category with its subcategories to a project, to sort mentions into.",
+      "display_name": "Create category",
+      "display_str_template": "Create category {name}.",
+      "handler": "actions.create_category",
+      "id": "brandwatch_create_category",
+      "method": "POST",
+      "mock_response": {
+        "category": {
+          "children": [
+            {
+              "id": 14811174,
+              "name": "Chocolate",
+              "ordering": 1,
+              "rules": []
+            },
+            {
+              "id": 14811175,
+              "name": "Vanilla",
+              "ordering": 2,
+              "rules": []
+            }
+          ],
+          "id": 14811173,
+          "matchingType": "manual",
+          "multiple": true,
+          "name": "Ice cream flavors",
+          "queryIds": null
+        }
+      },
+      "name": "create_category",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The category's name.",
+          "display_name": "Name",
+          "name": "name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The names of its subcategories, such as Chocolate and Vanilla.",
+          "display_name": "Subcategories",
+          "name": "subcategories",
+          "required": true,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Whether a mention can be in more than one of its subcategories. Defaults to yes.",
+          "display_name": "Several per mention",
+          "name": "multiple",
+          "options": [
+            {
+              "label": "Yes",
+              "value": "true"
+            },
+            {
+              "label": "No",
+              "value": "false"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/brandwatch/create-category",
+      "result_str_template": "Category created.",
+      "returns": {
+        "properties": {
+          "category": {
+            "additionalProperties": true,
+            "description": "The category",
+            "properties": {
+              "children": {
+                "description": "Its subcategories, each with an ID and name",
+                "nullable": true,
+                "type": "array"
+              },
+              "id": {
+                "description": "The category's ID",
+                "type": "number"
+              },
+              "matchingType": {
+                "description": "manual, or keywords for a rule-based category",
+                "nullable": true,
+                "type": "string"
+              },
+              "multiple": {
+                "description": "True if a mention may have several subcategories",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "name": {
+                "description": "The category's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "queryIds": {
+                "description": "The queries whose mentions it applies to",
+                "nullable": true,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "create_query": {
+      "description": "Save a new query (a boolean search) in a project. It starts collecting mentions and counts towards your account's query and mention limits.",
+      "display_name": "Create query",
+      "display_str_template": "Create query {name}.",
+      "handler": "actions.create_query",
+      "id": "brandwatch_create_query",
+      "method": "POST",
+      "mock_response": {
+        "query": {
+          "active": true,
+          "booleanQuery": "pepsi",
+          "contentSources": [
+            "news"
+          ],
+          "creationDate": "2025-04-08T11:03:58.341+0000",
+          "description": null,
+          "displayName": null,
+          "id": 1999934807,
+          "languages": [
+            "en"
+          ],
+          "lastModificationDate": "2025-05-20T12:08:18.505+0000",
+          "lastModifiedUsername": "analyst@example.com",
+          "lockedQuery": false,
+          "name": "Mentions of Pepsi",
+          "percentComplete": 100,
+          "sampled": false,
+          "startDate": "2025-03-01T00:00:00.000+0000",
+          "state": "active",
+          "type": "monitor"
+        }
+      },
+      "name": "create_query",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The query's name, unique in the project.",
+          "display_name": "Name",
+          "name": "name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The search in Brandwatch's boolean syntax, such as \"acme\" AND (shoes OR boots).",
+          "display_name": "Search",
+          "multiline": true,
+          "name": "boolean_query",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Two-letter language codes to search, such as en and fr. Leave blank for all languages.",
+          "display_name": "Languages",
+          "name": "languages",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Where to search, such as News and Blogs. Leave blank for every source.",
+          "display_name": "Content sources",
+          "multi_select": true,
+          "name": "content_sources",
+          "options": [
+            {
+              "label": "News",
+              "value": "news"
+            },
+            {
+              "label": "Blogs",
+              "value": "blog"
+            },
+            {
+              "label": "Forums",
+              "value": "forum"
+            },
+            {
+              "label": "Reviews",
+              "value": "review"
+            },
+            {
+              "label": "X (Twitter)",
+              "value": "twitter"
+            },
+            {
+              "label": "Facebook",
+              "value": "facebook"
+            },
+            {
+              "label": "Instagram",
+              "value": "instagram"
+            },
+            {
+              "label": "YouTube",
+              "value": "youtube"
+            },
+            {
+              "label": "Tumblr",
+              "value": "tumblr"
+            },
+            {
+              "label": "VK",
+              "value": "vk"
+            },
+            {
+              "label": "QQ",
+              "value": "qq"
+            },
+            {
+              "label": "Sina Weibo",
+              "value": "sina_weibo"
+            },
+            {
+              "label": "4chan",
+              "value": "four_chan"
+            },
+            {
+              "label": "Dark web",
+              "value": "dark_web"
+            },
+            {
+              "label": "LexisNexis licensed news",
+              "value": "lexis_nexis_licensed_news"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "What the query is for.",
+          "display_name": "Description",
+          "name": "description",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How far back to collect mentions. Brandwatch's default is 30 days ago.",
+          "display_name": "Collect from",
+          "name": "start_date",
+          "required": false,
+          "type": "ParameterType.DATE"
+        }
+      ],
+      "path": "/actions/library/brandwatch/create-query",
+      "result_str_template": "Query created.",
+      "returns": {
+        "properties": {
+          "query": {
+            "additionalProperties": true,
+            "description": "The query",
+            "properties": {
+              "active": {
+                "description": "True while it collects mentions",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "booleanQuery": {
+                "description": "The search, in Brandwatch's boolean syntax",
+                "nullable": true,
+                "type": "string"
+              },
+              "contentSources": {
+                "description": "Content sources it searches, such as news",
+                "nullable": true,
+                "type": "array"
+              },
+              "creationDate": {
+                "description": "When it was made",
+                "nullable": true,
+                "type": "string"
+              },
+              "description": {
+                "description": "The query's description",
+                "nullable": true,
+                "type": "string"
+              },
+              "displayName": {
+                "description": "The name shown in Brandwatch, if set",
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "description": "The query's ID",
+                "type": "number"
+              },
+              "languages": {
+                "description": "Language codes it searches, empty for all",
+                "nullable": true,
+                "type": "array"
+              },
+              "lastModificationDate": {
+                "description": "When it last changed",
+                "nullable": true,
+                "type": "string"
+              },
+              "lastModifiedUsername": {
+                "description": "Who last changed it",
+                "nullable": true,
+                "type": "string"
+              },
+              "lockedQuery": {
+                "description": "True if others may not edit it",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "name": {
+                "description": "The query's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "percentComplete": {
+                "description": "How much of its history has been collected",
+                "nullable": true,
+                "type": "number"
+              },
+              "sampled": {
+                "description": "True if it collects a sample of matches",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "startDate": {
+                "description": "How far back it collects mentions from",
+                "nullable": true,
+                "type": "string"
+              },
+              "state": {
+                "description": "active or draft",
+                "nullable": true,
+                "type": "string"
+              },
+              "type": {
+                "description": "monitor for a search, or a channel type such as twitter",
+                "nullable": true,
+                "type": "string"
+              }
+            },
             "type": "object"
           }
         },
@@ -69,23 +737,29 @@
       ]
     },
     "create_tag": {
-      "description": "Create tag.",
+      "description": "Add a tag to a project, to label mentions with.",
       "display_name": "Create tag",
-      "display_str_template": "Create tag.",
+      "display_str_template": "Create tag {name}.",
       "handler": "actions.create_tag",
       "id": "brandwatch_create_tag",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "id": 12,
-          "name": "QA tag"
+        "tag": {
+          "displayName": null,
+          "id": 14811101,
+          "matchingType": "manual",
+          "name": "Purchase",
+          "queryIds": [
+            1999934807
+          ],
+          "rules": []
         }
       },
       "name": "create_tag",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Project ID.",
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
           "display_name": "Project",
           "dynamic_source": "projects",
           "dynamic_source_allows_custom": true,
@@ -94,19 +768,64 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Name.",
+          "description": "The tag's name.",
           "display_name": "Name",
           "name": "name",
           "required": true,
           "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The queries it applies to.",
+          "display_name": "Queries",
+          "dynamic_source": "queries",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "multi_select": true,
+          "name": "query_ids",
+          "required": false,
+          "type": "ParameterType.ARRAY"
         }
       ],
       "path": "/actions/library/brandwatch/create-tag",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Tag created.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "tag": {
+            "additionalProperties": true,
+            "description": "The tag",
+            "properties": {
+              "displayName": {
+                "description": "The name shown in Brandwatch, if set",
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "description": "The tag's ID",
+                "type": "number"
+              },
+              "matchingType": {
+                "description": "manual, or keywords for a rule-based tag",
+                "nullable": true,
+                "type": "string"
+              },
+              "name": {
+                "description": "The tag's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "queryIds": {
+                "description": "The queries whose mentions it applies to",
+                "nullable": true,
+                "type": "array"
+              },
+              "rules": {
+                "description": "Rules that apply it automatically",
+                "nullable": true,
+                "type": "array"
+              }
+            },
             "type": "object"
           }
         },
@@ -116,21 +835,22 @@
         "write"
       ]
     },
-    "delete_category": {
-      "description": "Delete category.",
-      "display_name": "Delete category",
-      "display_str_template": "Delete category.",
-      "handler": "actions.delete_category",
-      "id": "brandwatch_delete_category",
+    "delete_alert": {
+      "description": "Delete a custom alert.",
+      "display_name": "Delete custom alert",
+      "display_str_template": "Delete custom alert {alert_id}.",
+      "handler": "actions.delete_alert",
+      "id": "brandwatch_delete_alert",
       "method": "POST",
       "mock_response": {
-        "response": {}
+        "alert_id": 2046442302,
+        "deleted": true
       },
-      "name": "delete_category",
-      "output_formatter": "documented_api.render_response",
+      "name": "delete_alert",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Project ID.",
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
           "display_name": "Project",
           "dynamic_source": "projects",
           "dynamic_source_allows_custom": true,
@@ -139,7 +859,117 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Category ID.",
+          "description": "The alert to delete.",
+          "display_name": "Custom alert",
+          "dynamic_source": "alerts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "name": "alert_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/brandwatch/delete-alert",
+      "result_str_template": "Custom alert deleted.",
+      "returns": {
+        "properties": {
+          "alert_id": {
+            "description": "The deleted custom alert's ID",
+            "type": "number"
+          },
+          "deleted": {
+            "description": "True once it is deleted",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "delete_author_list": {
+      "description": "Delete an author list.",
+      "display_name": "Delete author list",
+      "display_str_template": "Delete author list {author_list_id}.",
+      "handler": "actions.delete_author_list",
+      "id": "brandwatch_delete_author_list",
+      "method": "POST",
+      "mock_response": {
+        "author_list_id": 192667484,
+        "deleted": true
+      },
+      "name": "delete_author_list",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The author list to delete.",
+          "display_name": "Author list",
+          "dynamic_source": "author_lists",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "name": "author_list_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/brandwatch/delete-author-list",
+      "result_str_template": "Author list deleted.",
+      "returns": {
+        "properties": {
+          "author_list_id": {
+            "description": "The deleted author list's ID",
+            "type": "number"
+          },
+          "deleted": {
+            "description": "True once it is deleted",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "delete_category": {
+      "description": "Delete a category and its subcategories from a project.",
+      "display_name": "Delete category",
+      "display_str_template": "Delete category {category_id}.",
+      "handler": "actions.delete_category",
+      "id": "brandwatch_delete_category",
+      "method": "POST",
+      "mock_response": {
+        "category_id": 14811173,
+        "deleted": true
+      },
+      "name": "delete_category",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The category to delete.",
           "display_name": "Category",
           "dynamic_source": "categories",
           "dynamic_source_allows_custom": true,
@@ -152,12 +982,71 @@
         }
       ],
       "path": "/actions/library/brandwatch/delete-category",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Category deleted.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "category_id": {
+            "description": "The deleted category's ID",
+            "type": "number"
+          },
+          "deleted": {
+            "description": "True once it is deleted",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "delete_query": {
+      "description": "Delete a query and the mentions it collected.",
+      "display_name": "Delete query",
+      "display_str_template": "Delete query {query_id}.",
+      "handler": "actions.delete_query",
+      "id": "brandwatch_delete_query",
+      "method": "POST",
+      "mock_response": {
+        "deleted": true,
+        "query_id": 1999934807
+      },
+      "name": "delete_query",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The query (saved search) in the project.",
+          "display_name": "Query",
+          "dynamic_source": "queries",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "name": "query_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/brandwatch/delete-query",
+      "result_str_template": "Query deleted.",
+      "returns": {
+        "properties": {
+          "deleted": {
+            "description": "True once it is deleted",
+            "type": "boolean"
+          },
+          "query_id": {
+            "description": "The deleted query's ID",
+            "type": "number"
           }
         },
         "type": "object"
@@ -167,20 +1056,21 @@
       ]
     },
     "delete_tag": {
-      "description": "Delete tag.",
+      "description": "Delete a tag from a project, taking it off every mention.",
       "display_name": "Delete tag",
-      "display_str_template": "Delete tag.",
+      "display_str_template": "Delete tag {tag_id}.",
       "handler": "actions.delete_tag",
       "id": "brandwatch_delete_tag",
       "method": "POST",
       "mock_response": {
-        "response": {}
+        "deleted": true,
+        "tag_id": 14811101
       },
       "name": "delete_tag",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Project ID.",
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
           "display_name": "Project",
           "dynamic_source": "projects",
           "dynamic_source_allows_custom": true,
@@ -189,7 +1079,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Tag ID.",
+          "description": "The tag to delete.",
           "display_name": "Tag",
           "dynamic_source": "tags",
           "dynamic_source_allows_custom": true,
@@ -202,12 +1092,16 @@
         }
       ],
       "path": "/actions/library/brandwatch/delete-tag",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Tag deleted.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "deleted": {
+            "description": "True once it is deleted",
+            "type": "boolean"
+          },
+          "tag_id": {
+            "description": "The deleted tag's ID",
+            "type": "number"
           }
         },
         "type": "object"
@@ -217,29 +1111,102 @@
       ]
     },
     "get_current_account": {
-      "description": "Get current account.",
+      "description": "Get the connected Brandwatch user and the account (client) it belongs to, with its query and mention limits.",
       "display_name": "Get current account",
-      "display_str_template": "Get current account.",
+      "display_str_template": "Get the current Brandwatch account.",
       "handler": "actions.get_current_account",
       "id": "brandwatch_get_current_account",
       "method": "POST",
       "mock_response": {
-        "response": {
+        "account": {
           "client": {
-            "id": 2
+            "id": 3328928272,
+            "mentionLimit": -1,
+            "name": "ACME Robotics",
+            "queryLimit": 20000,
+            "startDate": "2016-07-30T00:00:00.000+0000"
           },
-          "id": 1
+          "creationDate": "2016-06-29T16:19:17.744+0000",
+          "firstName": "Wile E.",
+          "id": 328973287,
+          "lastName": "Coyote",
+          "uiRole": "user",
+          "username": "analyst@example.com"
         }
       },
       "name": "get_current_account",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_fields",
       "parameters": [],
       "path": "/actions/library/brandwatch/get-current-account",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Account retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "account": {
+            "additionalProperties": true,
+            "description": "The user and its account",
+            "properties": {
+              "client": {
+                "additionalProperties": true,
+                "description": "The client (account) the user belongs to",
+                "nullable": true,
+                "properties": {
+                  "id": {
+                    "description": "The client's (account's) ID",
+                    "type": "number"
+                  },
+                  "mentionLimit": {
+                    "description": "How many mentions it may collect, -1 for no limit",
+                    "nullable": true,
+                    "type": "number"
+                  },
+                  "name": {
+                    "description": "The client's name",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "queryLimit": {
+                    "description": "How many queries the client may have",
+                    "nullable": true,
+                    "type": "number"
+                  },
+                  "startDate": {
+                    "description": "When the client's contract started",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "creationDate": {
+                "description": "When the user was made",
+                "nullable": true,
+                "type": "string"
+              },
+              "firstName": {
+                "description": "The user's first name",
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "description": "The API user's ID",
+                "type": "number"
+              },
+              "lastName": {
+                "description": "The user's last name",
+                "nullable": true,
+                "type": "string"
+              },
+              "uiRole": {
+                "description": "The user's role, such as user or admin",
+                "nullable": true,
+                "type": "string"
+              },
+              "username": {
+                "description": "The API user's username (email)",
+                "nullable": true,
+                "type": "string"
+              }
+            },
             "type": "object"
           }
         },
@@ -249,52 +1216,43 @@
         "read"
       ]
     },
-    "get_current_user": {
-      "description": "Get current user.",
-      "display_name": "Get current user",
-      "display_str_template": "Get current user.",
-      "handler": "actions.get_current_user",
-      "id": "brandwatch_get_current_user",
+    "get_query": {
+      "description": "Get a query's search, languages, sources and state.",
+      "display_name": "Get query",
+      "display_str_template": "Get query {query_id}.",
+      "handler": "actions.get_query",
+      "id": "brandwatch_get_query",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "id": 1,
-          "username": "qa@example.com"
+        "query": {
+          "active": true,
+          "booleanQuery": "pepsi",
+          "contentSources": [
+            "news"
+          ],
+          "creationDate": "2025-04-08T11:03:58.341+0000",
+          "description": null,
+          "displayName": null,
+          "id": 1999934807,
+          "languages": [
+            "en"
+          ],
+          "lastModificationDate": "2025-05-20T12:08:18.505+0000",
+          "lastModifiedUsername": "analyst@example.com",
+          "lockedQuery": false,
+          "name": "Mentions of Pepsi",
+          "percentComplete": 100,
+          "sampled": false,
+          "startDate": "2025-03-01T00:00:00.000+0000",
+          "state": "active",
+          "type": "monitor"
         }
       },
-      "name": "get_current_user",
-      "output_formatter": "documented_api.render_response",
-      "parameters": [],
-      "path": "/actions/library/brandwatch/get-current-user",
-      "result_str_template": "Request completed.",
-      "returns": {
-        "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
-          }
-        },
-        "type": "object"
-      },
-      "scopes": [
-        "read"
-      ]
-    },
-    "get_topics": {
-      "description": "Get topics.",
-      "display_name": "Get topics",
-      "display_str_template": "Get topics.",
-      "handler": "actions.get_topics",
-      "id": "brandwatch_get_topics",
-      "method": "POST",
-      "mock_response": {
-        "response": {}
-      },
-      "name": "get_topics",
-      "output_formatter": "documented_api.render_response",
+      "name": "get_query",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Project ID.",
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
           "display_name": "Project",
           "dynamic_source": "projects",
           "dynamic_source_allows_custom": true,
@@ -303,7 +1261,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Query ID.",
+          "description": "The query (saved search) in the project.",
           "display_name": "Query",
           "dynamic_source": "queries",
           "dynamic_source_allows_custom": true,
@@ -312,54 +1270,102 @@
           ],
           "name": "query_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Start date.",
-          "display_name": "Start date",
-          "name": "start_date",
-          "required": true,
-          "type": "ParameterType.DATETIME"
-        },
-        {
-          "description": "End date.",
-          "display_name": "End date",
-          "name": "end_date",
-          "required": true,
-          "type": "ParameterType.DATETIME"
-        },
-        {
-          "description": "Limit.",
-          "display_name": "Limit",
-          "minimum": 1,
-          "name": "limit",
-          "required": false,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Order by.",
-          "display_name": "Order by",
-          "name": "order_by",
-          "options": [
-            {
-              "label": "Burst",
-              "value": "burst"
-            },
-            {
-              "label": "Volume",
-              "value": "volume"
-            }
-          ],
-          "required": false,
           "type": "ParameterType.STRING"
         }
       ],
-      "path": "/actions/library/brandwatch/get-topics",
-      "result_str_template": "Request completed.",
+      "path": "/actions/library/brandwatch/get-query",
+      "result_str_template": "Query retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "query": {
+            "additionalProperties": true,
+            "description": "The query",
+            "properties": {
+              "active": {
+                "description": "True while it collects mentions",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "booleanQuery": {
+                "description": "The search, in Brandwatch's boolean syntax",
+                "nullable": true,
+                "type": "string"
+              },
+              "contentSources": {
+                "description": "Content sources it searches, such as news",
+                "nullable": true,
+                "type": "array"
+              },
+              "creationDate": {
+                "description": "When it was made",
+                "nullable": true,
+                "type": "string"
+              },
+              "description": {
+                "description": "The query's description",
+                "nullable": true,
+                "type": "string"
+              },
+              "displayName": {
+                "description": "The name shown in Brandwatch, if set",
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "description": "The query's ID",
+                "type": "number"
+              },
+              "languages": {
+                "description": "Language codes it searches, empty for all",
+                "nullable": true,
+                "type": "array"
+              },
+              "lastModificationDate": {
+                "description": "When it last changed",
+                "nullable": true,
+                "type": "string"
+              },
+              "lastModifiedUsername": {
+                "description": "Who last changed it",
+                "nullable": true,
+                "type": "string"
+              },
+              "lockedQuery": {
+                "description": "True if others may not edit it",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "name": {
+                "description": "The query's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "percentComplete": {
+                "description": "How much of its history has been collected",
+                "nullable": true,
+                "type": "number"
+              },
+              "sampled": {
+                "description": "True if it collects a sample of matches",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "startDate": {
+                "description": "How far back it collects mentions from",
+                "nullable": true,
+                "type": "string"
+              },
+              "state": {
+                "description": "active or draft",
+                "nullable": true,
+                "type": "string"
+              },
+              "type": {
+                "description": "monitor for a search, or a channel type such as twitter",
+                "nullable": true,
+                "type": "string"
+              }
+            },
             "type": "object"
           }
         },
@@ -370,20 +1376,20 @@
       ]
     },
     "get_total_mentions": {
-      "description": "Get total mentions.",
-      "display_name": "Get total mentions",
-      "display_str_template": "Get total mentions.",
+      "description": "Count a query's mentions published in a date range, with optional filters.",
+      "display_name": "Count mentions",
+      "display_str_template": "Count mentions of query {query_id}.",
       "handler": "actions.get_total_mentions",
       "id": "brandwatch_get_total_mentions",
       "method": "POST",
       "mock_response": {
-        "response": {}
+        "mentions_count": 3635
       },
       "name": "get_total_mentions",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Project ID.",
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
           "display_name": "Project",
           "dynamic_source": "projects",
           "dynamic_source_allows_custom": true,
@@ -392,7 +1398,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Query ID.",
+          "description": "The query (saved search) in the project.",
           "display_name": "Query",
           "dynamic_source": "queries",
           "dynamic_source_allows_custom": true,
@@ -401,70 +1407,155 @@
           ],
           "name": "query_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Start date.",
-          "display_name": "Start date",
-          "name": "start_date",
+          "description": "Mentions published from this date and time.",
+          "display_name": "From",
+          "name": "start",
           "required": true,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "End date.",
-          "display_name": "End date",
-          "name": "end_date",
+          "description": "Mentions published up to this date and time.",
+          "display_name": "To",
+          "name": "end",
           "required": true,
           "type": "ParameterType.DATETIME"
-        }
-      ],
-      "path": "/actions/library/brandwatch/get-total-mentions",
-      "result_str_template": "Request completed.",
-      "returns": {
-        "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
-          }
         },
-        "type": "object"
-      },
-      "scopes": [
-        "read"
-      ]
-    },
-    "get_workflow": {
-      "description": "Get workflow.",
-      "display_name": "Get workflow",
-      "display_str_template": "Get workflow.",
-      "handler": "actions.get_workflow",
-      "id": "brandwatch_get_workflow",
-      "method": "POST",
-      "mock_response": {
-        "response": {
-          "results": []
-        }
-      },
-      "name": "get_workflow",
-      "output_formatter": "documented_api.render_response",
-      "parameters": [
         {
-          "description": "Project ID.",
-          "display_name": "Project",
-          "dynamic_source": "projects",
+          "description": "Only mentions with this sentiment. Leave blank for all.",
+          "display_name": "Sentiment",
+          "multi_select": true,
+          "name": "sentiments",
+          "options": [
+            {
+              "label": "Positive",
+              "value": "positive"
+            },
+            {
+              "label": "Neutral",
+              "value": "neutral"
+            },
+            {
+              "label": "Negative",
+              "value": "negative"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Only mentions from these sources. Leave blank for all.",
+          "display_name": "Content sources",
+          "multi_select": true,
+          "name": "page_types",
+          "options": [
+            {
+              "label": "News",
+              "value": "news"
+            },
+            {
+              "label": "Blogs",
+              "value": "blog"
+            },
+            {
+              "label": "Forums",
+              "value": "forum"
+            },
+            {
+              "label": "Reviews",
+              "value": "review"
+            },
+            {
+              "label": "X (Twitter)",
+              "value": "twitter"
+            },
+            {
+              "label": "Facebook",
+              "value": "facebook"
+            },
+            {
+              "label": "Instagram",
+              "value": "instagram"
+            },
+            {
+              "label": "YouTube",
+              "value": "youtube"
+            },
+            {
+              "label": "Tumblr",
+              "value": "tumblr"
+            },
+            {
+              "label": "VK",
+              "value": "vk"
+            },
+            {
+              "label": "QQ",
+              "value": "qq"
+            },
+            {
+              "label": "Sina Weibo",
+              "value": "sina_weibo"
+            },
+            {
+              "label": "4chan",
+              "value": "four_chan"
+            },
+            {
+              "label": "Dark web",
+              "value": "dark_web"
+            },
+            {
+              "label": "LexisNexis licensed news",
+              "value": "lexis_nexis_licensed_news"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Only mentions with these tags.",
+          "display_name": "Tags",
+          "dynamic_source": "tags",
           "dynamic_source_allows_custom": true,
-          "name": "project_id",
-          "required": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "multi_select": true,
+          "name": "tag_ids",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Only mentions in these subcategories.",
+          "display_name": "Subcategories",
+          "dynamic_source": "subcategories",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "multi_select": true,
+          "name": "category_ids",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Only mentions containing these words.",
+          "display_name": "Contains",
+          "name": "search",
+          "required": false,
           "type": "ParameterType.STRING"
         }
       ],
-      "path": "/actions/library/brandwatch/get-workflow",
-      "result_str_template": "Request completed.",
+      "path": "/actions/library/brandwatch/get-total-mentions",
+      "result_str_template": "Mentions counted.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "mentions_count": {
+            "description": "How many mentions match",
+            "type": "number"
           }
         },
         "type": "object"
@@ -474,22 +1565,50 @@
       ]
     },
     "list_alerts": {
-      "description": "List alerts.",
-      "display_name": "List alerts",
-      "display_str_template": "List alerts.",
+      "description": "List a project's custom alerts, optionally only those whose name contains some words. Gets one page.",
+      "display_name": "List custom alerts",
+      "display_str_template": "List custom alerts.",
       "handler": "actions.list_alerts",
       "id": "brandwatch_list_alerts",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "results": []
-        }
+        "alerts": [
+          {
+            "alertTypes": [
+              "scheduled"
+            ],
+            "created": "2025-02-18T15:38:53.596+0000",
+            "createdBy": "analyst@example.com",
+            "enabled": true,
+            "filter": {
+              "queryId": [
+                1999934807
+              ]
+            },
+            "frequency": 1440,
+            "id": 2046442302,
+            "lastModified": "2025-02-18T15:38:53.596Z",
+            "mentionsPerAlert": 5,
+            "name": "Daily Pepsi digest",
+            "nextRun": "2025-02-19T09:00:00.000+0000",
+            "projectId": 398748937,
+            "queryIds": [
+              1999934807
+            ],
+            "recipients": [],
+            "repeatOnDayOfWeek": null,
+            "repeatOnHourOfDay": 9,
+            "thresholdVolume": null
+          }
+        ],
+        "count": 1,
+        "total": 1
       },
       "name": "list_alerts",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Project ID.",
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
           "display_name": "Project",
           "dynamic_source": "projects",
           "dynamic_source_allows_custom": true,
@@ -498,44 +1617,136 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Page.",
+          "description": "Only alerts whose name contains this.",
+          "display_name": "Name contains",
+          "name": "search",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The page to read, from 0.",
           "display_name": "Page",
+          "maximum": 100000,
           "minimum": 0,
           "name": "page",
           "required": false,
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "Page size.",
+          "description": "How many to read, 1 to 500. Defaults to 100.",
           "display_name": "Page size",
-          "maximum": 100,
+          "maximum": 500,
           "minimum": 1,
           "name": "page_size",
           "required": false,
           "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Enabled.",
-          "display_name": "Enabled",
-          "name": "enabled",
-          "required": false,
-          "type": "ParameterType.BOOLEAN"
-        },
-        {
-          "description": "Owned.",
-          "display_name": "Owned",
-          "name": "owned",
-          "required": false,
-          "type": "ParameterType.BOOLEAN"
         }
       ],
       "path": "/actions/library/brandwatch/list-alerts",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Custom alerts retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "alerts": {
+            "description": "The custom alerts",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "alertTypes": {
+                  "description": "scheduled, threshold or both",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "created": {
+                  "description": "When it was made",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "createdBy": {
+                  "description": "Who made it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "enabled": {
+                  "description": "True while it is switched on",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "filter": {
+                  "description": "Extra filters on the mentions it reports",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "frequency": {
+                  "description": "Minutes between scheduled alerts",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "id": {
+                  "description": "The custom alert's ID",
+                  "type": "number"
+                },
+                "lastModified": {
+                  "description": "When it last changed",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "mentionsPerAlert": {
+                  "description": "How many mentions each alert email shows",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "name": {
+                  "description": "The custom alert's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "nextRun": {
+                  "description": "When it next runs",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "projectId": {
+                  "description": "The project it is in",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "queryIds": {
+                  "description": "The queries it watches",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "recipients": {
+                  "description": "Who it is emailed to",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "repeatOnDayOfWeek": {
+                  "description": "The day of the week it is sent (1 is Monday)",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "repeatOnHourOfDay": {
+                  "description": "The hour of the day it is sent (0 to 23)",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "thresholdVolume": {
+                  "description": "The mention volume that sets off a volume alert",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "total": {
+            "description": "How many match, across all pages",
+            "type": "number"
           }
         },
         "type": "object"
@@ -545,22 +1756,36 @@
       ]
     },
     "list_author_lists": {
-      "description": "List author lists.",
+      "description": "List the author lists saved in a project.",
       "display_name": "List author lists",
       "display_str_template": "List author lists.",
       "handler": "actions.list_author_lists",
       "id": "brandwatch_list_author_lists",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "results": []
-        }
+        "author_lists": [
+          {
+            "authors": [
+              "reuters",
+              "bbcnews"
+            ],
+            "id": 192667484,
+            "name": "Media handles",
+            "shared": "public",
+            "sharedProjectIds": [
+              398748937
+            ],
+            "userId": 117025679,
+            "userName": "analyst@example.com"
+          }
+        ],
+        "count": 1
       },
       "name": "list_author_lists",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Project ID.",
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
           "display_name": "Project",
           "dynamic_source": "projects",
           "dynamic_source_allows_custom": true,
@@ -570,12 +1795,56 @@
         }
       ],
       "path": "/actions/library/brandwatch/list-author-lists",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Author lists retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "author_lists": {
+            "description": "The author lists",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "authors": {
+                  "description": "The authors on the list",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "id": {
+                  "description": "The author list's ID",
+                  "type": "number"
+                },
+                "name": {
+                  "description": "The author list's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "shared": {
+                  "description": "Who may edit it, such as public",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "sharedProjectIds": {
+                  "description": "The projects it is shared with",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "userId": {
+                  "description": "The ID of the user who made it",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "userName": {
+                  "description": "Who made it",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
           }
         },
         "type": "object"
@@ -585,22 +1854,43 @@
       ]
     },
     "list_categories": {
-      "description": "List categories.",
+      "description": "List a project's categories, each with its subcategories.",
       "display_name": "List categories",
       "display_str_template": "List categories.",
       "handler": "actions.list_categories",
       "id": "brandwatch_list_categories",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "results": []
-        }
+        "categories": [
+          {
+            "children": [
+              {
+                "id": 14811174,
+                "name": "Chocolate",
+                "ordering": 1,
+                "rules": []
+              },
+              {
+                "id": 14811175,
+                "name": "Vanilla",
+                "ordering": 2,
+                "rules": []
+              }
+            ],
+            "id": 14811173,
+            "matchingType": "manual",
+            "multiple": true,
+            "name": "Ice cream flavors",
+            "queryIds": null
+          }
+        ],
+        "count": 1
       },
       "name": "list_categories",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Project ID.",
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
           "display_name": "Project",
           "dynamic_source": "projects",
           "dynamic_source_allows_custom": true,
@@ -610,52 +1900,51 @@
         }
       ],
       "path": "/actions/library/brandwatch/list-categories",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Categories retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
-          }
-        },
-        "type": "object"
-      },
-      "scopes": [
-        "read"
-      ]
-    },
-    "list_location_lists": {
-      "description": "List location lists.",
-      "display_name": "List location lists",
-      "display_str_template": "List location lists.",
-      "handler": "actions.list_location_lists",
-      "id": "brandwatch_list_location_lists",
-      "method": "POST",
-      "mock_response": {
-        "response": {
-          "results": []
-        }
-      },
-      "name": "list_location_lists",
-      "output_formatter": "documented_api.render_response",
-      "parameters": [
-        {
-          "description": "Project ID.",
-          "display_name": "Project",
-          "dynamic_source": "projects",
-          "dynamic_source_allows_custom": true,
-          "name": "project_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        }
-      ],
-      "path": "/actions/library/brandwatch/list-location-lists",
-      "result_str_template": "Request completed.",
-      "returns": {
-        "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "categories": {
+            "description": "The categories",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "children": {
+                  "description": "Its subcategories, each with an ID and name",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "id": {
+                  "description": "The category's ID",
+                  "type": "number"
+                },
+                "matchingType": {
+                  "description": "manual, or keywords for a rule-based category",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "multiple": {
+                  "description": "True if a mention may have several subcategories",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "name": {
+                  "description": "The category's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "queryIds": {
+                  "description": "The queries whose mentions it applies to",
+                  "nullable": true,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
           }
         },
         "type": "object"
@@ -665,25 +1954,65 @@
       ]
     },
     "list_mentions": {
-      "description": "List mentions.",
+      "description": "List a query's mentions published in a date range, with optional filters. Gets one page; to see more, run it again with the cursor it gives.",
       "display_name": "List mentions",
-      "display_str_template": "List mentions.",
+      "display_str_template": "List mentions of query {query_id}.",
       "handler": "actions.list_mentions",
       "id": "brandwatch_list_mentions",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "results": [],
-          "resultsPage": 0,
-          "resultsPageSize": 100,
-          "resultsTotal": 0
-        }
+        "count": 1,
+        "mentions": [
+          {
+            "added": "2025-06-29T22:48:54.588+0000",
+            "assignment": null,
+            "author": "jdoe",
+            "categories": [
+              14811174
+            ],
+            "categoryDetails": [
+              {
+                "id": "14811174",
+                "name": "Chocolate",
+                "parentId": "14811173",
+                "parentName": "Ice cream flavors"
+              }
+            ],
+            "checked": false,
+            "country": "United Kingdom",
+            "date": "2025-06-29T22:45:43.000+0000",
+            "domain": "news.example.com",
+            "fullname": "Jan Doe",
+            "impact": 42,
+            "impressions": 48,
+            "language": "en",
+            "pageType": "news",
+            "priority": null,
+            "queryId": 1999934807,
+            "queryName": "Mentions of Pepsi",
+            "reachEstimate": 1200,
+            "resourceId": "c54d12f5107496bac30b5ddc3478bbab",
+            "sentiment": "positive",
+            "snippet": "We tried the new Pepsi flavor so you don't have to...",
+            "starred": false,
+            "status": null,
+            "tags": [
+              "Purchase"
+            ],
+            "threadId": null,
+            "title": "New Pepsi flavor reviewed",
+            "updated": "2025-06-29T22:48:54.588+0000",
+            "url": "https://news.example.com/pepsi-review"
+          }
+        ],
+        "next_cursor": "",
+        "total": 1
       },
       "name": "list_mentions",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Project ID.",
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
           "display_name": "Project",
           "dynamic_source": "projects",
           "dynamic_source_allows_custom": true,
@@ -692,7 +2021,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Query ID.",
+          "description": "The query (saved search) in the project.",
           "display_name": "Query",
           "dynamic_source": "queries",
           "dynamic_source_allows_custom": true,
@@ -701,32 +2030,203 @@
           ],
           "name": "query_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Start date.",
-          "display_name": "Start date",
-          "name": "start_date",
+          "description": "Mentions published from this date and time.",
+          "display_name": "From",
+          "name": "start",
           "required": true,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "End date.",
-          "display_name": "End date",
-          "name": "end_date",
+          "description": "Mentions published up to this date and time.",
+          "display_name": "To",
+          "name": "end",
           "required": true,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Page.",
-          "display_name": "Page",
-          "minimum": 0,
-          "name": "page",
+          "description": "Only mentions with this sentiment. Leave blank for all.",
+          "display_name": "Sentiment",
+          "multi_select": true,
+          "name": "sentiments",
+          "options": [
+            {
+              "label": "Positive",
+              "value": "positive"
+            },
+            {
+              "label": "Neutral",
+              "value": "neutral"
+            },
+            {
+              "label": "Negative",
+              "value": "negative"
+            }
+          ],
           "required": false,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Page size.",
+          "description": "Only mentions from these sources. Leave blank for all.",
+          "display_name": "Content sources",
+          "multi_select": true,
+          "name": "page_types",
+          "options": [
+            {
+              "label": "News",
+              "value": "news"
+            },
+            {
+              "label": "Blogs",
+              "value": "blog"
+            },
+            {
+              "label": "Forums",
+              "value": "forum"
+            },
+            {
+              "label": "Reviews",
+              "value": "review"
+            },
+            {
+              "label": "X (Twitter)",
+              "value": "twitter"
+            },
+            {
+              "label": "Facebook",
+              "value": "facebook"
+            },
+            {
+              "label": "Instagram",
+              "value": "instagram"
+            },
+            {
+              "label": "YouTube",
+              "value": "youtube"
+            },
+            {
+              "label": "Tumblr",
+              "value": "tumblr"
+            },
+            {
+              "label": "VK",
+              "value": "vk"
+            },
+            {
+              "label": "QQ",
+              "value": "qq"
+            },
+            {
+              "label": "Sina Weibo",
+              "value": "sina_weibo"
+            },
+            {
+              "label": "4chan",
+              "value": "four_chan"
+            },
+            {
+              "label": "Dark web",
+              "value": "dark_web"
+            },
+            {
+              "label": "LexisNexis licensed news",
+              "value": "lexis_nexis_licensed_news"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Only mentions with these tags.",
+          "display_name": "Tags",
+          "dynamic_source": "tags",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "multi_select": true,
+          "name": "tag_ids",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Only mentions in these subcategories.",
+          "display_name": "Subcategories",
+          "dynamic_source": "subcategories",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "multi_select": true,
+          "name": "category_ids",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Only mentions containing these words.",
+          "display_name": "Contains",
+          "name": "search",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "What to sort by. Brandwatch's default is the published date.",
+          "display_name": "Sort by",
+          "name": "order_by",
+          "options": [
+            {
+              "label": "Published date",
+              "value": "date"
+            },
+            {
+              "label": "Date added to the query",
+              "value": "added"
+            },
+            {
+              "label": "Date last updated",
+              "value": "updated"
+            },
+            {
+              "label": "Impact",
+              "value": "impact"
+            },
+            {
+              "label": "Reach",
+              "value": "reachestimate"
+            },
+            {
+              "label": "Impressions",
+              "value": "impressions"
+            },
+            {
+              "label": "Author",
+              "value": "author"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which end first.",
+          "display_name": "Order",
+          "name": "order_direction",
+          "options": [
+            {
+              "label": "Newest or highest first",
+              "value": "desc"
+            },
+            {
+              "label": "Oldest or lowest first",
+              "value": "asc"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many to return, 1 to 5000. Defaults to 100.",
           "display_name": "Page size",
           "maximum": 5000,
           "minimum": 1,
@@ -735,24 +2235,1027 @@
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "Order direction.",
-          "display_name": "Order direction",
-          "name": "order_direction",
+          "description": "The next_cursor of an earlier page, to read the next one.",
+          "display_name": "Cursor",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only mentions added to the query after this.",
+          "display_name": "Added since",
+          "name": "since_added",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "description": "Only mentions changed after this, such as re-tagged or with new likes.",
+          "display_name": "Updated since",
+          "name": "since_updated",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        }
+      ],
+      "path": "/actions/library/brandwatch/list-mentions",
+      "result_str_template": "Mentions retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "mentions": {
+            "description": "The mentions",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "added": {
+                  "description": "When it was added to the query",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "assignment": {
+                  "description": "Who it is assigned to",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "author": {
+                  "description": "Its author's handle or name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "categories": {
+                  "description": "The IDs of its categories",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "categoryDetails": {
+                  "description": "Its categories, with names",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "checked": {
+                  "description": "True once it is checked",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "country": {
+                  "description": "Its author's country",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "date": {
+                  "description": "When it was published",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "domain": {
+                  "description": "The site it was published on",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "fullname": {
+                  "description": "Its author's full name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "impact": {
+                  "description": "Brandwatch's impact score",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "impressions": {
+                  "description": "Its impressions",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "language": {
+                  "description": "Its language code",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "pageType": {
+                  "description": "The content source, such as news or twitter",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "priority": {
+                  "description": "Its workflow priority",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "queryId": {
+                  "description": "The query it was found by",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "queryName": {
+                  "description": "That query's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "reachEstimate": {
+                  "description": "Its estimated reach",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "resourceId": {
+                  "description": "The mention's ID within its query",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "sentiment": {
+                  "description": "positive, neutral or negative",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "snippet": {
+                  "description": "An extract of its text",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "starred": {
+                  "description": "True if it is starred",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "status": {
+                  "description": "Its workflow status",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "tags": {
+                  "description": "The names of its tags",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "threadId": {
+                  "description": "The conversation it belongs to",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "title": {
+                  "description": "The mention's title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "updated": {
+                  "description": "When it last changed",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "url": {
+                  "description": "Where it was published",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Give this as the cursor to read the next page; empty on the last page",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many match, across all pages",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_projects": {
+      "description": "List the Brandwatch projects the connected user can see.",
+      "display_name": "List projects",
+      "display_str_template": "List projects.",
+      "handler": "actions.list_projects",
+      "id": "brandwatch_list_projects",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "projects": [
+          {
+            "billableClientId": 127732,
+            "billableClientIsPitch": false,
+            "billableClientName": "My company",
+            "description": "Mobile phones",
+            "id": 398748937,
+            "name": "Telecoms research",
+            "timezone": "Europe/London"
+          }
+        ]
+      },
+      "name": "list_projects",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [],
+      "path": "/actions/library/brandwatch/list-projects",
+      "result_str_template": "Projects retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "projects": {
+            "description": "The projects",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "billableClientId": {
+                  "description": "The ID of the client that pays for it",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "billableClientIsPitch": {
+                  "description": "True for a pitch (trial) client",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "billableClientName": {
+                  "description": "The name of the client that pays for it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "description": {
+                  "description": "The project's description",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The project's ID",
+                  "type": "number"
+                },
+                "name": {
+                  "description": "The project's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "timezone": {
+                  "description": "The project's time zone",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_queries": {
+      "description": "List the queries (saved searches) in a project, optionally only one kind.",
+      "display_name": "List queries",
+      "display_str_template": "List queries.",
+      "handler": "actions.list_queries",
+      "id": "brandwatch_list_queries",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "queries": [
+          {
+            "active": true,
+            "booleanQuery": "pepsi",
+            "contentSources": [
+              "news"
+            ],
+            "creationDate": "2025-04-08T11:03:58.341+0000",
+            "description": null,
+            "displayName": null,
+            "id": 1999934807,
+            "languages": [
+              "en"
+            ],
+            "lastModificationDate": "2025-05-20T12:08:18.505+0000",
+            "lastModifiedUsername": "analyst@example.com",
+            "lockedQuery": false,
+            "name": "Mentions of Pepsi",
+            "percentComplete": 100,
+            "sampled": false,
+            "startDate": "2025-03-01T00:00:00.000+0000",
+            "state": "active",
+            "type": "monitor"
+          }
+        ]
+      },
+      "name": "list_queries",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only searches, or only one kind of channel. Leave blank for all.",
+          "display_name": "Kind",
+          "name": "query_type",
           "options": [
             {
-              "label": "Asc",
-              "value": "asc"
+              "label": "Search queries",
+              "value": "monitor"
             },
             {
-              "label": "Desc",
-              "value": "desc"
+              "label": "X (Twitter) channels",
+              "value": "twitter"
+            },
+            {
+              "label": "Facebook channels",
+              "value": "publicfacebook"
+            },
+            {
+              "label": "Instagram channels",
+              "value": "instagram"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/brandwatch/list-queries",
+      "result_str_template": "Queries retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "queries": {
+            "description": "The queries",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "active": {
+                  "description": "True while it collects mentions",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "booleanQuery": {
+                  "description": "The search, in Brandwatch's boolean syntax",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "contentSources": {
+                  "description": "Content sources it searches, such as news",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "creationDate": {
+                  "description": "When it was made",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "description": {
+                  "description": "The query's description",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "displayName": {
+                  "description": "The name shown in Brandwatch, if set",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The query's ID",
+                  "type": "number"
+                },
+                "languages": {
+                  "description": "Language codes it searches, empty for all",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "lastModificationDate": {
+                  "description": "When it last changed",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "lastModifiedUsername": {
+                  "description": "Who last changed it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "lockedQuery": {
+                  "description": "True if others may not edit it",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "name": {
+                  "description": "The query's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "percentComplete": {
+                  "description": "How much of its history has been collected",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "sampled": {
+                  "description": "True if it collects a sample of matches",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "startDate": {
+                  "description": "How far back it collects mentions from",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "state": {
+                  "description": "active or draft",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "type": {
+                  "description": "monitor for a search, or a channel type such as twitter",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_query_groups": {
+      "description": "List a project's query groups, each with the queries in it.",
+      "display_name": "List query groups",
+      "display_str_template": "List query groups.",
+      "handler": "actions.list_query_groups",
+      "id": "brandwatch_list_query_groups",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "query_groups": [
+          {
+            "id": 1998290351,
+            "name": "Soft drinks",
+            "queries": [
+              {
+                "id": 1999934807,
+                "name": "Mentions of Pepsi"
+              }
+            ],
+            "shared": "public",
+            "sharedProjectIds": [
+              398748937
+            ],
+            "userName": "analyst@example.com"
+          }
+        ]
+      },
+      "name": "list_query_groups",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/brandwatch/list-query-groups",
+      "result_str_template": "Query groups retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "query_groups": {
+            "description": "The query groups",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "id": {
+                  "description": "The query group's ID",
+                  "type": "number"
+                },
+                "name": {
+                  "description": "The query group's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "queries": {
+                  "description": "The queries in the group, with their ID and name",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "shared": {
+                  "description": "Who may use it, such as public",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "sharedProjectIds": {
+                  "description": "The projects it is shared with",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "userName": {
+                  "description": "Who made it",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_tags": {
+      "description": "List a project's tags.",
+      "display_name": "List tags",
+      "display_str_template": "List tags.",
+      "handler": "actions.list_tags",
+      "id": "brandwatch_list_tags",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "tags": [
+          {
+            "displayName": null,
+            "id": 14811101,
+            "matchingType": "manual",
+            "name": "Purchase",
+            "queryIds": [
+              1999934807
+            ],
+            "rules": []
+          }
+        ]
+      },
+      "name": "list_tags",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/brandwatch/list-tags",
+      "result_str_template": "Tags retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "tags": {
+            "description": "The tags",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "displayName": {
+                  "description": "The name shown in Brandwatch, if set",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The tag's ID",
+                  "type": "number"
+                },
+                "matchingType": {
+                  "description": "manual, or keywords for a rule-based tag",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The tag's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "queryIds": {
+                  "description": "The queries whose mentions it applies to",
+                  "nullable": true,
+                  "type": "array"
+                },
+                "rules": {
+                  "description": "Rules that apply it automatically",
+                  "nullable": true,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "update_alert": {
+      "description": "Change a custom alert, or pause or resume it. Fields left blank keep their values.",
+      "display_name": "Update custom alert",
+      "display_str_template": "Update custom alert {alert_id}.",
+      "handler": "actions.update_alert",
+      "id": "brandwatch_update_alert",
+      "method": "POST",
+      "mock_response": {
+        "alert": {
+          "alertTypes": [
+            "scheduled"
+          ],
+          "created": "2025-02-18T15:38:53.596+0000",
+          "createdBy": "analyst@example.com",
+          "enabled": true,
+          "filter": {
+            "queryId": [
+              1999934807
+            ]
+          },
+          "frequency": 1440,
+          "id": 2046442302,
+          "lastModified": "2025-02-18T15:38:53.596Z",
+          "mentionsPerAlert": 5,
+          "name": "Daily Pepsi digest",
+          "nextRun": "2025-02-19T09:00:00.000+0000",
+          "projectId": 398748937,
+          "queryIds": [
+            1999934807
+          ],
+          "recipients": [],
+          "repeatOnDayOfWeek": null,
+          "repeatOnHourOfDay": 9,
+          "thresholdVolume": null
+        }
+      },
+      "name": "update_alert",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The alert to change.",
+          "display_name": "Custom alert",
+          "dynamic_source": "alerts",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "name": "alert_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "A new name, unique in the project.",
+          "display_name": "Name",
+          "name": "name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The queries it applies to.",
+          "display_name": "Queries",
+          "dynamic_source": "queries",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "multi_select": true,
+          "name": "query_ids",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "On a schedule, when mention volume spikes, or both. New alerts default to a schedule.",
+          "display_name": "Send",
+          "multi_select": true,
+          "name": "alert_types",
+          "options": [
+            {
+              "label": "On a schedule",
+              "value": "scheduled"
+            },
+            {
+              "label": "When volume spikes",
+              "value": "threshold"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "How often a scheduled alert is sent. New alerts default to daily.",
+          "display_name": "Frequency",
+          "name": "frequency",
+          "options": [
+            {
+              "label": "As it happens (every 5 minutes)",
+              "value": "5"
+            },
+            {
+              "label": "Every 15 minutes",
+              "value": "15"
+            },
+            {
+              "label": "Every 30 minutes",
+              "value": "30"
+            },
+            {
+              "label": "Hourly",
+              "value": "60"
+            },
+            {
+              "label": "Twice a day",
+              "value": "720"
+            },
+            {
+              "label": "Daily",
+              "value": "1440"
+            },
+            {
+              "label": "Weekly",
+              "value": "10080"
             }
           ],
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Sentiment.",
+          "description": "Email addresses to send it to, your own included. Leave blank to email nobody.",
+          "display_name": "Recipients",
+          "name": "recipients",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "For a volume alert: how many more mentions than usual set it off.",
+          "display_name": "Volume threshold",
+          "maximum": 10000000,
+          "minimum": 1,
+          "name": "threshold_volume",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The hour (0 to 23) it is sent at. New alerts default to 9.",
+          "display_name": "Hour of day",
+          "maximum": 23,
+          "minimum": 0,
+          "name": "hour_of_day",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "How many mentions each alert email shows, 0 to 50. Brandwatch's default is 5.",
+          "display_name": "Mentions shown",
+          "maximum": 50,
+          "minimum": 0,
+          "name": "mentions_per_alert",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "No pauses the alert, Yes resumes it.",
+          "display_name": "Switched on",
+          "name": "enabled",
+          "options": [
+            {
+              "label": "Yes",
+              "value": "true"
+            },
+            {
+              "label": "No",
+              "value": "false"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/brandwatch/update-alert",
+      "result_str_template": "Custom alert updated.",
+      "returns": {
+        "properties": {
+          "alert": {
+            "additionalProperties": true,
+            "description": "The custom alert",
+            "properties": {
+              "alertTypes": {
+                "description": "scheduled, threshold or both",
+                "nullable": true,
+                "type": "array"
+              },
+              "created": {
+                "description": "When it was made",
+                "nullable": true,
+                "type": "string"
+              },
+              "createdBy": {
+                "description": "Who made it",
+                "nullable": true,
+                "type": "string"
+              },
+              "enabled": {
+                "description": "True while it is switched on",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "filter": {
+                "description": "Extra filters on the mentions it reports",
+                "nullable": true,
+                "type": "object"
+              },
+              "frequency": {
+                "description": "Minutes between scheduled alerts",
+                "nullable": true,
+                "type": "number"
+              },
+              "id": {
+                "description": "The custom alert's ID",
+                "type": "number"
+              },
+              "lastModified": {
+                "description": "When it last changed",
+                "nullable": true,
+                "type": "string"
+              },
+              "mentionsPerAlert": {
+                "description": "How many mentions each alert email shows",
+                "nullable": true,
+                "type": "number"
+              },
+              "name": {
+                "description": "The custom alert's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "nextRun": {
+                "description": "When it next runs",
+                "nullable": true,
+                "type": "string"
+              },
+              "projectId": {
+                "description": "The project it is in",
+                "nullable": true,
+                "type": "number"
+              },
+              "queryIds": {
+                "description": "The queries it watches",
+                "nullable": true,
+                "type": "array"
+              },
+              "recipients": {
+                "description": "Who it is emailed to",
+                "nullable": true,
+                "type": "array"
+              },
+              "repeatOnDayOfWeek": {
+                "description": "The day of the week it is sent (1 is Monday)",
+                "nullable": true,
+                "type": "number"
+              },
+              "repeatOnHourOfDay": {
+                "description": "The hour of the day it is sent (0 to 23)",
+                "nullable": true,
+                "type": "number"
+              },
+              "thresholdVolume": {
+                "description": "The mention volume that sets off a volume alert",
+                "nullable": true,
+                "type": "number"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "update_mention": {
+      "description": "Change a mention's sentiment, tags, subcategories, priority, status, assignee, or mark it checked or starred.",
+      "display_name": "Update mention",
+      "display_str_template": "Update mention {resource_id}.",
+      "handler": "actions.update_mention",
+      "id": "brandwatch_update_mention",
+      "method": "POST",
+      "mock_response": {
+        "mention": {
+          "added": "2025-06-29T22:48:54.588+0000",
+          "assignment": null,
+          "author": "jdoe",
+          "categories": [
+            14811174
+          ],
+          "categoryDetails": [
+            {
+              "id": "14811174",
+              "name": "Chocolate",
+              "parentId": "14811173",
+              "parentName": "Ice cream flavors"
+            }
+          ],
+          "checked": false,
+          "country": "United Kingdom",
+          "date": "2025-06-29T22:45:43.000+0000",
+          "domain": "news.example.com",
+          "fullname": "Jan Doe",
+          "impact": 42,
+          "impressions": 48,
+          "language": "en",
+          "pageType": "news",
+          "priority": null,
+          "queryId": 1999934807,
+          "queryName": "Mentions of Pepsi",
+          "reachEstimate": 1200,
+          "resourceId": "c54d12f5107496bac30b5ddc3478bbab",
+          "sentiment": "positive",
+          "snippet": "We tried the new Pepsi flavor so you don't have to...",
+          "starred": false,
+          "status": null,
+          "tags": [
+            "Purchase"
+          ],
+          "threadId": null,
+          "title": "New Pepsi flavor reviewed",
+          "updated": "2025-06-29T22:48:54.588+0000",
+          "url": "https://news.example.com/pepsi-review"
+        }
+      },
+      "name": "update_mention",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The query (saved search) in the project.",
+          "display_name": "Query",
+          "dynamic_source": "queries",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "name": "query_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The mention's resourceId, from 'List mentions' or a trigger.",
+          "display_name": "Mention ID",
+          "name": "resource_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The mention's published date, from the same place. Makes the change faster.",
+          "display_name": "Published",
+          "name": "date",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "description": "Set its sentiment.",
           "display_name": "Sentiment",
           "name": "sentiment",
           "options": [
@@ -773,285 +3276,728 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Next cursor from an earlier mention page. This can retrieve beyond the offset pagination limit.",
-          "display_name": "Cursor",
-          "name": "cursor",
+          "description": "Tags to add.",
+          "display_name": "Add tags",
+          "dynamic_source": "tag_names",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "multi_select": true,
+          "name": "add_tags",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Tags to take off.",
+          "display_name": "Remove tags",
+          "dynamic_source": "tag_names",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "multi_select": true,
+          "name": "remove_tags",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Subcategories to add it to.",
+          "display_name": "Add to subcategories",
+          "dynamic_source": "subcategories",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "multi_select": true,
+          "name": "add_category_ids",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Subcategories to take it out of.",
+          "display_name": "Remove from subcategories",
+          "dynamic_source": "subcategories",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "multi_select": true,
+          "name": "remove_category_ids",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Set its workflow priority.",
+          "display_name": "Priority",
+          "name": "priority",
+          "options": [
+            {
+              "label": "High",
+              "value": "high"
+            },
+            {
+              "label": "Medium",
+              "value": "medium"
+            },
+            {
+              "label": "Low",
+              "value": "low"
+            }
+          ],
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Only mentions added to Brandwatch after this time, including older publications.",
-          "display_name": "Since added",
-          "name": "since_added",
-          "required": false,
-          "type": "ParameterType.DATETIME"
-        },
-        {
-          "description": "Only mentions updated in Brandwatch after this time.",
-          "display_name": "Since updated",
-          "name": "since_updated",
-          "required": false,
-          "type": "ParameterType.DATETIME"
-        },
-        {
-          "description": "Sort by publication, addition or update time.",
-          "display_name": "Order by",
-          "name": "order_by",
+          "description": "Set its workflow status.",
+          "display_name": "Status",
+          "name": "status",
           "options": [
             {
-              "label": "Date",
-              "value": "date"
+              "label": "Open",
+              "value": "open"
             },
             {
-              "label": "Added",
-              "value": "added"
+              "label": "Pending",
+              "value": "pending"
             },
             {
-              "label": "Updated",
-              "value": "updated"
+              "label": "Closed",
+              "value": "closed"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The email of a Brandwatch user in the project to assign it to.",
+          "display_name": "Assign to",
+          "name": "assignee_email",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Mark it checked, or not.",
+          "display_name": "Checked",
+          "name": "checked",
+          "options": [
+            {
+              "label": "Yes",
+              "value": "true"
+            },
+            {
+              "label": "No",
+              "value": "false"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Star it, or not.",
+          "display_name": "Starred",
+          "name": "starred",
+          "options": [
+            {
+              "label": "Yes",
+              "value": "true"
+            },
+            {
+              "label": "No",
+              "value": "false"
             }
           ],
           "required": false,
           "type": "ParameterType.STRING"
         }
       ],
-      "path": "/actions/library/brandwatch/list-mentions",
-      "result_str_template": "Request completed.",
+      "path": "/actions/library/brandwatch/update-mention",
+      "result_str_template": "Mention updated.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "mention": {
+            "additionalProperties": true,
+            "description": "The mention as it is now",
+            "properties": {
+              "added": {
+                "description": "When it was added to the query",
+                "nullable": true,
+                "type": "string"
+              },
+              "assignment": {
+                "description": "Who it is assigned to",
+                "nullable": true,
+                "type": "string"
+              },
+              "author": {
+                "description": "Its author's handle or name",
+                "nullable": true,
+                "type": "string"
+              },
+              "categories": {
+                "description": "The IDs of its categories",
+                "nullable": true,
+                "type": "array"
+              },
+              "categoryDetails": {
+                "description": "Its categories, with names",
+                "nullable": true,
+                "type": "array"
+              },
+              "checked": {
+                "description": "True once it is checked",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "country": {
+                "description": "Its author's country",
+                "nullable": true,
+                "type": "string"
+              },
+              "date": {
+                "description": "When it was published",
+                "nullable": true,
+                "type": "string"
+              },
+              "domain": {
+                "description": "The site it was published on",
+                "nullable": true,
+                "type": "string"
+              },
+              "fullname": {
+                "description": "Its author's full name",
+                "nullable": true,
+                "type": "string"
+              },
+              "impact": {
+                "description": "Brandwatch's impact score",
+                "nullable": true,
+                "type": "number"
+              },
+              "impressions": {
+                "description": "Its impressions",
+                "nullable": true,
+                "type": "number"
+              },
+              "language": {
+                "description": "Its language code",
+                "nullable": true,
+                "type": "string"
+              },
+              "pageType": {
+                "description": "The content source, such as news or twitter",
+                "nullable": true,
+                "type": "string"
+              },
+              "priority": {
+                "description": "Its workflow priority",
+                "nullable": true,
+                "type": "string"
+              },
+              "queryId": {
+                "description": "The query it was found by",
+                "nullable": true,
+                "type": "number"
+              },
+              "queryName": {
+                "description": "That query's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "reachEstimate": {
+                "description": "Its estimated reach",
+                "nullable": true,
+                "type": "number"
+              },
+              "resourceId": {
+                "description": "The mention's ID within its query",
+                "nullable": true,
+                "type": "string"
+              },
+              "sentiment": {
+                "description": "positive, neutral or negative",
+                "nullable": true,
+                "type": "string"
+              },
+              "snippet": {
+                "description": "An extract of its text",
+                "nullable": true,
+                "type": "string"
+              },
+              "starred": {
+                "description": "True if it is starred",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "status": {
+                "description": "Its workflow status",
+                "nullable": true,
+                "type": "string"
+              },
+              "tags": {
+                "description": "The names of its tags",
+                "nullable": true,
+                "type": "array"
+              },
+              "threadId": {
+                "description": "The conversation it belongs to",
+                "nullable": true,
+                "type": "string"
+              },
+              "title": {
+                "description": "The mention's title",
+                "nullable": true,
+                "type": "string"
+              },
+              "updated": {
+                "description": "When it last changed",
+                "nullable": true,
+                "type": "string"
+              },
+              "url": {
+                "description": "Where it was published",
+                "nullable": true,
+                "type": "string"
+              }
+            },
             "type": "object"
           }
         },
         "type": "object"
       },
       "scopes": [
-        "read"
+        "modify"
       ]
     },
-    "list_projects": {
-      "description": "List projects.",
-      "display_name": "List projects",
-      "display_str_template": "List projects.",
-      "handler": "actions.list_projects",
-      "id": "brandwatch_list_projects",
+    "update_query": {
+      "description": "Change a query's name, search, languages, sources or description, or switch a draft query on.",
+      "display_name": "Update query",
+      "display_str_template": "Update query {query_id}.",
+      "handler": "actions.update_query",
+      "id": "brandwatch_update_query",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "results": []
+        "query": {
+          "active": true,
+          "booleanQuery": "pepsi",
+          "contentSources": [
+            "news"
+          ],
+          "creationDate": "2025-04-08T11:03:58.341+0000",
+          "description": null,
+          "displayName": null,
+          "id": 1999934807,
+          "languages": [
+            "en"
+          ],
+          "lastModificationDate": "2025-05-20T12:08:18.505+0000",
+          "lastModifiedUsername": "analyst@example.com",
+          "lockedQuery": false,
+          "name": "Mentions of Pepsi",
+          "percentComplete": 100,
+          "sampled": false,
+          "startDate": "2025-03-01T00:00:00.000+0000",
+          "state": "active",
+          "type": "monitor"
         }
       },
-      "name": "list_projects",
-      "output_formatter": "documented_api.render_response",
-      "parameters": [],
-      "path": "/actions/library/brandwatch/list-projects",
-      "result_str_template": "Request completed.",
-      "returns": {
-        "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
-          }
-        },
-        "type": "object"
-      },
-      "scopes": [
-        "read"
-      ]
-    },
-    "list_queries": {
-      "description": "List queries.",
-      "display_name": "List queries",
-      "display_str_template": "List queries.",
-      "handler": "actions.list_queries",
-      "id": "brandwatch_list_queries",
-      "method": "POST",
-      "mock_response": {
-        "response": {
-          "results": []
-        }
-      },
-      "name": "list_queries",
-      "output_formatter": "documented_api.render_response",
+      "name": "update_query",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Project ID.",
+          "description": "The Brandwatch project. Pick one, or give its ID from an earlier step.",
           "display_name": "Project",
           "dynamic_source": "projects",
           "dynamic_source_allows_custom": true,
           "name": "project_id",
           "required": true,
           "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The query (saved search) in the project.",
+          "display_name": "Query",
+          "dynamic_source": "queries",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "name": "query_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "A new name, unique in the project.",
+          "display_name": "Name",
+          "name": "name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The name shown in Brandwatch.",
+          "display_name": "Display name",
+          "name": "display_name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "A new boolean search.",
+          "display_name": "Search",
+          "multiline": true,
+          "name": "boolean_query",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Two-letter language codes to search, such as en and fr. Leave blank for all languages.",
+          "display_name": "Languages",
+          "name": "languages",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Where to search, such as News and Blogs. Leave blank for every source.",
+          "display_name": "Content sources",
+          "multi_select": true,
+          "name": "content_sources",
+          "options": [
+            {
+              "label": "News",
+              "value": "news"
+            },
+            {
+              "label": "Blogs",
+              "value": "blog"
+            },
+            {
+              "label": "Forums",
+              "value": "forum"
+            },
+            {
+              "label": "Reviews",
+              "value": "review"
+            },
+            {
+              "label": "X (Twitter)",
+              "value": "twitter"
+            },
+            {
+              "label": "Facebook",
+              "value": "facebook"
+            },
+            {
+              "label": "Instagram",
+              "value": "instagram"
+            },
+            {
+              "label": "YouTube",
+              "value": "youtube"
+            },
+            {
+              "label": "Tumblr",
+              "value": "tumblr"
+            },
+            {
+              "label": "VK",
+              "value": "vk"
+            },
+            {
+              "label": "QQ",
+              "value": "qq"
+            },
+            {
+              "label": "Sina Weibo",
+              "value": "sina_weibo"
+            },
+            {
+              "label": "4chan",
+              "value": "four_chan"
+            },
+            {
+              "label": "Dark web",
+              "value": "dark_web"
+            },
+            {
+              "label": "LexisNexis licensed news",
+              "value": "lexis_nexis_licensed_news"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "A new description.",
+          "display_name": "Description",
+          "name": "description",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Active switches a draft query on. A query can't go back to draft.",
+          "display_name": "State",
+          "name": "state",
+          "options": [
+            {
+              "label": "Active",
+              "value": "active"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
         }
       ],
-      "path": "/actions/library/brandwatch/list-queries",
-      "result_str_template": "Request completed.",
+      "path": "/actions/library/brandwatch/update-query",
+      "result_str_template": "Query updated.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "query": {
+            "additionalProperties": true,
+            "description": "The query",
+            "properties": {
+              "active": {
+                "description": "True while it collects mentions",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "booleanQuery": {
+                "description": "The search, in Brandwatch's boolean syntax",
+                "nullable": true,
+                "type": "string"
+              },
+              "contentSources": {
+                "description": "Content sources it searches, such as news",
+                "nullable": true,
+                "type": "array"
+              },
+              "creationDate": {
+                "description": "When it was made",
+                "nullable": true,
+                "type": "string"
+              },
+              "description": {
+                "description": "The query's description",
+                "nullable": true,
+                "type": "string"
+              },
+              "displayName": {
+                "description": "The name shown in Brandwatch, if set",
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "description": "The query's ID",
+                "type": "number"
+              },
+              "languages": {
+                "description": "Language codes it searches, empty for all",
+                "nullable": true,
+                "type": "array"
+              },
+              "lastModificationDate": {
+                "description": "When it last changed",
+                "nullable": true,
+                "type": "string"
+              },
+              "lastModifiedUsername": {
+                "description": "Who last changed it",
+                "nullable": true,
+                "type": "string"
+              },
+              "lockedQuery": {
+                "description": "True if others may not edit it",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "name": {
+                "description": "The query's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "percentComplete": {
+                "description": "How much of its history has been collected",
+                "nullable": true,
+                "type": "number"
+              },
+              "sampled": {
+                "description": "True if it collects a sample of matches",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "startDate": {
+                "description": "How far back it collects mentions from",
+                "nullable": true,
+                "type": "string"
+              },
+              "state": {
+                "description": "active or draft",
+                "nullable": true,
+                "type": "string"
+              },
+              "type": {
+                "description": "monitor for a search, or a channel type such as twitter",
+                "nullable": true,
+                "type": "string"
+              }
+            },
             "type": "object"
           }
         },
         "type": "object"
       },
       "scopes": [
-        "read"
+        "modify"
       ]
     },
-    "list_query_groups": {
-      "description": "List query groups.",
-      "display_name": "List query groups",
-      "display_str_template": "List query groups.",
-      "handler": "actions.list_query_groups",
-      "id": "brandwatch_list_query_groups",
+    "validate_query": {
+      "description": "Check a boolean search for mistakes before saving it as a query. Nothing is saved.",
+      "display_name": "Check a search",
+      "display_str_template": "Check a Brandwatch search.",
+      "handler": "actions.validate_query",
+      "id": "brandwatch_validate_query",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "results": []
-        }
+        "errors": [],
+        "issues": [],
+        "valid": true
       },
-      "name": "list_query_groups",
-      "output_formatter": "documented_api.render_response",
+      "name": "validate_query",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Project ID.",
-          "display_name": "Project",
-          "dynamic_source": "projects",
-          "dynamic_source_allows_custom": true,
-          "name": "project_id",
+          "description": "The search in Brandwatch's boolean syntax, such as \"acme\" AND (shoes OR boots).",
+          "display_name": "Search",
+          "multiline": true,
+          "name": "boolean_query",
           "required": true,
           "type": "ParameterType.STRING"
-        }
-      ],
-      "path": "/actions/library/brandwatch/list-query-groups",
-      "result_str_template": "Request completed.",
-      "returns": {
-        "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
-          }
         },
-        "type": "object"
-      },
-      "scopes": [
-        "read"
-      ]
-    },
-    "list_rules": {
-      "description": "List rules.",
-      "display_name": "List rules",
-      "display_str_template": "List rules.",
-      "handler": "actions.list_rules",
-      "id": "brandwatch_list_rules",
-      "method": "POST",
-      "mock_response": {
-        "response": {
-          "results": []
-        }
-      },
-      "name": "list_rules",
-      "output_formatter": "documented_api.render_response",
-      "parameters": [
         {
-          "description": "Project ID.",
-          "display_name": "Project",
-          "dynamic_source": "projects",
-          "dynamic_source_allows_custom": true,
-          "name": "project_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        }
-      ],
-      "path": "/actions/library/brandwatch/list-rules",
-      "result_str_template": "Request completed.",
-      "returns": {
-        "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
-          }
+          "description": "Two-letter language codes to search, such as en and fr. Leave blank for all languages.",
+          "display_name": "Languages",
+          "name": "languages",
+          "required": false,
+          "type": "ParameterType.ARRAY"
         },
-        "type": "object"
-      },
-      "scopes": [
-        "read"
-      ]
-    },
-    "list_site_lists": {
-      "description": "List site lists.",
-      "display_name": "List site lists",
-      "display_str_template": "List site lists.",
-      "handler": "actions.list_site_lists",
-      "id": "brandwatch_list_site_lists",
-      "method": "POST",
-      "mock_response": {
-        "response": {
-          "results": []
-        }
-      },
-      "name": "list_site_lists",
-      "output_formatter": "documented_api.render_response",
-      "parameters": [
         {
-          "description": "Project ID.",
-          "display_name": "Project",
-          "dynamic_source": "projects",
-          "dynamic_source_allows_custom": true,
-          "name": "project_id",
-          "required": true,
-          "type": "ParameterType.STRING"
+          "description": "Where to search, such as News and Blogs. Leave blank for every source.",
+          "display_name": "Content sources",
+          "multi_select": true,
+          "name": "content_sources",
+          "options": [
+            {
+              "label": "News",
+              "value": "news"
+            },
+            {
+              "label": "Blogs",
+              "value": "blog"
+            },
+            {
+              "label": "Forums",
+              "value": "forum"
+            },
+            {
+              "label": "Reviews",
+              "value": "review"
+            },
+            {
+              "label": "X (Twitter)",
+              "value": "twitter"
+            },
+            {
+              "label": "Facebook",
+              "value": "facebook"
+            },
+            {
+              "label": "Instagram",
+              "value": "instagram"
+            },
+            {
+              "label": "YouTube",
+              "value": "youtube"
+            },
+            {
+              "label": "Tumblr",
+              "value": "tumblr"
+            },
+            {
+              "label": "VK",
+              "value": "vk"
+            },
+            {
+              "label": "QQ",
+              "value": "qq"
+            },
+            {
+              "label": "Sina Weibo",
+              "value": "sina_weibo"
+            },
+            {
+              "label": "4chan",
+              "value": "four_chan"
+            },
+            {
+              "label": "Dark web",
+              "value": "dark_web"
+            },
+            {
+              "label": "LexisNexis licensed news",
+              "value": "lexis_nexis_licensed_news"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.ARRAY"
         }
       ],
-      "path": "/actions/library/brandwatch/list-site-lists",
-      "result_str_template": "Request completed.",
+      "path": "/actions/library/brandwatch/validate-query",
+      "result_str_template": "Search checked.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
-          }
-        },
-        "type": "object"
-      },
-      "scopes": [
-        "read"
-      ]
-    },
-    "list_tags": {
-      "description": "List tags.",
-      "display_name": "List tags",
-      "display_str_template": "List tags.",
-      "handler": "actions.list_tags",
-      "id": "brandwatch_list_tags",
-      "method": "POST",
-      "mock_response": {
-        "response": {
-          "results": []
-        }
-      },
-      "name": "list_tags",
-      "output_formatter": "documented_api.render_response",
-      "parameters": [
-        {
-          "description": "Project ID.",
-          "display_name": "Project",
-          "dynamic_source": "projects",
-          "dynamic_source_allows_custom": true,
-          "name": "project_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        }
-      ],
-      "path": "/actions/library/brandwatch/list-tags",
-      "result_str_template": "Request completed.",
-      "returns": {
-        "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "errors": {
+            "description": "What is wrong with the search, if anything",
+            "items": {
+              "description": "One error",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "issues": {
+            "description": "Where in the search each problem is",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "errorCode": {
+                  "description": "Brandwatch's code for it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "message": {
+                  "description": "What is wrong",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "startColumn": {
+                  "description": "The column it starts at",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "startRow": {
+                  "description": "The line it starts on",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "type": {
+                  "description": "error or warning",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "valid": {
+            "description": "True if Brandwatch found no errors",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -1064,25 +4010,24 @@
   "categories": [
     "Social Media"
   ],
-  "description": "Read Brandwatch Consumer Research queries, mentions, lists and topics; manage tags and categories; watch query and classification changes.",
+  "description": "Work with Brandwatch Consumer Research: read and filter mentions, tag, categorize and assign them, manage queries, tags, categories, author lists and custom alerts, and start workflows when new mentions arrive.",
   "display_name": "Brandwatch",
   "id": "brandwatch",
   "logo": "https://www.lodol.com/app-icons/brandwatch-icon.png",
   "triggers": {
     "brandwatch_new_category_trigger": {
-      "description": "New category. Checks complete pages no more often than every 10 minutes, following any slower workspace interval; existing records form the first baseline.",
+      "description": "Runs once for each category added to a Brandwatch project.",
       "display_name": "New category",
       "id": "brandwatch_new_category_trigger",
       "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
+        "category": "Everything Brandwatch says about the category",
+        "category_id": "The category's ID",
+        "name": "The category's name"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "Choose the project id to watch.",
+          "description": "The Brandwatch project to watch.",
           "display_name": "Project",
           "name": "project_id",
           "required": true
@@ -1090,26 +4035,34 @@
       ]
     },
     "brandwatch_new_mention_trigger": {
-      "description": "Runs for mentions added to this query, including older publications newly collected by Brandwatch. Checks no more often than every 10 minutes. Uses the saved cursor and time to resume after a failure.",
+      "description": "Runs once for each mention a Brandwatch query finds, and gives you its text, link, author and sentiment. Checks every 10 minutes at most.",
       "display_name": "New mention",
       "id": "brandwatch_new_mention_trigger",
       "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
+        "added": "When it was added to the query",
+        "author": "Its author",
+        "date": "When it was published",
+        "mention": "Everything Brandwatch says about the mention",
+        "page_type": "The content source, such as news or twitter",
+        "query_id": "The query that found it",
+        "resource_id": "The mention's ID, for 'Update mention'",
+        "sentiment": "positive, neutral or negative",
+        "snippet": "An extract of its text",
+        "title": "The mention's title",
+        "updated": "When it last changed",
+        "url": "Where it was published"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "Choose the project id to watch.",
+          "description": "The Brandwatch project to watch.",
           "display_name": "Project",
           "name": "project_id",
           "required": true
         },
         {
           "arg_index": 1,
-          "description": "Choose the query id to watch.",
+          "description": "The query whose mentions to watch.",
           "display_name": "Query",
           "name": "query_id",
           "required": true
@@ -1117,19 +4070,22 @@
       ]
     },
     "brandwatch_new_query_trigger": {
-      "description": "New query. Checks complete pages no more often than every 10 minutes, following any slower workspace interval; existing records form the first baseline.",
+      "description": "Runs once for each query added to a Brandwatch project.",
       "display_name": "New query",
       "id": "brandwatch_new_query_trigger",
       "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
+        "created": "When it was made",
+        "modified": "When it last changed",
+        "modified_by": "Who last changed it",
+        "name": "The query's name",
+        "query": "Everything Brandwatch says about the query",
+        "query_id": "The query's ID, for the query actions",
+        "type": "monitor for a search, or a channel type"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "Choose the project id to watch.",
+          "description": "The Brandwatch project to watch.",
           "display_name": "Project",
           "name": "project_id",
           "required": true
@@ -1137,39 +4093,18 @@
       ]
     },
     "brandwatch_new_tag_trigger": {
-      "description": "New tag. Checks complete pages no more often than every 10 minutes, following any slower workspace interval; existing records form the first baseline.",
+      "description": "Runs once for each tag added to a Brandwatch project.",
       "display_name": "New tag",
       "id": "brandwatch_new_tag_trigger",
       "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
+        "name": "The tag's name",
+        "tag": "Everything Brandwatch says about the tag",
+        "tag_id": "The tag's ID"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "Choose the project id to watch.",
-          "display_name": "Project",
-          "name": "project_id",
-          "required": true
-        }
-      ]
-    },
-    "brandwatch_updated_category_trigger": {
-      "description": "Updated category. Checks complete pages no more often than every 10 minutes, following any slower workspace interval; existing records form the first baseline.",
-      "display_name": "Updated category",
-      "id": "brandwatch_updated_category_trigger",
-      "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
-      },
-      "parameters": [
-        {
-          "arg_index": 0,
-          "description": "Choose the project id to watch.",
+          "description": "The Brandwatch project to watch.",
           "display_name": "Project",
           "name": "project_id",
           "required": true
@@ -1177,26 +4112,34 @@
       ]
     },
     "brandwatch_updated_mention_trigger": {
-      "description": "Runs for mentions updated in this query, including classification and engagement changes. Checks no more often than every 10 minutes. Uses the saved cursor and time to resume after a failure.",
-      "display_name": "Updated mention",
+      "description": "Runs each time a mention in a Brandwatch query changes, such as when it is tagged, categorized or gets new likes. Checks every 10 minutes at most.",
+      "display_name": "Mention updated",
       "id": "brandwatch_updated_mention_trigger",
       "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
+        "added": "When it was added to the query",
+        "author": "Its author",
+        "date": "When it was published",
+        "mention": "Everything Brandwatch says about the mention",
+        "page_type": "The content source, such as news or twitter",
+        "query_id": "The query that found it",
+        "resource_id": "The mention's ID, for 'Update mention'",
+        "sentiment": "positive, neutral or negative",
+        "snippet": "An extract of its text",
+        "title": "The mention's title",
+        "updated": "When it last changed",
+        "url": "Where it was published"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "Choose the project id to watch.",
+          "description": "The Brandwatch project to watch.",
           "display_name": "Project",
           "name": "project_id",
           "required": true
         },
         {
           "arg_index": 1,
-          "description": "Choose the query id to watch.",
+          "description": "The query whose mentions to watch.",
           "display_name": "Query",
           "name": "query_id",
           "required": true
@@ -1204,39 +4147,22 @@
       ]
     },
     "brandwatch_updated_query_trigger": {
-      "description": "Updated query. Checks complete pages no more often than every 10 minutes, following any slower workspace interval; existing records form the first baseline.",
-      "display_name": "Updated query",
+      "description": "Runs each time a query in a Brandwatch project is changed.",
+      "display_name": "Query updated",
       "id": "brandwatch_updated_query_trigger",
       "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
+        "created": "When it was made",
+        "modified": "When it last changed",
+        "modified_by": "Who last changed it",
+        "name": "The query's name",
+        "query": "Everything Brandwatch says about the query",
+        "query_id": "The query's ID, for the query actions",
+        "type": "monitor for a search, or a channel type"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "Choose the project id to watch.",
-          "display_name": "Project",
-          "name": "project_id",
-          "required": true
-        }
-      ]
-    },
-    "brandwatch_updated_tag_trigger": {
-      "description": "Updated tag. Checks complete pages no more often than every 10 minutes, following any slower workspace interval; existing records form the first baseline.",
-      "display_name": "Updated tag",
-      "id": "brandwatch_updated_tag_trigger",
-      "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
-      },
-      "parameters": [
-        {
-          "arg_index": 0,
-          "description": "Choose the project id to watch.",
+          "description": "The Brandwatch project to watch.",
           "display_name": "Project",
           "name": "project_id",
           "required": true

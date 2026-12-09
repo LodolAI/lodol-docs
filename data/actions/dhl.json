@@ -1,151 +1,981 @@
 {
   "actions": {
-    "track_shipment": {
-      "description": "Track shipment.",
-      "display_name": "Track shipment",
-      "display_str_template": "Track shipment.",
-      "handler": "actions.track_shipment",
-      "id": "dhl_track_shipment",
+    "find_location_by_number": {
+      "description": "Find a Packstation or post office by its number, such as the 142 of Packstation 142, in a postal code.",
+      "display_name": "Find location by number",
+      "display_str_template": "Find DHL location {keyword_id} in {postal_code}.",
+      "handler": "actions.find_location_by_number",
+      "id": "dhl_find_location_by_number",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "firstUrl": "example",
-          "lastUrl": "example",
-          "nextUrl": "",
-          "possibleAdditionalShipmentsUrl": [],
-          "prevUrl": "example",
-          "shipments": [],
-          "url": "example"
-        },
-        "has_more": false,
-        "next_cursor": "example"
+        "count": 1,
+        "locations": [
+          {
+            "availableCapacity": "high",
+            "closurePeriods": [],
+            "distance": 472,
+            "location": {
+              "ids": [
+                {
+                  "locationId": "8007-404229142",
+                  "provider": "parcel"
+                }
+              ],
+              "keyword": "DHL Packstation",
+              "keywordId": "142",
+              "type": "locker"
+            },
+            "name": "DHL Packstation 142",
+            "openingHours": [
+              {
+                "closes": "23:59:59",
+                "dayOfWeek": "http://schema.org/Monday",
+                "opens": "00:00:00"
+              }
+            ],
+            "place": {
+              "address": {
+                "addressLocality": "Leipzig",
+                "countryCode": "DE",
+                "postalCode": "04229",
+                "streetAddress": "Zschochersche Str. 42"
+              },
+              "geo": {
+                "latitude": 51.3301558,
+                "longitude": 12.3368311
+              }
+            },
+            "serviceTypes": [
+              "parcel:drop-off-unregistered",
+              "parcel:pick-up-registered"
+            ],
+            "url": "/locations/8007-404229142"
+          }
+        ]
       },
-      "name": "track_shipment",
-      "output_formatter": "catalog_rest.format_result",
+      "name": "find_location_by_number",
+      "output_formatter": "_show_locations",
       "parameters": [
         {
-          "description": "The tracking number of the shipment for which to return the information.",
-          "display_name": "TrackingNumber",
-          "name": "trackingNumber",
+          "description": "The location's number, such as 142 for Packstation 142.",
+          "display_name": "Number",
+          "name": "keyword_id",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Hint which service (provider) should be used to resolve the tracking number.",
-          "display_name": "Service",
-          "name": "service",
+          "description": "The two-letter country code, such as DE or US.",
+          "display_name": "Country",
+          "name": "country_code",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The postal code it is in.",
+          "display_name": "Postal code",
+          "name": "postal_code",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/dhl/find-location-by-number",
+      "result_str_template": "Location found.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many were found",
+            "type": "number"
+          },
+          "locations": {
+            "description": "The locations, nearest first",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "availableCapacity": {
+                  "description": "How full a locker is: high, low or very-low",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "closurePeriods": {
+                  "description": "Dates it is closed",
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "distance": {
+                  "description": "How far it is from the address or point, in meters",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "location": {
+                  "additionalProperties": true,
+                  "description": "Its IDs (locationId, provider), keyword and keywordId (such as Packstation 142), and type",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "name": {
+                  "description": "The location's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "openingHours": {
+                  "description": "When it opens and closes each day",
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "place": {
+                  "additionalProperties": true,
+                  "description": "Its address and geo coordinates",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "serviceTypes": {
+                  "description": "What can be done there",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "url": {
+                  "description": "The location's path, ending in its location ID",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read",
+        "write",
+        "modify",
+        "delete"
+      ]
+    },
+    "find_locations_by_address": {
+      "description": "Find DHL service points, Packstations and post offices near an address, with their opening hours.",
+      "display_name": "Find locations by address",
+      "display_str_template": "Find DHL locations near {postal_code} {city}.",
+      "handler": "actions.find_locations_by_address",
+      "id": "dhl_find_locations_by_address",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "locations": [
+          {
+            "availableCapacity": "high",
+            "closurePeriods": [],
+            "distance": 472,
+            "location": {
+              "ids": [
+                {
+                  "locationId": "8007-404229142",
+                  "provider": "parcel"
+                }
+              ],
+              "keyword": "DHL Packstation",
+              "keywordId": "142",
+              "type": "locker"
+            },
+            "name": "DHL Packstation 142",
+            "openingHours": [
+              {
+                "closes": "23:59:59",
+                "dayOfWeek": "http://schema.org/Monday",
+                "opens": "00:00:00"
+              }
+            ],
+            "place": {
+              "address": {
+                "addressLocality": "Leipzig",
+                "countryCode": "DE",
+                "postalCode": "04229",
+                "streetAddress": "Zschochersche Str. 42"
+              },
+              "geo": {
+                "latitude": 51.3301558,
+                "longitude": 12.3368311
+              }
+            },
+            "serviceTypes": [
+              "parcel:drop-off-unregistered",
+              "parcel:pick-up-registered"
+            ],
+            "url": "/locations/8007-404229142"
+          }
+        ]
+      },
+      "name": "find_locations_by_address",
+      "output_formatter": "_show_locations",
+      "parameters": [
+        {
+          "description": "The two-letter country code, such as DE or US.",
+          "display_name": "Country",
+          "name": "country_code",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The postal code. Give this or a city.",
+          "display_name": "Postal code",
+          "name": "postal_code",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The city or town.",
+          "display_name": "City",
+          "name": "city",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The street and number, to search near it.",
+          "display_name": "Street",
+          "name": "street_address",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only this kind, such as Packstations. Every kind if left blank.",
+          "display_name": "Kind of location",
+          "name": "location_type",
           "options": [
             {
-              "label": "dgf",
-              "value": "dgf"
+              "label": "Service point (shop)",
+              "value": "servicepoint"
             },
             {
-              "label": "dsc",
-              "value": "dsc"
+              "label": "Packstation or locker",
+              "value": "locker"
             },
             {
-              "label": "ecommerce",
-              "value": "ecommerce"
+              "label": "Post office",
+              "value": "postoffice"
             },
             {
-              "label": "ecommerce-apac",
-              "value": "ecommerce-apac"
+              "label": "Postbank branch",
+              "value": "postbank"
             },
             {
-              "label": "ecommerce-europe",
-              "value": "ecommerce-europe"
-            },
-            {
-              "label": "ecommerce-ppl",
-              "value": "ecommerce-ppl"
-            },
-            {
-              "label": "ecommerce-iberia",
-              "value": "ecommerce-iberia"
-            },
-            {
-              "label": "express",
-              "value": "express"
-            },
-            {
-              "label": "freight",
-              "value": "freight"
-            },
-            {
-              "label": "parcel-de",
-              "value": "parcel-de"
-            },
-            {
-              "label": "parcel-nl",
-              "value": "parcel-nl"
-            },
-            {
-              "label": "parcel-pl",
-              "value": "parcel-pl"
-            },
-            {
-              "label": "parcel-uk",
-              "value": "parcel-uk"
-            },
-            {
-              "label": "post-de",
-              "value": "post-de"
-            },
-            {
-              "label": "post-international",
-              "value": "post-international"
-            },
-            {
-              "label": "sameday",
-              "value": "sameday"
-            },
-            {
-              "label": "svb",
-              "value": "svb"
+              "label": "PO box",
+              "value": "po-box"
             }
           ],
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Optional [ISO 3166-1 alpha-2](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2) country code represents country of the consumer of the API response. It optimizes the return of the API response.",
-          "display_name": "RequesterCountryCode",
+          "description": "Only locations offering this.",
+          "display_name": "Service",
+          "name": "service_type",
+          "options": [
+            {
+              "label": "Pick up a parcel",
+              "value": "parcel:pick-up"
+            },
+            {
+              "label": "Pick up a parcel (registered customers)",
+              "value": "parcel:pick-up-registered"
+            },
+            {
+              "label": "Pick up any parcel",
+              "value": "parcel:pick-up-all"
+            },
+            {
+              "label": "Drop off a parcel",
+              "value": "parcel:drop-off"
+            },
+            {
+              "label": "Drop off a parcel (no account needed)",
+              "value": "parcel:drop-off-unregistered"
+            },
+            {
+              "label": "Pick up an Express shipment",
+              "value": "express:pick-up"
+            },
+            {
+              "label": "Drop off an Express shipment",
+              "value": "express:drop-off"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How far to look, up to 25000 meters.",
+          "display_name": "Within (meters)",
+          "maximum": 25000,
+          "minimum": 1,
+          "name": "radius",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The most locations to return, up to 50.",
+          "display_name": "How many",
+          "maximum": 50,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Leave out locations that are closed for a holiday or a closure.",
+          "display_name": "Only open now",
+          "name": "hide_closed",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        }
+      ],
+      "path": "/actions/library/dhl/find-locations-by-address",
+      "result_str_template": "Locations found.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many were found",
+            "type": "number"
+          },
+          "locations": {
+            "description": "The locations, nearest first",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "availableCapacity": {
+                  "description": "How full a locker is: high, low or very-low",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "closurePeriods": {
+                  "description": "Dates it is closed",
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "distance": {
+                  "description": "How far it is from the address or point, in meters",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "location": {
+                  "additionalProperties": true,
+                  "description": "Its IDs (locationId, provider), keyword and keywordId (such as Packstation 142), and type",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "name": {
+                  "description": "The location's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "openingHours": {
+                  "description": "When it opens and closes each day",
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "place": {
+                  "additionalProperties": true,
+                  "description": "Its address and geo coordinates",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "serviceTypes": {
+                  "description": "What can be done there",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "url": {
+                  "description": "The location's path, ending in its location ID",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read",
+        "write",
+        "modify",
+        "delete"
+      ]
+    },
+    "find_locations_near": {
+      "description": "Find DHL service points, Packstations and post offices near a latitude and longitude, with their opening hours.",
+      "display_name": "Find locations near a point",
+      "display_str_template": "Find DHL locations near {latitude}, {longitude}.",
+      "handler": "actions.find_locations_near",
+      "id": "dhl_find_locations_near",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "locations": [
+          {
+            "availableCapacity": "high",
+            "closurePeriods": [],
+            "distance": 472,
+            "location": {
+              "ids": [
+                {
+                  "locationId": "8007-404229142",
+                  "provider": "parcel"
+                }
+              ],
+              "keyword": "DHL Packstation",
+              "keywordId": "142",
+              "type": "locker"
+            },
+            "name": "DHL Packstation 142",
+            "openingHours": [
+              {
+                "closes": "23:59:59",
+                "dayOfWeek": "http://schema.org/Monday",
+                "opens": "00:00:00"
+              }
+            ],
+            "place": {
+              "address": {
+                "addressLocality": "Leipzig",
+                "countryCode": "DE",
+                "postalCode": "04229",
+                "streetAddress": "Zschochersche Str. 42"
+              },
+              "geo": {
+                "latitude": 51.3301558,
+                "longitude": 12.3368311
+              }
+            },
+            "serviceTypes": [
+              "parcel:drop-off-unregistered",
+              "parcel:pick-up-registered"
+            ],
+            "url": "/locations/8007-404229142"
+          }
+        ]
+      },
+      "name": "find_locations_near",
+      "output_formatter": "_show_locations",
+      "parameters": [
+        {
+          "description": "The point's latitude, such as 51.33.",
+          "display_name": "Latitude",
+          "maximum": 90,
+          "minimum": -90,
+          "name": "latitude",
+          "required": true,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The point's longitude, such as 12.34.",
+          "display_name": "Longitude",
+          "maximum": 180,
+          "minimum": -180,
+          "name": "longitude",
+          "required": true,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Only this kind, such as Packstations. Every kind if left blank.",
+          "display_name": "Kind of location",
+          "name": "location_type",
+          "options": [
+            {
+              "label": "Service point (shop)",
+              "value": "servicepoint"
+            },
+            {
+              "label": "Packstation or locker",
+              "value": "locker"
+            },
+            {
+              "label": "Post office",
+              "value": "postoffice"
+            },
+            {
+              "label": "Postbank branch",
+              "value": "postbank"
+            },
+            {
+              "label": "PO box",
+              "value": "po-box"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only locations offering this.",
+          "display_name": "Service",
+          "name": "service_type",
+          "options": [
+            {
+              "label": "Pick up a parcel",
+              "value": "parcel:pick-up"
+            },
+            {
+              "label": "Pick up a parcel (registered customers)",
+              "value": "parcel:pick-up-registered"
+            },
+            {
+              "label": "Pick up any parcel",
+              "value": "parcel:pick-up-all"
+            },
+            {
+              "label": "Drop off a parcel",
+              "value": "parcel:drop-off"
+            },
+            {
+              "label": "Drop off a parcel (no account needed)",
+              "value": "parcel:drop-off-unregistered"
+            },
+            {
+              "label": "Pick up an Express shipment",
+              "value": "express:pick-up"
+            },
+            {
+              "label": "Drop off an Express shipment",
+              "value": "express:drop-off"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How far to look, up to 25000 meters.",
+          "display_name": "Within (meters)",
+          "maximum": 25000,
+          "minimum": 1,
+          "name": "radius",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The most locations to return, up to 50.",
+          "display_name": "How many",
+          "maximum": 50,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Leave out locations that are closed for a holiday or a closure.",
+          "display_name": "Only open now",
+          "name": "hide_closed",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        }
+      ],
+      "path": "/actions/library/dhl/find-locations-near",
+      "result_str_template": "Locations found.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many were found",
+            "type": "number"
+          },
+          "locations": {
+            "description": "The locations, nearest first",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "availableCapacity": {
+                  "description": "How full a locker is: high, low or very-low",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "closurePeriods": {
+                  "description": "Dates it is closed",
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "distance": {
+                  "description": "How far it is from the address or point, in meters",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "location": {
+                  "additionalProperties": true,
+                  "description": "Its IDs (locationId, provider), keyword and keywordId (such as Packstation 142), and type",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "name": {
+                  "description": "The location's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "openingHours": {
+                  "description": "When it opens and closes each day",
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "place": {
+                  "additionalProperties": true,
+                  "description": "Its address and geo coordinates",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "serviceTypes": {
+                  "description": "What can be done there",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "url": {
+                  "description": "The location's path, ending in its location ID",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read",
+        "write",
+        "modify",
+        "delete"
+      ]
+    },
+    "get_location": {
+      "description": "Get a DHL location with its address, opening hours, closures and services.",
+      "display_name": "Get location",
+      "display_str_template": "Get DHL location {location_id}.",
+      "handler": "actions.get_location",
+      "id": "dhl_get_location",
+      "method": "POST",
+      "mock_response": {
+        "location": {
+          "availableCapacity": "high",
+          "closurePeriods": [],
+          "distance": 472,
+          "location": {
+            "ids": [
+              {
+                "locationId": "8007-404229142",
+                "provider": "parcel"
+              }
+            ],
+            "keyword": "DHL Packstation",
+            "keywordId": "142",
+            "type": "locker"
+          },
+          "name": "DHL Packstation 142",
+          "openingHours": [
+            {
+              "closes": "23:59:59",
+              "dayOfWeek": "http://schema.org/Monday",
+              "opens": "00:00:00"
+            }
+          ],
+          "place": {
+            "address": {
+              "addressLocality": "Leipzig",
+              "countryCode": "DE",
+              "postalCode": "04229",
+              "streetAddress": "Zschochersche Str. 42"
+            },
+            "geo": {
+              "latitude": 51.3301558,
+              "longitude": 12.3368311
+            }
+          },
+          "serviceTypes": [
+            "parcel:drop-off-unregistered",
+            "parcel:pick-up-registered"
+          ],
+          "url": "/locations/8007-404229142"
+        }
+      },
+      "name": "get_location",
+      "output_formatter": "_show_location",
+      "parameters": [
+        {
+          "description": "The location's ID, such as 8007-404229142, from a 'Find locations' step.",
+          "display_name": "Location ID",
+          "name": "location_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/dhl/get-location",
+      "result_str_template": "Location retrieved.",
+      "returns": {
+        "properties": {
+          "location": {
+            "additionalProperties": true,
+            "description": "The location",
+            "properties": {
+              "availableCapacity": {
+                "description": "How full a locker is: high, low or very-low",
+                "nullable": true,
+                "type": "string"
+              },
+              "closurePeriods": {
+                "description": "Dates it is closed",
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "distance": {
+                "description": "How far it is from the address or point, in meters",
+                "nullable": true,
+                "type": "number"
+              },
+              "location": {
+                "additionalProperties": true,
+                "description": "Its IDs (locationId, provider), keyword and keywordId (such as Packstation 142), and type",
+                "nullable": true,
+                "type": "object"
+              },
+              "name": {
+                "description": "The location's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "openingHours": {
+                "description": "When it opens and closes each day",
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "place": {
+                "additionalProperties": true,
+                "description": "Its address and geo coordinates",
+                "nullable": true,
+                "type": "object"
+              },
+              "serviceTypes": {
+                "description": "What can be done there",
+                "items": {
+                  "type": "string"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "url": {
+                "description": "The location's path, ending in its location ID",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read",
+        "write",
+        "modify",
+        "delete"
+      ]
+    },
+    "track_shipment": {
+      "description": "Get where a DHL shipment is: its status, expected delivery and every tracking event, for Express, Parcel, eCommerce, Freight and the rest.",
+      "display_name": "Track shipment",
+      "display_str_template": "Track DHL shipment {trackingNumber}.",
+      "handler": "actions.track_shipment",
+      "id": "dhl_track_shipment",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "found": true,
+        "shipments": [
+          {
+            "destination": {
+              "address": {
+                "addressLocality": "Leipzig",
+                "countryCode": "DE"
+              }
+            },
+            "details": {
+              "product": {
+                "productName": "DHL PAKET"
+              },
+              "totalNumberOfPieces": 1,
+              "weight": {
+                "unitText": "kg",
+                "value": 1.2
+              }
+            },
+            "estimatedDeliveryTimeFrame": null,
+            "estimatedTimeOfDelivery": "2031-06-02T18:00:00",
+            "events": [
+              {
+                "description": "The shipment has been successfully delivered",
+                "status": "DELIVERED",
+                "statusCode": "delivered",
+                "timestamp": "2031-06-02T09:41:00"
+              },
+              {
+                "description": "The shipment has been processed in the parcel center",
+                "status": "IN TRANSIT",
+                "statusCode": "transit",
+                "timestamp": "2031-06-01T17:03:00"
+              }
+            ],
+            "id": "00340434292135100186",
+            "origin": {
+              "address": {
+                "addressLocality": "Bonn",
+                "countryCode": "DE"
+              }
+            },
+            "service": "parcel-de",
+            "status": {
+              "description": "The shipment has been successfully delivered",
+              "location": {
+                "address": {
+                  "addressLocality": "Leipzig",
+                  "countryCode": "DE"
+                }
+              },
+              "status": "DELIVERED",
+              "statusCode": "delivered",
+              "timestamp": "2031-06-02T09:41:00"
+            }
+          }
+        ]
+      },
+      "name": "track_shipment",
+      "output_formatter": "_show_tracking",
+      "parameters": [
+        {
+          "description": "The DHL tracking number.",
+          "display_name": "Tracking number",
+          "name": "trackingNumber",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which DHL business shipped it, when a number could belong to more than one. Every business if left blank.",
+          "display_name": "DHL business",
+          "name": "service",
+          "options": [
+            {
+              "label": "DHL Express",
+              "value": "express"
+            },
+            {
+              "label": "DHL Parcel Germany",
+              "value": "parcel-de"
+            },
+            {
+              "label": "Deutsche Post (letters)",
+              "value": "post-de"
+            },
+            {
+              "label": "DHL Parcel Netherlands",
+              "value": "parcel-nl"
+            },
+            {
+              "label": "DHL Parcel Poland",
+              "value": "parcel-pl"
+            },
+            {
+              "label": "DHL eCommerce",
+              "value": "ecommerce"
+            },
+            {
+              "label": "DHL Freight",
+              "value": "freight"
+            },
+            {
+              "label": "DHL Global Forwarding",
+              "value": "dgf"
+            },
+            {
+              "label": "DHL Supply Chain",
+              "value": "dsc"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Your two-letter country code, such as US, so DHL answers for where you are.",
+          "display_name": "Your country",
           "name": "requesterCountryCode",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Optional [ISO 3166-1 alpha-2](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2) country code of the shipment origin to further qualify the shipment tracking number (`trackingNumber`) parameter of the request.",
-          "display_name": "OriginCountryCode",
+          "description": "The two-letter country code it was shipped from. Needed for DHL Supply Chain.",
+          "display_name": "Shipped from",
           "name": "originCountryCode",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Postal code of the destination address to\n* further qualify the shipment tracking number (trackingNumber) parameter of the request or\n* parcel-nl and parcel-de services to display full set of data in the response.",
-          "display_name": "RecipientPostalCode",
+          "description": "The delivery postal code. Gives the full details for Parcel Germany and Netherlands shipments.",
+          "display_name": "Recipient postal code",
           "name": "recipientPostalCode",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "ISO 639-1 2-character language code for the response. This parameter serves as an indication of the client preferences ONLY. Language availability depends on the service used. The actual response language is indicated by the Content-Language header.",
+          "description": "A two-letter language code for DHL's descriptions, such as en or de.",
           "display_name": "Language",
           "name": "language",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Pagination parameter. Offset from the start of the result set at which to retrieve the remainder of the results (if any).",
-          "display_name": "Offset",
+          "description": "When the number matches several shipments, how many to skip.",
+          "display_name": "Start at",
           "minimum": 0,
           "name": "offset",
           "required": false,
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "Pagination parameter. Maximal number of results to retireve.",
-          "display_name": "Limit",
+          "description": "When the number matches several shipments, the most to return.",
+          "display_name": "How many",
+          "maximum": 50,
           "minimum": 1,
           "name": "limit",
           "required": false,
@@ -153,1168 +983,79 @@
         }
       ],
       "path": "/actions/library/dhl/track-shipment",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Shipment tracked.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "Unified tracking response object",
-            "properties": {
-              "firstUrl": {
-                "description": "A link to the first page",
-                "format": "uri",
-                "type": "string"
-              },
-              "lastUrl": {
-                "description": "A link to the last page",
-                "format": "uri",
-                "type": "string"
-              },
-              "nextUrl": {
-                "description": "A link to the next page",
-                "format": "uri",
-                "type": "string"
-              },
-              "possibleAdditionalShipmentsUrl": {
-                "description": "An array of business services, where should be potentially shipment found",
-                "items": {
-                  "format": "uri",
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              "prevUrl": {
-                "description": "A link to the previous page",
-                "format": "uri",
-                "type": "string"
-              },
-              "shipments": {
-                "description": "An array of unified tracking shipments",
-                "items": {
-                  "description": "Unified tracking shipment",
-                  "properties": {
-                    "agreedDeliveryDate": {
-                      "description": "Agreed Delivery Date",
-                      "format": "iso8601-date-time",
-                      "type": "string"
-                    },
-                    "destination": {
-                      "description": "The location of object",
-                      "properties": {
-                        "address": {
-                          "description": "The mailing address secured by policy",
-                          "properties": {
-                            "addressLine": {
-                              "description": "Text specifying the addressLine, for example an apartment, suite, or floor number",
-                              "type": "string"
-                            },
-                            "addressLocality": {
-                              "description": "Text specifying the name of the locality, for example a city",
-                              "type": "string"
-                            },
-                            "addressLocalityServicing": {
-                              "description": "Text specifying a detail of address locality",
-                              "type": "string"
-                            },
-                            "addressRegion": {
-                              "description": "Text specifying a detail of country",
-                              "type": "string"
-                            },
-                            "countryCode": {
-                              "description": "Code specifying the country using ISO 3166-1 alpha-2",
-                              "format": "country-code",
-                              "type": "string"
-                            },
-                            "postalCode": {
-                              "description": "Text specifying the postal code for an address",
-                              "type": "string"
-                            },
-                            "streetAddress": {
-                              "description": "The street address expressed as free form text",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "servicePoint": {
-                          "description": "Service Point.",
-                          "properties": {
-                            "label": {
-                              "description": "Label.",
-                              "type": "string"
-                            },
-                            "url": {
-                              "description": "Url.",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "details": {
-                      "description": "Shipment Details",
-                      "properties": {
-                        "carrier": {
-                          "description": "Technical internal integration object, not intended for direct integration! Use Organization or Person please.",
-                          "properties": {
-                            "@type": {
-                              "default": "UnknownEntity",
-                              "description": "@type.",
-                              "type": "string"
-                            },
-                            "address": {
-                              "description": "The mailing address secured by policy",
-                              "properties": {
-                                "addressLine": {
-                                  "description": "Text specifying the addressLine, for example an apartment, suite, or floor number",
-                                  "type": "string"
-                                },
-                                "addressLocality": {
-                                  "description": "Text specifying the name of the locality, for example a city",
-                                  "type": "string"
-                                },
-                                "addressLocalityServicing": {
-                                  "description": "Text specifying a detail of address locality",
-                                  "type": "string"
-                                },
-                                "addressRegion": {
-                                  "description": "Text specifying a detail of country",
-                                  "type": "string"
-                                },
-                                "countryCode": {
-                                  "description": "Code specifying the country using ISO 3166-1 alpha-2",
-                                  "format": "country-code",
-                                  "type": "string"
-                                },
-                                "postalCode": {
-                                  "description": "Text specifying the postal code for an address",
-                                  "type": "string"
-                                },
-                                "streetAddress": {
-                                  "description": "The street address expressed as free form text",
-                                  "type": "string"
-                                }
-                              },
-                              "type": "object"
-                            },
-                            "familyName": {
-                              "description": "Family Name.",
-                              "type": "string"
-                            },
-                            "givenName": {
-                              "description": "Given Name.",
-                              "type": "string"
-                            },
-                            "name": {
-                              "description": "Name.",
-                              "type": "string"
-                            },
-                            "organizationName": {
-                              "description": "Organization Name.",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "@type"
-                          ],
-                          "type": "object"
-                        },
-                        "consignee": {
-                          "description": "Technical internal integration object, not intended for direct integration! Use Organization or Person please.",
-                          "properties": {
-                            "@type": {
-                              "default": "UnknownEntity",
-                              "description": "@type.",
-                              "type": "string"
-                            },
-                            "address": {
-                              "description": "The mailing address secured by policy",
-                              "properties": {
-                                "addressLine": {
-                                  "description": "Text specifying the addressLine, for example an apartment, suite, or floor number",
-                                  "type": "string"
-                                },
-                                "addressLocality": {
-                                  "description": "Text specifying the name of the locality, for example a city",
-                                  "type": "string"
-                                },
-                                "addressLocalityServicing": {
-                                  "description": "Text specifying a detail of address locality",
-                                  "type": "string"
-                                },
-                                "addressRegion": {
-                                  "description": "Text specifying a detail of country",
-                                  "type": "string"
-                                },
-                                "countryCode": {
-                                  "description": "Code specifying the country using ISO 3166-1 alpha-2",
-                                  "format": "country-code",
-                                  "type": "string"
-                                },
-                                "postalCode": {
-                                  "description": "Text specifying the postal code for an address",
-                                  "type": "string"
-                                },
-                                "streetAddress": {
-                                  "description": "The street address expressed as free form text",
-                                  "type": "string"
-                                }
-                              },
-                              "type": "object"
-                            },
-                            "familyName": {
-                              "description": "Family Name.",
-                              "type": "string"
-                            },
-                            "givenName": {
-                              "description": "Given Name.",
-                              "type": "string"
-                            },
-                            "name": {
-                              "description": "Name.",
-                              "type": "string"
-                            },
-                            "organizationName": {
-                              "description": "Organization Name.",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "@type"
-                          ],
-                          "type": "object"
-                        },
-                        "controlledDataCodes": {
-                          "description": "Extra Controlled Access Data Codes",
-                          "items": {
-                            "enum": [
-                              "consignee-city",
-                              "servicepoint-facilityId",
-                              "servicepoint-url",
-                              "shipper-city",
-                              "signatory-name"
-                            ],
-                            "type": "string"
-                          },
-                          "type": "array"
-                        },
-                        "dgf:routes": {
-                          "description": "DHL Global Forwarding routing Details",
-                          "items": {
-                            "description": "DHL Global Forwarding Route",
-                            "properties": {
-                              "dgf:airportOfDeparture": {
-                                "description": "DHL Global Forwarding Airport",
-                                "required": [],
-                                "type": "object"
-                              },
-                              "dgf:airportOfDestination": {
-                                "description": "DHL Global Forwarding Airport",
-                                "required": [],
-                                "type": "object"
-                              },
-                              "dgf:estimatedArrivalDate": {
-                                "description": "Flight Estimated Date and Time of Arrival",
-                                "format": "iso8601-date-time",
-                                "type": "string"
-                              },
-                              "dgf:estimatedDepartureDate": {
-                                "description": "Flight Estimated Date and Time of Departure",
-                                "format": "iso8601-date-time",
-                                "type": "string"
-                              },
-                              "dgf:placeOfAcceptance": {
-                                "description": "DHL Global Forwarding Location",
-                                "type": "object"
-                              },
-                              "dgf:placeOfDelivery": {
-                                "description": "DHL Global Forwarding Location",
-                                "type": "object"
-                              },
-                              "dgf:portOfLoading": {
-                                "description": "DHL Global Forwarding Location",
-                                "type": "object"
-                              },
-                              "dgf:portOfUnloading": {
-                                "description": "DHL Global Forwarding Location",
-                                "type": "object"
-                              },
-                              "dgf:vesselName": {
-                                "description": "Vessel Name for Ocean",
-                                "type": "string"
-                              },
-                              "dgf:voyageFlightNumber": {
-                                "description": "Voyage number for Ocean, Flight Carrier and Number for Air",
-                                "type": "string"
-                              }
-                            },
-                            "type": "object"
-                          },
-                          "type": "array"
-                        },
-                        "dimensions": {
-                          "description": "A measurable extent of a particular kind of delivery",
-                          "properties": {
-                            "height": {
-                              "description": "A point value or interval for product characteristics and other purposes",
-                              "properties": {
-                                "unitText": {
-                                  "description": "A string or text indicating the unit of measurement",
-                                  "type": "string"
-                                },
-                                "value": {
-                                  "description": "The value of the quantitative value or property value node",
-                                  "type": "number"
-                                }
-                              },
-                              "type": "object"
-                            },
-                            "length": {
-                              "description": "A point value or interval for product characteristics and other purposes",
-                              "properties": {
-                                "unitText": {
-                                  "description": "A string or text indicating the unit of measurement",
-                                  "type": "string"
-                                },
-                                "value": {
-                                  "description": "The value of the quantitative value or property value node",
-                                  "type": "number"
-                                }
-                              },
-                              "type": "object"
-                            },
-                            "width": {
-                              "description": "A point value or interval for product characteristics and other purposes",
-                              "properties": {
-                                "unitText": {
-                                  "description": "A string or text indicating the unit of measurement",
-                                  "type": "string"
-                                },
-                                "value": {
-                                  "description": "The value of the quantitative value or property value node",
-                                  "type": "number"
-                                }
-                              },
-                              "type": "object"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "loadingMeters": {
-                          "description": "A loading meter standard unit of measurement for transport by truck",
-                          "format": "float",
-                          "type": "number"
-                        },
-                        "pieceIds": {
-                          "description": "Ids of all the items or pieces in the shipment",
-                          "items": {
-                            "description": "Identification of item or piece in the shipment",
-                            "type": "string"
-                          },
-                          "type": "array"
-                        },
-                        "product": {
-                          "description": "Offered product or service",
-                          "properties": {
-                            "deliveryMethodRemark": {
-                              "description": "Specific detail of product",
-                              "type": "string"
-                            },
-                            "productCode": {
-                              "description": "Product Code.",
-                              "type": "string"
-                            },
-                            "productName": {
-                              "description": "Business unit product or service",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "proofOfDelivery": {
-                          "description": "An acknowledgment that an order successfully arrived at its intended destination",
-                          "properties": {
-                            "documentUrl": {
-                              "description": "The link to related electronic proof of delivery document",
-                              "format": "uri",
-                              "type": "string"
-                            },
-                            "signatureUrl": {
-                              "description": "The link to related electronic signature",
-                              "format": "uri",
-                              "type": "string"
-                            },
-                            "signed": {
-                              "description": "Technical internal integration object, not intended for direct integration! Use Organization or Person please.",
-                              "properties": {
-                                "@type": {
-                                  "default": "UnknownEntity",
-                                  "description": "@type.",
-                                  "type": "string"
-                                },
-                                "address": {
-                                  "description": "The mailing address secured by policy",
-                                  "type": "object"
-                                },
-                                "familyName": {
-                                  "description": "Family Name.",
-                                  "type": "string"
-                                },
-                                "givenName": {
-                                  "description": "Given Name.",
-                                  "type": "string"
-                                },
-                                "name": {
-                                  "description": "Name.",
-                                  "type": "string"
-                                },
-                                "organizationName": {
-                                  "description": "Organization Name.",
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "@type"
-                              ],
-                              "type": "object"
-                            },
-                            "timestamp": {
-                              "description": "Date and time of related proof of delivery document",
-                              "format": "iso8601-date-time",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "proofOfDeliverySignedAvailable": {
-                          "description": "\\'Yes\\' if signer identification is available",
-                          "type": "boolean"
-                        },
-                        "provider": {
-                          "description": "The service provider, service operator, or service performer",
-                          "properties": {
-                            "destinationProvider": {
-                              "description": "The name of the provider organization handling the delivery in the destination country",
-                              "enum": [
-                                "acs-courier",
-                                "anpost",
-                                "bpost",
-                                "bring",
-                                "chronopost",
-                                "colis-prive",
-                                "econnect",
-                                "express",
-                                "fastway",
-                                "freight",
-                                "freight-fr",
-                                "freight-se",
-                                "hrvatska-posta",
-                                "magyar-posta",
-                                "oepag",
-                                "parcel-be",
-                                "parcel-bl",
-                                "parcel-cz",
-                                "parcel-de",
-                                "parcel-es",
-                                "parcel-iberia",
-                                "parcel-lu",
-                                "parcel-nl",
-                                "parcel-pl",
-                                "parcel-pt",
-                                "parcel-uk",
-                                "posta",
-                                "posta-slovenije",
-                                "posti",
-                                "poste-italiane",
-                                "ppl",
-                                "rapido",
-                                "relais-colis",
-                                "slovak-parcel-service",
-                                "speedy",
-                                "sps",
-                                "trans-o-flex",
-                                "urgent-cargus"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "destinationProvider"
-                          ],
-                          "type": "object"
-                        },
-                        "receiver": {
-                          "description": "Technical internal integration object, not intended for direct integration! Use Organization or Person please.",
-                          "properties": {
-                            "@type": {
-                              "default": "UnknownEntity",
-                              "description": "@type.",
-                              "type": "string"
-                            },
-                            "address": {
-                              "description": "The mailing address secured by policy",
-                              "properties": {
-                                "addressLine": {
-                                  "description": "Text specifying the addressLine, for example an apartment, suite, or floor number",
-                                  "type": "string"
-                                },
-                                "addressLocality": {
-                                  "description": "Text specifying the name of the locality, for example a city",
-                                  "type": "string"
-                                },
-                                "addressLocalityServicing": {
-                                  "description": "Text specifying a detail of address locality",
-                                  "type": "string"
-                                },
-                                "addressRegion": {
-                                  "description": "Text specifying a detail of country",
-                                  "type": "string"
-                                },
-                                "countryCode": {
-                                  "description": "Code specifying the country using ISO 3166-1 alpha-2",
-                                  "format": "country-code",
-                                  "type": "string"
-                                },
-                                "postalCode": {
-                                  "description": "Text specifying the postal code for an address",
-                                  "type": "string"
-                                },
-                                "streetAddress": {
-                                  "description": "The street address expressed as free form text",
-                                  "type": "string"
-                                }
-                              },
-                              "type": "object"
-                            },
-                            "familyName": {
-                              "description": "Family Name.",
-                              "type": "string"
-                            },
-                            "givenName": {
-                              "description": "Given Name.",
-                              "type": "string"
-                            },
-                            "name": {
-                              "description": "Name.",
-                              "type": "string"
-                            },
-                            "organizationName": {
-                              "description": "Organization Name.",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "@type"
-                          ],
-                          "type": "object"
-                        },
-                        "references": {
-                          "description": "A list of indications that refers to related shipment",
-                          "items": {
-                            "description": "An indication that refers to related shipment",
-                            "properties": {
-                              "@scope": {
-                                "description": "A secret scope of protected or sensitive information",
-                                "enum": [
-                                  "public",
-                                  "secret",
-                                  "sensitive"
-                                ],
-                                "type": "string"
-                              },
-                              "number": {
-                                "description": "A value of reference",
-                                "type": "string"
-                              },
-                              "type": {
-                                "description": "Type of reference",
-                                "enum": [
-                                  "container-number",
-                                  "customer-confirmation-number",
-                                  "customer-reference",
-                                  "domestic-consignment-id",
-                                  "ecommerce-number",
-                                  "housebill",
-                                  "local-tracking-number",
-                                  "masterbill",
-                                  "payer-account-number",
-                                  "receiver-account-number",
-                                  "reference",
-                                  "shipment-id",
-                                  "shipper-account-number",
-                                  "routing-code",
-                                  "customer-order-number"
-                                ],
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "type"
-                            ],
-                            "type": "object"
-                          },
-                          "type": "array"
-                        },
-                        "sender": {
-                          "description": "Technical internal integration object, not intended for direct integration! Use Organization or Person please.",
-                          "properties": {
-                            "@type": {
-                              "default": "UnknownEntity",
-                              "description": "@type.",
-                              "type": "string"
-                            },
-                            "address": {
-                              "description": "The mailing address secured by policy",
-                              "properties": {
-                                "addressLine": {
-                                  "description": "Text specifying the addressLine, for example an apartment, suite, or floor number",
-                                  "type": "string"
-                                },
-                                "addressLocality": {
-                                  "description": "Text specifying the name of the locality, for example a city",
-                                  "type": "string"
-                                },
-                                "addressLocalityServicing": {
-                                  "description": "Text specifying a detail of address locality",
-                                  "type": "string"
-                                },
-                                "addressRegion": {
-                                  "description": "Text specifying a detail of country",
-                                  "type": "string"
-                                },
-                                "countryCode": {
-                                  "description": "Code specifying the country using ISO 3166-1 alpha-2",
-                                  "format": "country-code",
-                                  "type": "string"
-                                },
-                                "postalCode": {
-                                  "description": "Text specifying the postal code for an address",
-                                  "type": "string"
-                                },
-                                "streetAddress": {
-                                  "description": "The street address expressed as free form text",
-                                  "type": "string"
-                                }
-                              },
-                              "type": "object"
-                            },
-                            "familyName": {
-                              "description": "Family Name.",
-                              "type": "string"
-                            },
-                            "givenName": {
-                              "description": "Given Name.",
-                              "type": "string"
-                            },
-                            "name": {
-                              "description": "Name.",
-                              "type": "string"
-                            },
-                            "organizationName": {
-                              "description": "Organization Name.",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "@type"
-                          ],
-                          "type": "object"
-                        },
-                        "shipmentActivationDate": {
-                          "description": "Shipment Activation date",
-                          "format": "iso8601-date-time",
-                          "type": "string"
-                        },
-                        "shipper": {
-                          "description": "Technical internal integration object, not intended for direct integration! Use Organization or Person please.",
-                          "properties": {
-                            "@type": {
-                              "default": "UnknownEntity",
-                              "description": "@type.",
-                              "type": "string"
-                            },
-                            "address": {
-                              "description": "The mailing address secured by policy",
-                              "properties": {
-                                "addressLine": {
-                                  "description": "Text specifying the addressLine, for example an apartment, suite, or floor number",
-                                  "type": "string"
-                                },
-                                "addressLocality": {
-                                  "description": "Text specifying the name of the locality, for example a city",
-                                  "type": "string"
-                                },
-                                "addressLocalityServicing": {
-                                  "description": "Text specifying a detail of address locality",
-                                  "type": "string"
-                                },
-                                "addressRegion": {
-                                  "description": "Text specifying a detail of country",
-                                  "type": "string"
-                                },
-                                "countryCode": {
-                                  "description": "Code specifying the country using ISO 3166-1 alpha-2",
-                                  "format": "country-code",
-                                  "type": "string"
-                                },
-                                "postalCode": {
-                                  "description": "Text specifying the postal code for an address",
-                                  "type": "string"
-                                },
-                                "streetAddress": {
-                                  "description": "The street address expressed as free form text",
-                                  "type": "string"
-                                }
-                              },
-                              "type": "object"
-                            },
-                            "familyName": {
-                              "description": "Family Name.",
-                              "type": "string"
-                            },
-                            "givenName": {
-                              "description": "Given Name.",
-                              "type": "string"
-                            },
-                            "name": {
-                              "description": "Name.",
-                              "type": "string"
-                            },
-                            "organizationName": {
-                              "description": "Organization Name.",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "@type"
-                          ],
-                          "type": "object"
-                        },
-                        "telemetry": {
-                          "description": "list of all sensor measurements from devices",
-                          "items": {
-                            "description": "Telemetry measurement details about shipment",
-                            "properties": {
-                              "deviceId": {
-                                "description": "Sensor device id measured the humidity",
-                                "type": "string"
-                              },
-                              "humidity": {
-                                "description": "Humidity measurement",
-                                "type": "object"
-                              },
-                              "location": {
-                                "description": "location co-ordinates of shipment",
-                                "type": "object"
-                              },
-                              "pieceIds": {
-                                "description": "piece ids of shipment",
-                                "items": {
-                                  "type": "object"
-                                },
-                                "type": "array"
-                              },
-                              "pressure": {
-                                "description": "Pressure measurement",
-                                "type": "object"
-                              },
-                              "temperature": {
-                                "description": "Temperature measurement",
-                                "type": "object"
-                              },
-                              "tilt": {
-                                "description": "Tilt measurement",
-                                "type": "object"
-                              },
-                              "timestamp": {
-                                "description": "Date and time when the telemetry data was created by the origin system",
-                                "format": "iso8601-date-time",
-                                "type": "string"
-                              }
-                            },
-                            "type": "object"
-                          },
-                          "type": "array"
-                        },
-                        "totalNumberOfPieces": {
-                          "description": "Total number of items or pieces in the shipment",
-                          "format": "int32",
-                          "type": "integer"
-                        },
-                        "valueAddedServices": {
-                          "description": "Services I booked together with my Tracking details",
-                          "properties": {
-                            "services": {
-                              "description": "List of customer services",
-                              "items": {
-                                "description": "End customer service",
-                                "type": "object"
-                              },
-                              "type": "array"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "volume": {
-                          "description": "A point value or interval for product characteristics and other purposes",
-                          "properties": {
-                            "unitText": {
-                              "description": "A string or text indicating the unit of measurement",
-                              "type": "string"
-                            },
-                            "value": {
-                              "description": "The value of the quantitative value or property value node",
-                              "type": "number"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "weight": {
-                          "description": "A point value or interval for product characteristics and other purposes",
-                          "properties": {
-                            "unitText": {
-                              "description": "A string or text indicating the unit of measurement",
-                              "type": "string"
-                            },
-                            "value": {
-                              "description": "The value of the quantitative value or property value node",
-                              "type": "number"
-                            }
-                          },
-                          "type": "object"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "division": {
-                      "description": "The (sub)division of service provider that owns the shipment",
-                      "type": "string"
-                    },
-                    "estimatedDeliveryTimeFrame": {
-                      "description": "A term when shipment is expected to arrive",
-                      "properties": {
-                        "estimatedFrom": {
-                          "description": "The start date of the estimated time frame",
-                          "format": "iso8601-date-time",
-                          "type": "string"
-                        },
-                        "estimatedThrough": {
-                          "description": "The end date of the estimated time frame",
-                          "format": "iso8601-date-time",
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "estimatedTimeOfDelivery": {
-                      "description": "Estimated time of delivery",
-                      "format": "iso8601-date-time",
-                      "type": "string"
-                    },
-                    "estimatedTimeOfDeliveryRemark": {
-                      "description": "Human-readable description of the estimated delivery time",
-                      "type": "string"
-                    },
-                    "events": {
-                      "description": "Historical list of events & timestamps",
-                      "items": {
-                        "description": "Shipment movement information",
-                        "properties": {
-                          "description": {
-                            "description": "Human-readable detailed description",
-                            "type": "string"
-                          },
-                          "location": {
-                            "description": "The location of object",
-                            "properties": {
-                              "address": {
-                                "description": "The mailing address secured by policy",
-                                "type": "object"
-                              },
-                              "servicePoint": {
-                                "description": "Service Point.",
-                                "type": "object"
-                              }
-                            },
-                            "type": "object"
-                          },
-                          "nextSteps": {
-                            "description": "Description of the next steps",
-                            "type": "string"
-                          },
-                          "pieceIds": {
-                            "description": "Ids of all the items or pieces in the shipment",
-                            "items": {
-                              "description": "Identification of item or piece in the shipment",
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "remark": {
-                            "description": "Remark regarding the shipment status",
-                            "type": "string"
-                          },
-                          "status": {
-                            "description": "Short description of the status - title",
-                            "type": "string"
-                          },
-                          "statusCode": {
-                            "description": "Code of the status (high-level grouping statuses)",
-                            "enum": [
-                              "delivered",
-                              "failure",
-                              "pre-transit",
-                              "transit",
-                              "unknown"
-                            ],
-                            "type": "string"
-                          },
-                          "statusDetailed": {
-                            "description": "Detailed status of the shipment",
-                            "type": "string"
-                          },
-                          "timestamp": {
-                            "description": "A combination of date and time of day",
-                            "format": "iso8601-date-time",
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "timestamp",
-                          "statusCode"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
-                    "id": {
-                      "description": "Shipment identification tracking number",
-                      "type": "string"
-                    },
-                    "origin": {
-                      "description": "The location of object",
-                      "properties": {
-                        "address": {
-                          "description": "The mailing address secured by policy",
-                          "properties": {
-                            "addressLine": {
-                              "description": "Text specifying the addressLine, for example an apartment, suite, or floor number",
-                              "type": "string"
-                            },
-                            "addressLocality": {
-                              "description": "Text specifying the name of the locality, for example a city",
-                              "type": "string"
-                            },
-                            "addressLocalityServicing": {
-                              "description": "Text specifying a detail of address locality",
-                              "type": "string"
-                            },
-                            "addressRegion": {
-                              "description": "Text specifying a detail of country",
-                              "type": "string"
-                            },
-                            "countryCode": {
-                              "description": "Code specifying the country using ISO 3166-1 alpha-2",
-                              "format": "country-code",
-                              "type": "string"
-                            },
-                            "postalCode": {
-                              "description": "Text specifying the postal code for an address",
-                              "type": "string"
-                            },
-                            "streetAddress": {
-                              "description": "The street address expressed as free form text",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "servicePoint": {
-                          "description": "Service Point.",
-                          "properties": {
-                            "label": {
-                              "description": "Label.",
-                              "type": "string"
-                            },
-                            "url": {
-                              "description": "Url.",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "pickUpDate": {
-                      "description": "Shipment pickup date",
-                      "format": "iso8601-date-time",
-                      "type": "string"
-                    },
-                    "rerouteUrl": {
-                      "description": "Custom link to BU rerouting service, if available for the current status of the shipment",
-                      "format": "uri",
-                      "type": "string"
-                    },
-                    "returnFlag": {
-                      "default": false,
-                      "description": "A flag whether the delivery is returned back to consignor",
-                      "type": "boolean"
-                    },
-                    "service": {
-                      "description": "Service (provider) used to resolve this tracking number (id)",
-                      "enum": [
-                        "dgf",
-                        "dsc",
-                        "ecommerce",
-                        "ecommerce-apac",
-                        "ecommerce-europe",
-                        "ecommerce-ppl",
-                        "ecommerce-iberia",
-                        "express",
-                        "freight",
-                        "parcel-de",
-                        "parcel-nl",
-                        "parcel-pl",
-                        "parcel-uk",
-                        "post-de",
-                        "post-international",
-                        "sameday",
-                        "svb"
-                      ],
-                      "nullable": false,
-                      "type": "string"
-                    },
-                    "serviceUrl": {
-                      "description": "Custom link to BU tracking service",
-                      "format": "uri",
-                      "type": "string"
-                    },
-                    "status": {
-                      "description": "High-level shipment status",
-                      "properties": {
-                        "description": {
-                          "description": "Human-readable detailed description",
-                          "type": "string"
-                        },
-                        "location": {
-                          "description": "The location of object",
-                          "properties": {
-                            "address": {
-                              "description": "The mailing address secured by policy",
-                              "properties": {
-                                "addressLine": {
-                                  "description": "Text specifying the addressLine, for example an apartment, suite, or floor number",
-                                  "type": "string"
-                                },
-                                "addressLocality": {
-                                  "description": "Text specifying the name of the locality, for example a city",
-                                  "type": "string"
-                                },
-                                "addressLocalityServicing": {
-                                  "description": "Text specifying a detail of address locality",
-                                  "type": "string"
-                                },
-                                "addressRegion": {
-                                  "description": "Text specifying a detail of country",
-                                  "type": "string"
-                                },
-                                "countryCode": {
-                                  "description": "Code specifying the country using ISO 3166-1 alpha-2",
-                                  "format": "country-code",
-                                  "type": "string"
-                                },
-                                "postalCode": {
-                                  "description": "Text specifying the postal code for an address",
-                                  "type": "string"
-                                },
-                                "streetAddress": {
-                                  "description": "The street address expressed as free form text",
-                                  "type": "string"
-                                }
-                              },
-                              "type": "object"
-                            },
-                            "servicePoint": {
-                              "description": "Service Point.",
-                              "properties": {
-                                "label": {
-                                  "description": "Label.",
-                                  "type": "string"
-                                },
-                                "url": {
-                                  "description": "Url.",
-                                  "type": "string"
-                                }
-                              },
-                              "type": "object"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "nextSteps": {
-                          "description": "Description of the next steps",
-                          "type": "string"
-                        },
-                        "remark": {
-                          "description": "Remark regarding the shipment status",
-                          "type": "string"
-                        },
-                        "status": {
-                          "description": "Short description of the status - title",
-                          "type": "string"
-                        },
-                        "statusCode": {
-                          "description": "Code of the status (high-level grouping statuses)",
-                          "enum": [
-                            "delivered",
-                            "failure",
-                            "pre-transit",
-                            "transit",
-                            "unknown"
-                          ],
-                          "type": "string"
-                        },
-                        "statusDetailed": {
-                          "description": "Detailed status of the shipment",
-                          "type": "string"
-                        },
-                        "timestamp": {
-                          "description": "A combination of date and time of day",
-                          "format": "iso8601-date-time",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "timestamp",
-                        "statusCode"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              "url": {
-                "description": "A link to current page",
-                "format": "uri",
-                "type": "string"
-              }
-            },
-            "type": "object"
+          "count": {
+            "description": "How many were found",
+            "type": "number"
           },
-          "has_more": {
-            "description": "Whether another page is available.",
+          "found": {
+            "description": "False if DHL has no shipment with this number (yet)",
             "type": "boolean"
           },
-          "next_cursor": {
-            "description": "Continuation token for the next page.",
-            "type": [
-              "string",
-              "null"
-            ]
+          "shipments": {
+            "description": "The shipments with this number",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "destination": {
+                  "additionalProperties": true,
+                  "description": "Where it is going: address with city and country",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "details": {
+                  "additionalProperties": true,
+                  "description": "Product, weight, pieces, references and proof of delivery",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "estimatedDeliveryTimeFrame": {
+                  "additionalProperties": true,
+                  "description": "The window DHL expects to deliver it in",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "estimatedTimeOfDelivery": {
+                  "description": "When DHL expects to deliver it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "events": {
+                  "description": "Each tracking event, newest first, with the same fields as status",
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "id": {
+                  "description": "The tracking number",
+                  "type": "string"
+                },
+                "origin": {
+                  "additionalProperties": true,
+                  "description": "Where it came from: address with city and country",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "service": {
+                  "description": "The DHL business handling it, such as express or parcel-de",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "status": {
+                  "additionalProperties": true,
+                  "description": "Its latest status: timestamp, location, statusCode (pre-transit, transit, delivered, failure, unknown), status and description",
+                  "nullable": true,
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -1330,11 +1071,35 @@
   "categories": [
     "E-Commerce"
   ],
-  "description": "Track DHL shipments across supported divisions with the Unified Shipment Tracking API.",
+  "description": "Work with DHL: track shipments across every DHL business, find service points, Packstations and post offices, and start workflows when a shipment's status changes or it has a new tracking event.",
   "display_name": "DHL",
   "id": "dhl",
   "logo": "https://www.lodol.com/app-icons/dhl-icon.svg",
   "triggers": {
+    "dhl_new_tracking_event_trigger": {
+      "description": "Runs once for each new event in a DHL shipment's tracking history, such as arrived at a hub or out for delivery: the way to keep a customer posted at every step. The events already there when the workflow is turned on don't start it. It checks every 30 minutes to stay within DHL's daily allowance.",
+      "display_name": "New tracking event",
+      "id": "dhl_new_tracking_event_trigger",
+      "output": {
+        "description": "DHL's description of the event.",
+        "estimated_delivery": "When DHL expects to deliver it, when it says.",
+        "event_time": "When the event happened.",
+        "location": "Where it happened, such as Leipzig, DE.",
+        "service": "The DHL service handling it, such as express or parcel-de.",
+        "status": "The status the event put it in, in plain words, such as In transit. Blank for an event with no status.",
+        "status_code": "The status as DHL codes it, such as transit.",
+        "tracking_number": "The shipment's tracking number."
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The DHL tracking number of the shipment to watch.",
+          "display_name": "Tracking number",
+          "name": "tracking_number",
+          "required": true
+        }
+      ]
+    },
     "dhl_shipment_status_changed_trigger": {
       "description": "Runs once each time a DHL shipment you enter moves to a new status, such as In transit or Delivered, or only to the statuses you choose: the way to tell a customer their parcel has arrived. It gives you the status, DHL's latest update, where it happened and the expected delivery time. The status the shipment is in when the workflow is turned on doesn't start it. To stay within DHL's daily allowance it checks every 30 minutes, so a status that lasts less than that may be missed. Turn the workflow off once the shipment is delivered.",
       "display_name": "Shipment status changed",

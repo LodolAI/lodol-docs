@@ -1,61 +1,48 @@
 {
   "actions": {
     "compute_metric_set": {
-      "description": "Compute metric set.",
+      "description": "Work out one of Agorapulse's report metric sets, such as reach or engagement, for some profiles over a period of up to a year.",
       "display_name": "Compute metric set",
-      "display_str_template": "Compute metric set.",
+      "display_str_template": "Compute the Agorapulse metric set {metric_set}.",
       "handler": "actions.compute_metric_set",
       "id": "agorapulse_compute_metric_set",
       "method": "POST",
       "mock_response": {
-        "response": {}
+        "metric_set": "content-reach",
+        "metrics": [
+          {
+            "key": "reach",
+            "name": "Reach"
+          }
+        ],
+        "presentation": null,
+        "skipped_profiles": [],
+        "values": {
+          "facebook_123456789": {
+            "reach": {
+              "value": 3400
+            }
+          }
+        }
       },
       "name": "compute_metric_set",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Profiles (account uids) to compute the metric set for",
-          "display_name": "Account uids",
-          "name": "account_uids",
-          "required": true,
-          "schema": {
-            "description": "Profiles (account uids) to compute the metric set for",
-            "items": {
-              "type": "string"
-            },
-            "minItems": 1,
-            "type": "array"
-          },
-          "type": "ParameterType.ARRAY"
-        },
-        {
-          "description": "Metric set identifier returned by discovery",
+          "description": "What to work out.",
           "display_name": "Metric set",
           "dynamic_source": "metric_sets",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "name": "metric_set",
@@ -63,99 +50,351 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Option values keyed by option name, as advertised in discovery",
+          "description": "The social profiles.",
+          "display_name": "Profiles",
+          "dynamic_source": "profiles",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "workspace_id"
+          ],
+          "multi_select": true,
+          "name": "profile_uids",
+          "required": true,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "The first day. Defaults to 30 days ago.",
+          "display_name": "From",
+          "name": "start_date",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "The last day. Defaults to today.",
+          "display_name": "To",
+          "name": "end_date",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "Only if the metric set takes options: their names and values, as 'List metric sets' gives them.",
           "display_name": "Options",
           "name": "options",
           "required": false,
-          "schema": {
-            "additionalProperties": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "description": "Option values keyed by option name, as advertised in discovery",
-            "nullable": true,
-            "type": "object"
-          },
           "type": "ParameterType.OBJECT"
-        },
-        {
-          "description": "Start date (inclusive) in YYYY-MM-DD format, e.g. 2025-06-01; defaults to 30 days ago. The range must be at most 1 year and cannot be in the future.",
-          "display_name": "Since",
-          "name": "since",
-          "required": false,
-          "type": "ParameterType.DATETIME"
-        },
-        {
-          "description": "End date (inclusive) in YYYY-MM-DD format, e.g. 2025-06-30; defaults to today",
-          "display_name": "Until",
-          "name": "until",
-          "required": false,
-          "type": "ParameterType.DATETIME"
         }
       ],
       "path": "/actions/library/agorapulse/compute-metric-set",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Metric set computed.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "metric_set": {
+            "description": "The metric set computed",
+            "type": "string"
+          },
+          "metrics": {
+            "description": "What each metric is",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "presentation": {
+            "description": "How Agorapulse shows them",
+            "nullable": true,
+            "type": "object"
+          },
+          "skipped_profiles": {
+            "description": "Profiles left out because reports do not cover their network",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "values": {
+            "description": "The figures, by profile and then metric",
             "type": "object"
           }
         },
         "type": "object"
       },
       "scopes": [
-        "read",
-        "write",
-        "modify",
-        "delete"
+        "read"
       ]
     },
-    "get_audience_report": {
-      "description": "Get audience report.",
-      "display_name": "Get audience report",
-      "display_str_template": "Get audience report.",
-      "handler": "actions.get_audience_report",
-      "id": "agorapulse_get_audience_report",
+    "create_note": {
+      "description": "Add a note to a workspace's publishing calendar over one or more days, such as a launch or a quiet period, optionally on some profiles.",
+      "display_name": "Add calendar note",
+      "display_str_template": "Add the Agorapulse calendar note {title}.",
+      "handler": "actions.create_note",
+      "id": "agorapulse_create_note",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "data": []
+        "note": {
+          "body": "No promos on the 14th",
+          "color": "GREEN",
+          "endDate": "2026-12-15",
+          "profileUids": [
+            "facebook_123456789"
+          ],
+          "startDate": "2026-12-14",
+          "title": "Spring sale",
+          "uid": "note_5f2c"
         }
       },
-      "name": "get_audience_report",
-      "output_formatter": "documented_api.render_response",
+      "name": "create_note",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Profile uid",
-          "display_name": "Profile uid",
+          "description": "The note's title.",
+          "display_name": "Title",
+          "name": "title",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The first day.",
+          "display_name": "From",
+          "name": "start_date",
+          "required": true,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "The last day. Defaults to the first.",
+          "display_name": "To",
+          "name": "end_date",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "More about it.",
+          "display_name": "Text",
+          "multiline": true,
+          "name": "body",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The note's color. Defaults to blue.",
+          "display_name": "Color",
+          "name": "color",
+          "options": [
+            {
+              "label": "Blue",
+              "value": "BLUE"
+            },
+            {
+              "label": "Red",
+              "value": "RED"
+            },
+            {
+              "label": "Yellow",
+              "value": "YELLOW"
+            },
+            {
+              "label": "Green",
+              "value": "GREEN"
+            },
+            {
+              "label": "Purple",
+              "value": "PURPLE"
+            },
+            {
+              "label": "Pink",
+              "value": "PINK"
+            },
+            {
+              "label": "Orange",
+              "value": "ORANGE"
+            },
+            {
+              "label": "Mint",
+              "value": "MINT"
+            },
+            {
+              "label": "Cyan",
+              "value": "CYAN"
+            },
+            {
+              "label": "Grey",
+              "value": "GREY"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The profiles it concerns. Leave blank for none.",
+          "display_name": "Profiles",
           "dynamic_source": "profiles",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
+            "workspace_id"
+          ],
+          "multi_select": true,
+          "name": "profile_uids",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/library/agorapulse/create-note",
+      "result_str_template": "Calendar note added.",
+      "returns": {
+        "properties": {
+          "note": {
+            "additionalProperties": true,
+            "description": "The note",
+            "properties": {
+              "body": {
+                "description": "Its text",
+                "nullable": true,
+                "type": "string"
+              },
+              "color": {
+                "description": "Its color, such as BLUE",
+                "nullable": true,
+                "type": "string"
+              },
+              "endDate": {
+                "description": "Its last day",
+                "nullable": true,
+                "type": "string"
+              },
+              "profileUids": {
+                "description": "The profiles it is on",
+                "items": {
+                  "description": "One value",
+                  "type": "string"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "startDate": {
+                "description": "Its first day",
+                "nullable": true,
+                "type": "string"
+              },
+              "title": {
+                "description": "Its title",
+                "nullable": true,
+                "type": "string"
+              },
+              "uid": {
+                "description": "The note's ID",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "delete_note": {
+      "description": "Delete a note from a workspace's publishing calendar.",
+      "display_name": "Delete calendar note",
+      "display_str_template": "Delete Agorapulse calendar note {note_uid}.",
+      "handler": "actions.delete_note",
+      "id": "agorapulse_delete_note",
+      "method": "POST",
+      "mock_response": {
+        "deleted": true,
+        "note_uid": "note_5f2c"
+      },
+      "name": "delete_note",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Agorapulse workspace.",
+          "display_name": "Workspace",
+          "dynamic_source": "workspaces",
+          "dynamic_source_allows_custom": true,
+          "name": "workspace_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The calendar note.",
+          "display_name": "Note",
+          "dynamic_source": "notes",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "workspace_id"
+          ],
+          "name": "note_uid",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/agorapulse/delete-note",
+      "result_str_template": "Calendar note deleted.",
+      "returns": {
+        "properties": {
+          "deleted": {
+            "description": "True once it is deleted",
+            "type": "boolean"
+          },
+          "note_uid": {
+            "description": "The note deleted",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "get_audience_report": {
+      "description": "Get a profile's audience figures, such as followers and engagement, for each day of a period.",
+      "display_name": "Get audience report",
+      "display_str_template": "Get audience report in Agorapulse.",
+      "handler": "actions.get_audience_report",
+      "id": "agorapulse_get_audience_report",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "rows": [
+          {
+            "date": "2026-12-01",
+            "engagementCount": 99,
+            "followersCount": 5400
+          }
+        ]
+      },
+      "name": "get_audience_report",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The Agorapulse workspace.",
+          "display_name": "Workspace",
+          "dynamic_source": "workspaces",
+          "dynamic_source_allows_custom": true,
+          "name": "workspace_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The social profile.",
+          "display_name": "Profile",
+          "dynamic_source": "profiles",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
             "workspace_id"
           ],
           "name": "profile_uid",
@@ -163,27 +402,47 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Start of the period, inclusive: a Unix timestamp in seconds (1767225600), an ISO 8601 date (2026-01-01) or an ISO 8601 date-time with offset (2026-01-01T00:00:00Z). The period is resolved to whole days in the profile time zone; an ISO 8601 date is taken as is. Must not be in the future, and until must be at most 365 days after since.",
-          "display_name": "Since",
-          "name": "since",
+          "description": "The first day.",
+          "display_name": "From",
+          "name": "start_date",
           "required": true,
-          "type": "ParameterType.DATETIME"
+          "type": "ParameterType.DATE"
         },
         {
-          "description": "End of the period, inclusive: a Unix timestamp in seconds (1767225600), an ISO 8601 date (2026-01-01) or an ISO 8601 date-time with offset (2026-01-01T00:00:00Z). The period is resolved to whole days in the profile time zone; an ISO 8601 date is taken as is. Must not be in the future, and until must be at most 365 days after since.",
-          "display_name": "Until",
-          "name": "until",
+          "description": "The last day (not in the future).",
+          "display_name": "To",
+          "name": "end_date",
           "required": true,
-          "type": "ParameterType.DATETIME"
+          "type": "ParameterType.DATE"
         }
       ],
       "path": "/actions/library/agorapulse/get-audience-report",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Report retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "rows": {
+            "description": "A row for each day or post",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "date": {
+                  "description": "The day",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "engagementCount": {
+                  "description": "Engagement that day",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -193,48 +452,47 @@
       ]
     },
     "get_community_report": {
-      "description": "Get community report.",
-      "display_name": "Get community report",
-      "display_str_template": "Get community report.",
+      "description": "Get how your team handled a profile's inbox each day of a period: replies sent, items reviewed and response times.",
+      "display_name": "Get community management report",
+      "display_str_template": "Get community management report in Agorapulse.",
       "handler": "actions.get_community_report",
       "id": "agorapulse_get_community_report",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "data": []
-        }
+        "count": 1,
+        "rows": [
+          {
+            "actions": [
+              {
+                "averageResponseTime": 1800,
+                "repliesCount": 4,
+                "reviewsCount": 9,
+                "username": "Sam Lee"
+              }
+            ],
+            "date": "2026-12-01",
+            "sentRepliesCount": 4
+          }
+        ]
       },
       "name": "get_community_report",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Profile uid",
-          "display_name": "Profile uid",
+          "description": "The social profile.",
+          "display_name": "Profile",
           "dynamic_source": "profiles",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "name": "profile_uid",
@@ -242,27 +500,56 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Start of the period, inclusive: a Unix timestamp in seconds (1767225600), an ISO 8601 date (2026-01-01) or an ISO 8601 date-time with offset (2026-01-01T00:00:00Z). The period is resolved to whole days in the profile time zone; an ISO 8601 date is taken as is. Must not be in the future, and until must be at most 365 days after since.",
-          "display_name": "Since",
-          "name": "since",
+          "description": "The first day.",
+          "display_name": "From",
+          "name": "start_date",
           "required": true,
-          "type": "ParameterType.DATETIME"
+          "type": "ParameterType.DATE"
         },
         {
-          "description": "End of the period, inclusive: a Unix timestamp in seconds (1767225600), an ISO 8601 date (2026-01-01) or an ISO 8601 date-time with offset (2026-01-01T00:00:00Z). The period is resolved to whole days in the profile time zone; an ISO 8601 date is taken as is. Must not be in the future, and until must be at most 365 days after since.",
-          "display_name": "Until",
-          "name": "until",
+          "description": "The last day (not in the future).",
+          "display_name": "To",
+          "name": "end_date",
           "required": true,
-          "type": "ParameterType.DATETIME"
+          "type": "ParameterType.DATE"
         }
       ],
       "path": "/actions/library/agorapulse/get-community-report",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Report retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "rows": {
+            "description": "A row for each day or post",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "actions": {
+                  "description": "What each team member did: replies, reviews and average response time",
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "date": {
+                  "description": "The day",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "sentRepliesCount": {
+                  "description": "Replies sent that day",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -272,46 +559,46 @@
       ]
     },
     "get_competitor_report": {
-      "description": "Get competitor report.",
+      "description": "Get how a Facebook page's or Instagram profile's competitors did over a period: their audience, posts and best content.",
       "display_name": "Get competitor report",
-      "display_str_template": "Get competitor report.",
+      "display_str_template": "Get an Agorapulse competitor report.",
       "handler": "actions.get_competitor_report",
       "id": "agorapulse_get_competitor_report",
       "method": "POST",
       "mock_response": {
-        "response": {}
+        "competitors": [
+          {
+            "followerCount": 12000,
+            "name": "Rival Shoes"
+          }
+        ],
+        "daily_audience_summary": null,
+        "limit_reached": false,
+        "posts_by_day_by_type": {
+          "2026-12-01": {
+            "photo": 2
+          }
+        },
+        "top_contents": []
       },
       "name": "get_competitor_report",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Profile uid",
-          "display_name": "Profile uid",
+          "description": "The social profile.",
+          "display_name": "Profile",
           "dynamic_source": "profiles",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "name": "profile_uid",
@@ -319,27 +606,54 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Start of the period, inclusive: a Unix timestamp in seconds (1767225600), an ISO 8601 date (2026-01-01) or an ISO 8601 date-time with offset (2026-01-01T00:00:00Z). The period is resolved to whole days in the profile time zone; an ISO 8601 date is taken as is. Must not be in the future, and until must be at most 365 days after since.",
-          "display_name": "Since",
-          "name": "since",
+          "description": "The first day.",
+          "display_name": "From",
+          "name": "start_date",
           "required": true,
-          "type": "ParameterType.DATETIME"
+          "type": "ParameterType.DATE"
         },
         {
-          "description": "End of the period, inclusive: a Unix timestamp in seconds (1767225600), an ISO 8601 date (2026-01-01) or an ISO 8601 date-time with offset (2026-01-01T00:00:00Z). The period is resolved to whole days in the profile time zone; an ISO 8601 date is taken as is. Must not be in the future, and until must be at most 365 days after since.",
-          "display_name": "Until",
-          "name": "until",
+          "description": "The last day (not in the future).",
+          "display_name": "To",
+          "name": "end_date",
           "required": true,
-          "type": "ParameterType.DATETIME"
+          "type": "ParameterType.DATE"
         }
       ],
       "path": "/actions/library/agorapulse/get-competitor-report",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Competitor report retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "competitors": {
+            "description": "Each competitor's figures",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "daily_audience_summary": {
+            "description": "Daily followers across competitors (10 or more tracked)",
+            "nullable": true,
             "type": "object"
+          },
+          "limit_reached": {
+            "description": "True when your plan's competitor limit is exceeded and no figures are computed",
+            "nullable": true,
+            "type": "boolean"
+          },
+          "posts_by_day_by_type": {
+            "description": "Posts per day and type",
+            "nullable": true,
+            "type": "object"
+          },
+          "top_contents": {
+            "description": "The competitors' best posts",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -349,48 +663,48 @@
       ]
     },
     "get_content_report": {
-      "description": "Get content report.",
+      "description": "Get the posts a profile published in a period, with each one's engagement and reach.",
       "display_name": "Get content report",
-      "display_str_template": "Get content report.",
+      "display_str_template": "Get content report in Agorapulse.",
       "handler": "actions.get_content_report",
       "id": "agorapulse_get_content_report",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "data": []
-        }
+        "count": 1,
+        "rows": [
+          {
+            "engagementCount": 577,
+            "id": "12232123",
+            "postUrl": "https://www.facebook.com/123456789/posts/1",
+            "publishingDate": "2026-12-01T15:00:00Z",
+            "reachCount": 2100,
+            "tags": [
+              "winter"
+            ],
+            "text": "Winter range is here",
+            "type": "PHOTO",
+            "username": "Sam Lee"
+          }
+        ]
       },
       "name": "get_content_report",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Profile uid",
-          "display_name": "Profile uid",
+          "description": "The social profile.",
+          "display_name": "Profile",
           "dynamic_source": "profiles",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "name": "profile_uid",
@@ -398,27 +712,80 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Start of the period, inclusive: a Unix timestamp in seconds (1767225600), an ISO 8601 date (2026-01-01) or an ISO 8601 date-time with offset (2026-01-01T00:00:00Z). The period is resolved to whole days in the profile time zone; an ISO 8601 date is taken as is. Must not be in the future, and until must be at most 365 days after since.",
-          "display_name": "Since",
-          "name": "since",
+          "description": "The first day.",
+          "display_name": "From",
+          "name": "start_date",
           "required": true,
-          "type": "ParameterType.DATETIME"
+          "type": "ParameterType.DATE"
         },
         {
-          "description": "End of the period, inclusive: a Unix timestamp in seconds (1767225600), an ISO 8601 date (2026-01-01) or an ISO 8601 date-time with offset (2026-01-01T00:00:00Z). The period is resolved to whole days in the profile time zone; an ISO 8601 date is taken as is. Must not be in the future, and until must be at most 365 days after since.",
-          "display_name": "Until",
-          "name": "until",
+          "description": "The last day (not in the future).",
+          "display_name": "To",
+          "name": "end_date",
           "required": true,
-          "type": "ParameterType.DATETIME"
+          "type": "ParameterType.DATE"
         }
       ],
       "path": "/actions/library/agorapulse/get-content-report",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Report retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "rows": {
+            "description": "A row for each day or post",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "engagementCount": {
+                  "description": "Its engagement",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "id": {
+                  "description": "The post's ID on its network",
+                  "type": "string"
+                },
+                "postUrl": {
+                  "description": "The post's link",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "publishingDate": {
+                  "description": "When it was published",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "tags": {
+                  "description": "Its tags in Agorapulse",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "text": {
+                  "description": "The post's text",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "type": {
+                  "description": "The kind of post, such as PHOTO or VIDEO",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "username": {
+                  "description": "Who published it",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -428,48 +795,58 @@
       ]
     },
     "get_inbox_item": {
-      "description": "Get inbox item.",
+      "description": "Get one inbox item: its text, author, labels, sentiment and whether it is reviewed.",
       "display_name": "Get inbox item",
-      "display_str_template": "Get inbox item.",
+      "display_str_template": "Get Agorapulse inbox item {item_id}.",
       "handler": "actions.get_inbox_item",
       "id": "agorapulse_get_inbox_item",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "id": "example"
+        "item": {
+          "agorapulseLink": "https://app.agorapulse.com/inbox/1786543210987654321",
+          "canReply": true,
+          "creationDate": "2026-12-08T10:12:00Z",
+          "creator": {
+            "id": "998877",
+            "name": "Sam Lee"
+          },
+          "hidden": false,
+          "id": "1786543210987654321",
+          "labels": [
+            "sizing"
+          ],
+          "networkLink": "https://www.facebook.com/123456789/posts/1",
+          "parentId": "1786543210000000000",
+          "postId": "123456789_1",
+          "profile": {
+            "name": "Acme Shoes",
+            "network": "FACEBOOK",
+            "uid": "facebook_123456789"
+          },
+          "reviewed": false,
+          "sentiment": "NEUTRAL",
+          "text": "Do these come in size 12?",
+          "type": "COMMENT"
         }
       },
       "name": "get_inbox_item",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Profile uid, as returned by the profiles endpoint",
-          "display_name": "Profile uid",
+          "description": "The social profile.",
+          "display_name": "Profile",
           "dynamic_source": "profiles",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "name": "profile_uid",
@@ -477,7 +854,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Item id, as returned by the items endpoint. It also resolves the parentId and postId of an item, and the id an history event carries.",
+          "description": "The inbox item's ID, from 'Find inbox items' or the New inbox item trigger.",
           "display_name": "Item ID",
           "name": "item_id",
           "required": true,
@@ -485,11 +862,122 @@
         }
       ],
       "path": "/actions/library/agorapulse/get-inbox-item",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Inbox item retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "item": {
+            "additionalProperties": true,
+            "description": "The item",
+            "properties": {
+              "agorapulseLink": {
+                "description": "Its link in Agorapulse",
+                "nullable": true,
+                "type": "string"
+              },
+              "canReply": {
+                "description": "False when replies are known to be off",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "creationDate": {
+                "description": "When it was posted",
+                "nullable": true,
+                "type": "string"
+              },
+              "creator": {
+                "additionalProperties": true,
+                "description": "Who wrote it",
+                "nullable": true,
+                "properties": {
+                  "id": {
+                    "description": "The author's ID on the network",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "The author's name",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "hidden": {
+                "description": "Whether it is hidden on its network",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "id": {
+                "description": "The item's ID",
+                "type": "string"
+              },
+              "labels": {
+                "description": "Its labels",
+                "items": {
+                  "description": "One value",
+                  "type": "string"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "networkLink": {
+                "description": "Its link on the network",
+                "nullable": true,
+                "type": "string"
+              },
+              "parentId": {
+                "description": "The post or conversation it belongs to",
+                "nullable": true,
+                "type": "string"
+              },
+              "postId": {
+                "description": "The post it is on",
+                "nullable": true,
+                "type": "string"
+              },
+              "profile": {
+                "additionalProperties": true,
+                "description": "The profile it reached",
+                "nullable": true,
+                "properties": {
+                  "name": {
+                    "description": "The profile's name",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "network": {
+                    "description": "Its network",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "uid": {
+                    "description": "The profile's UID",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "reviewed": {
+                "description": "Whether it is reviewed (false while it is To review)",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "sentiment": {
+                "description": "POSITIVE, NEUTRAL or NEGATIVE",
+                "nullable": true,
+                "type": "string"
+              },
+              "text": {
+                "description": "Its text",
+                "nullable": true,
+                "type": "string"
+              },
+              "type": {
+                "description": "COMMENT, PRIVATE_MESSAGE, CONVERSATION or POST",
+                "nullable": true,
+                "type": "string"
+              }
+            },
             "type": "object"
           }
         },
@@ -500,48 +988,41 @@
       ]
     },
     "get_search_engagement": {
-      "description": "Get search engagement.",
-      "display_name": "Get search engagement",
-      "display_str_template": "Get search engagement.",
+      "description": "Add up the reactions, comments and shares a listening search's mentions got in a period, in total or by date, network or competitor.",
+      "display_name": "Get listening engagement",
+      "display_str_template": "Get listening engagement in Agorapulse.",
       "handler": "actions.get_search_engagement",
       "id": "agorapulse_get_search_engagement",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "groups": []
+        "engagement": {
+          "commentCount": 300,
+          "count": 3400,
+          "granularity": null,
+          "groupBy": null,
+          "groups": [],
+          "reactionCount": 3000,
+          "shareCount": 100
         }
       },
       "name": "get_search_engagement",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Id of the listening search the metric is computed on",
-          "display_name": "Search",
+          "description": "The listening search.",
+          "display_name": "Listening search",
           "dynamic_source": "searches",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "name": "search_id",
@@ -549,21 +1030,21 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Take into account the items published after this date (inclusive), ISO 8601. Defaults to the start of the day six days ago, so an unbounded request covers the last seven days.",
-          "display_name": "Since",
-          "name": "since",
+          "description": "From this time. Defaults to 6 days ago.",
+          "display_name": "From",
+          "name": "start",
           "required": false,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Take into account the items published before this date (inclusive), ISO 8601. Defaults to the end of the current day.",
-          "display_name": "Until",
-          "name": "until",
+          "description": "Up to this time. Defaults to the end of today.",
+          "display_name": "To",
+          "name": "end",
           "required": false,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Take into account the items from these social networks only",
+          "description": "Only these networks. Leave blank for all.",
           "display_name": "Networks",
           "multi_select": true,
           "name": "networks",
@@ -577,19 +1058,19 @@
               "value": "INSTAGRAM"
             },
             {
-              "label": "Twitter",
+              "label": "X (Twitter)",
               "value": "TWITTER"
             },
             {
-              "label": "Linkedin",
+              "label": "LinkedIn",
               "value": "LINKEDIN"
             },
             {
-              "label": "Tiktok",
+              "label": "TikTok",
               "value": "TIKTOK"
             },
             {
-              "label": "Youtube",
+              "label": "YouTube",
               "value": "YOUTUBE"
             },
             {
@@ -597,42 +1078,24 @@
               "value": "REDDIT"
             },
             {
-              "label": "Web news",
+              "label": "News sites",
               "value": "WEB_NEWS"
             },
             {
-              "label": "Web blog",
+              "label": "Blogs",
               "value": "WEB_BLOG"
             },
             {
-              "label": "Web forum",
+              "label": "Forums",
               "value": "WEB_FORUM"
             }
           ],
           "required": false,
-          "schema": {
-            "items": {
-              "enum": [
-                "FACEBOOK",
-                "INSTAGRAM",
-                "TWITTER",
-                "LINKEDIN",
-                "TIKTOK",
-                "YOUTUBE",
-                "REDDIT",
-                "WEB_NEWS",
-                "WEB_BLOG",
-                "WEB_FORUM"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Take into account the items with these sentiments only",
-          "display_name": "Sentiments",
+          "description": "Only mentions with this sentiment.",
+          "display_name": "Sentiment",
           "multi_select": true,
           "name": "sentiments",
           "options": [
@@ -641,51 +1104,34 @@
               "value": "POSITIVE"
             },
             {
-              "label": "Negative",
-              "value": "NEGATIVE"
-            },
-            {
               "label": "Neutral",
               "value": "NEUTRAL"
+            },
+            {
+              "label": "Negative",
+              "value": "NEGATIVE"
             }
           ],
           "required": false,
-          "schema": {
-            "items": {
-              "enum": [
-                "POSITIVE",
-                "NEGATIVE",
-                "NEUTRAL"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Take into account the items whose extracted keywords include this one only, matched exactly and case-insensitively against the values the keywords endpoint returns. An unknown keyword returns an empty result. Items whose keyword extraction found no text or failed carry no keyword and are never counted.",
-          "display_name": "Keyword",
+          "description": "Only mentions about this topic, as 'Get listening topics' gives it.",
+          "display_name": "Topic",
           "name": "keyword",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Take into account the items that matched these competitors of a competitive search only. The names are the ones the searches endpoint returns; an unknown name, or a search that is not competitive, is rejected. An item matching two competitors is counted for both.",
+          "description": "Only mentions of these competitors (competitive searches), by name.",
           "display_name": "Competitors",
           "name": "competitors",
           "required": false,
-          "schema": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Dimension to break the metric down along. Omit it for the overall figure. DATE returns one group per period step and echoes the granularity, NETWORK one per social network, COMPETITOR one per competitor of a competitive search :  and no total, since an item matching two competitors counts in both groups.",
-          "display_name": "Group by",
+          "description": "Split the figures by date, network or competitor. Leave blank for totals.",
+          "display_name": "Break down by",
           "name": "group_by",
           "options": [
             {
@@ -697,7 +1143,7 @@
               "value": "NETWORK"
             },
             {
-              "label": "Competitor",
+              "label": "Competitor (competitive searches)",
               "value": "COMPETITOR"
             }
           ],
@@ -706,11 +1152,53 @@
         }
       ],
       "path": "/actions/library/agorapulse/get-search-engagement",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Listening figures retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "engagement": {
+            "additionalProperties": true,
+            "description": "Add up the reactions, comments and shares a listening search's mentions got in a period, in total or by date, network or competitor.",
+            "properties": {
+              "commentCount": {
+                "description": "Comments",
+                "nullable": true,
+                "type": "number"
+              },
+              "count": {
+                "description": "All interactions",
+                "nullable": true,
+                "type": "number"
+              },
+              "granularity": {
+                "description": "The step of a date breakdown",
+                "nullable": true,
+                "type": "string"
+              },
+              "groupBy": {
+                "description": "The breakdown asked for",
+                "nullable": true,
+                "type": "string"
+              },
+              "groups": {
+                "description": "The breakdown: one entry per date, network or competitor",
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "reactionCount": {
+                "description": "Reactions",
+                "nullable": true,
+                "type": "number"
+              },
+              "shareCount": {
+                "description": "Shares",
+                "nullable": true,
+                "type": "number"
+              }
+            },
             "type": "object"
           }
         },
@@ -721,48 +1209,45 @@
       ]
     },
     "get_search_keywords": {
-      "description": "Get search keywords.",
-      "display_name": "Get search keywords",
-      "display_str_template": "Get search keywords.",
+      "description": "List the topics a listening search's mentions talk about in a period, with how many mention each and their sentiment.",
+      "display_name": "Get listening topics",
+      "display_str_template": "Get Agorapulse listening topics.",
       "handler": "actions.get_search_keywords",
       "id": "agorapulse_get_search_keywords",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "keywords": []
-        }
+        "count": 1,
+        "keywords": [
+          {
+            "commentCount": 30,
+            "count": 14,
+            "keyword": "sizing",
+            "negativeCount": 5,
+            "neutralCount": 6,
+            "positiveCount": 3,
+            "reactionCount": 120,
+            "shareCount": 4
+          }
+        ]
       },
       "name": "get_search_keywords",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Id of the listening search whose keywords are returned",
-          "display_name": "Search",
+          "description": "The listening search.",
+          "display_name": "Listening search",
           "dynamic_source": "searches",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "name": "search_id",
@@ -770,21 +1255,21 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Take into account the items published after this date (inclusive), ISO 8601. Defaults to the start of the day six days ago, so an unbounded request covers the last seven days.",
-          "display_name": "Since",
-          "name": "since",
+          "description": "From this time. Defaults to 6 days ago.",
+          "display_name": "From",
+          "name": "start",
           "required": false,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Take into account the items published before this date (inclusive), ISO 8601. Defaults to the end of the current day.",
-          "display_name": "Until",
-          "name": "until",
+          "description": "Up to this time. Defaults to the end of today.",
+          "display_name": "To",
+          "name": "end",
           "required": false,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Take into account the items from these social networks only",
+          "description": "Only these networks. Leave blank for all.",
           "display_name": "Networks",
           "multi_select": true,
           "name": "networks",
@@ -798,19 +1283,19 @@
               "value": "INSTAGRAM"
             },
             {
-              "label": "Twitter",
+              "label": "X (Twitter)",
               "value": "TWITTER"
             },
             {
-              "label": "Linkedin",
+              "label": "LinkedIn",
               "value": "LINKEDIN"
             },
             {
-              "label": "Tiktok",
+              "label": "TikTok",
               "value": "TIKTOK"
             },
             {
-              "label": "Youtube",
+              "label": "YouTube",
               "value": "YOUTUBE"
             },
             {
@@ -818,42 +1303,24 @@
               "value": "REDDIT"
             },
             {
-              "label": "Web news",
+              "label": "News sites",
               "value": "WEB_NEWS"
             },
             {
-              "label": "Web blog",
+              "label": "Blogs",
               "value": "WEB_BLOG"
             },
             {
-              "label": "Web forum",
+              "label": "Forums",
               "value": "WEB_FORUM"
             }
           ],
           "required": false,
-          "schema": {
-            "items": {
-              "enum": [
-                "FACEBOOK",
-                "INSTAGRAM",
-                "TWITTER",
-                "LINKEDIN",
-                "TIKTOK",
-                "YOUTUBE",
-                "REDDIT",
-                "WEB_NEWS",
-                "WEB_BLOG",
-                "WEB_FORUM"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Take into account the items with these sentiments only, which is how to read what a search is complained about",
-          "display_name": "Sentiments",
+          "description": "Only mentions with this sentiment.",
+          "display_name": "Sentiment",
           "multi_select": true,
           "name": "sentiments",
           "options": [
@@ -862,63 +1329,98 @@
               "value": "POSITIVE"
             },
             {
-              "label": "Negative",
-              "value": "NEGATIVE"
-            },
-            {
               "label": "Neutral",
               "value": "NEUTRAL"
+            },
+            {
+              "label": "Negative",
+              "value": "NEGATIVE"
             }
           ],
           "required": false,
-          "schema": {
-            "items": {
-              "enum": [
-                "POSITIVE",
-                "NEGATIVE",
-                "NEUTRAL"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Take into account the items whose extracted keywords include this one only, matched exactly and case-insensitively. The keywords returned are then the ones mentioned alongside it.",
-          "display_name": "Keyword",
+          "description": "Only mentions about this topic, as 'Get listening topics' gives it.",
+          "display_name": "Topic",
           "name": "keyword",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Take into account the items that matched these competitors of a competitive search only. The names are the ones the searches endpoint returns; an unknown name, or a search that is not competitive, is rejected.",
+          "description": "Only mentions of these competitors (competitive searches), by name.",
           "display_name": "Competitors",
           "name": "competitors",
           "required": false,
-          "schema": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Number of keywords to return. Must be between 1 and 100.",
-          "display_name": "Size",
+          "description": "How many topics, up to 100.",
+          "display_name": "How many",
+          "maximum": 100,
+          "minimum": 1,
           "name": "size",
           "required": false,
           "type": "ParameterType.NUMBER"
         }
       ],
       "path": "/actions/library/agorapulse/get-search-keywords",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Listening topics retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "keywords": {
+            "description": "The topics, most mentioned first",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "commentCount": {
+                  "description": "Their comments",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "count": {
+                  "description": "Mentions of it",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "keyword": {
+                  "description": "The topic, lowercased",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "negativeCount": {
+                  "description": "Negative ones",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "neutralCount": {
+                  "description": "Neutral ones",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "positiveCount": {
+                  "description": "Positive ones",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "reactionCount": {
+                  "description": "Their reactions",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "shareCount": {
+                  "description": "Their shares",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -928,48 +1430,42 @@
       ]
     },
     "get_search_sentiment": {
-      "description": "Get search sentiment.",
-      "display_name": "Get search sentiment",
-      "display_str_template": "Get search sentiment.",
+      "description": "Count a listening search's positive, neutral and negative mentions in a period, in total or by date, network or competitor.",
+      "display_name": "Get listening sentiment",
+      "display_str_template": "Get listening sentiment in Agorapulse.",
       "handler": "actions.get_search_sentiment",
       "id": "agorapulse_get_search_sentiment",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "groups": []
+        "sentiment": {
+          "granularity": null,
+          "groupBy": null,
+          "groups": [],
+          "negativeCount": 20,
+          "neutralCount": 48,
+          "positiveCount": 52,
+          "score": 72,
+          "unclassifiedCount": 0
         }
       },
       "name": "get_search_sentiment",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Id of the listening search the metric is computed on",
-          "display_name": "Search",
+          "description": "The listening search.",
+          "display_name": "Listening search",
           "dynamic_source": "searches",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "name": "search_id",
@@ -977,21 +1473,21 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Take into account the items published after this date (inclusive), ISO 8601. Defaults to the start of the day six days ago, so an unbounded request covers the last seven days.",
-          "display_name": "Since",
-          "name": "since",
+          "description": "From this time. Defaults to 6 days ago.",
+          "display_name": "From",
+          "name": "start",
           "required": false,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Take into account the items published before this date (inclusive), ISO 8601. Defaults to the end of the current day.",
-          "display_name": "Until",
-          "name": "until",
+          "description": "Up to this time. Defaults to the end of today.",
+          "display_name": "To",
+          "name": "end",
           "required": false,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Take into account the items from these social networks only",
+          "description": "Only these networks. Leave blank for all.",
           "display_name": "Networks",
           "multi_select": true,
           "name": "networks",
@@ -1005,19 +1501,19 @@
               "value": "INSTAGRAM"
             },
             {
-              "label": "Twitter",
+              "label": "X (Twitter)",
               "value": "TWITTER"
             },
             {
-              "label": "Linkedin",
+              "label": "LinkedIn",
               "value": "LINKEDIN"
             },
             {
-              "label": "Tiktok",
+              "label": "TikTok",
               "value": "TIKTOK"
             },
             {
-              "label": "Youtube",
+              "label": "YouTube",
               "value": "YOUTUBE"
             },
             {
@@ -1025,42 +1521,24 @@
               "value": "REDDIT"
             },
             {
-              "label": "Web news",
+              "label": "News sites",
               "value": "WEB_NEWS"
             },
             {
-              "label": "Web blog",
+              "label": "Blogs",
               "value": "WEB_BLOG"
             },
             {
-              "label": "Web forum",
+              "label": "Forums",
               "value": "WEB_FORUM"
             }
           ],
           "required": false,
-          "schema": {
-            "items": {
-              "enum": [
-                "FACEBOOK",
-                "INSTAGRAM",
-                "TWITTER",
-                "LINKEDIN",
-                "TIKTOK",
-                "YOUTUBE",
-                "REDDIT",
-                "WEB_NEWS",
-                "WEB_BLOG",
-                "WEB_FORUM"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Take into account the items with these sentiments only",
-          "display_name": "Sentiments",
+          "description": "Only mentions with this sentiment.",
+          "display_name": "Sentiment",
           "multi_select": true,
           "name": "sentiments",
           "options": [
@@ -1069,51 +1547,34 @@
               "value": "POSITIVE"
             },
             {
-              "label": "Negative",
-              "value": "NEGATIVE"
-            },
-            {
               "label": "Neutral",
               "value": "NEUTRAL"
+            },
+            {
+              "label": "Negative",
+              "value": "NEGATIVE"
             }
           ],
           "required": false,
-          "schema": {
-            "items": {
-              "enum": [
-                "POSITIVE",
-                "NEGATIVE",
-                "NEUTRAL"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Take into account the items whose extracted keywords include this one only, matched exactly and case-insensitively against the values the keywords endpoint returns. An unknown keyword returns an empty result. Items whose keyword extraction found no text or failed carry no keyword and are never counted.",
-          "display_name": "Keyword",
+          "description": "Only mentions about this topic, as 'Get listening topics' gives it.",
+          "display_name": "Topic",
           "name": "keyword",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Take into account the items that matched these competitors of a competitive search only. The names are the ones the searches endpoint returns; an unknown name, or a search that is not competitive, is rejected. An item matching two competitors is counted for both.",
+          "description": "Only mentions of these competitors (competitive searches), by name.",
           "display_name": "Competitors",
           "name": "competitors",
           "required": false,
-          "schema": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Dimension to break the metric down along. Omit it for the overall figure. DATE returns one group per period step and echoes the granularity, NETWORK one per social network, COMPETITOR one per competitor of a competitive search :  and no total, since an item matching two competitors counts in both groups.",
-          "display_name": "Group by",
+          "description": "Split the figures by date, network or competitor. Leave blank for totals.",
+          "display_name": "Break down by",
           "name": "group_by",
           "options": [
             {
@@ -1125,7 +1586,7 @@
               "value": "NETWORK"
             },
             {
-              "label": "Competitor",
+              "label": "Competitor (competitive searches)",
               "value": "COMPETITOR"
             }
           ],
@@ -1134,11 +1595,58 @@
         }
       ],
       "path": "/actions/library/agorapulse/get-search-sentiment",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Listening figures retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "sentiment": {
+            "additionalProperties": true,
+            "description": "Count a listening search's positive, neutral and negative mentions in a period, in total or by date, network or competitor.",
+            "properties": {
+              "granularity": {
+                "description": "The step of a date breakdown",
+                "nullable": true,
+                "type": "string"
+              },
+              "groupBy": {
+                "description": "The breakdown asked for",
+                "nullable": true,
+                "type": "string"
+              },
+              "groups": {
+                "description": "The breakdown: one entry per date, network or competitor",
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "negativeCount": {
+                "description": "Negative mentions",
+                "nullable": true,
+                "type": "number"
+              },
+              "neutralCount": {
+                "description": "Neutral mentions",
+                "nullable": true,
+                "type": "number"
+              },
+              "positiveCount": {
+                "description": "Positive mentions",
+                "nullable": true,
+                "type": "number"
+              },
+              "score": {
+                "description": "Share of classified mentions that are positive, 0 to 100",
+                "nullable": true,
+                "type": "number"
+              },
+              "unclassifiedCount": {
+                "description": "Mentions not classified",
+                "nullable": true,
+                "type": "number"
+              }
+            },
             "type": "object"
           }
         },
@@ -1149,48 +1657,47 @@
       ]
     },
     "get_search_volume": {
-      "description": "Get search volume.",
-      "display_name": "Get search volume",
-      "display_str_template": "Get search volume.",
+      "description": "Count a listening search's mentions in a period, in total or by date, network or competitor.",
+      "display_name": "Get listening volume",
+      "display_str_template": "Get listening volume in Agorapulse.",
       "handler": "actions.get_search_volume",
       "id": "agorapulse_get_search_volume",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "groups": []
+        "volume": {
+          "granularity": "DAY",
+          "groupBy": "DATE",
+          "groups": [
+            {
+              "count": 52,
+              "key": "2026-12-07"
+            },
+            {
+              "count": 68,
+              "key": "2026-12-08"
+            }
+          ],
+          "total": 120
         }
       },
       "name": "get_search_volume",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Id of the listening search the metric is computed on",
-          "display_name": "Search",
+          "description": "The listening search.",
+          "display_name": "Listening search",
           "dynamic_source": "searches",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "name": "search_id",
@@ -1198,21 +1705,21 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Take into account the items published after this date (inclusive), ISO 8601. Defaults to the start of the day six days ago, so an unbounded request covers the last seven days.",
-          "display_name": "Since",
-          "name": "since",
+          "description": "From this time. Defaults to 6 days ago.",
+          "display_name": "From",
+          "name": "start",
           "required": false,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Take into account the items published before this date (inclusive), ISO 8601. Defaults to the end of the current day.",
-          "display_name": "Until",
-          "name": "until",
+          "description": "Up to this time. Defaults to the end of today.",
+          "display_name": "To",
+          "name": "end",
           "required": false,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Take into account the items from these social networks only",
+          "description": "Only these networks. Leave blank for all.",
           "display_name": "Networks",
           "multi_select": true,
           "name": "networks",
@@ -1226,19 +1733,19 @@
               "value": "INSTAGRAM"
             },
             {
-              "label": "Twitter",
+              "label": "X (Twitter)",
               "value": "TWITTER"
             },
             {
-              "label": "Linkedin",
+              "label": "LinkedIn",
               "value": "LINKEDIN"
             },
             {
-              "label": "Tiktok",
+              "label": "TikTok",
               "value": "TIKTOK"
             },
             {
-              "label": "Youtube",
+              "label": "YouTube",
               "value": "YOUTUBE"
             },
             {
@@ -1246,42 +1753,24 @@
               "value": "REDDIT"
             },
             {
-              "label": "Web news",
+              "label": "News sites",
               "value": "WEB_NEWS"
             },
             {
-              "label": "Web blog",
+              "label": "Blogs",
               "value": "WEB_BLOG"
             },
             {
-              "label": "Web forum",
+              "label": "Forums",
               "value": "WEB_FORUM"
             }
           ],
           "required": false,
-          "schema": {
-            "items": {
-              "enum": [
-                "FACEBOOK",
-                "INSTAGRAM",
-                "TWITTER",
-                "LINKEDIN",
-                "TIKTOK",
-                "YOUTUBE",
-                "REDDIT",
-                "WEB_NEWS",
-                "WEB_BLOG",
-                "WEB_FORUM"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Take into account the items with these sentiments only",
-          "display_name": "Sentiments",
+          "description": "Only mentions with this sentiment.",
+          "display_name": "Sentiment",
           "multi_select": true,
           "name": "sentiments",
           "options": [
@@ -1290,51 +1779,34 @@
               "value": "POSITIVE"
             },
             {
-              "label": "Negative",
-              "value": "NEGATIVE"
-            },
-            {
               "label": "Neutral",
               "value": "NEUTRAL"
+            },
+            {
+              "label": "Negative",
+              "value": "NEGATIVE"
             }
           ],
           "required": false,
-          "schema": {
-            "items": {
-              "enum": [
-                "POSITIVE",
-                "NEGATIVE",
-                "NEUTRAL"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Take into account the items whose extracted keywords include this one only, matched exactly and case-insensitively against the values the keywords endpoint returns. An unknown keyword returns an empty result. Items whose keyword extraction found no text or failed carry no keyword and are never counted.",
-          "display_name": "Keyword",
+          "description": "Only mentions about this topic, as 'Get listening topics' gives it.",
+          "display_name": "Topic",
           "name": "keyword",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Take into account the items that matched these competitors of a competitive search only. The names are the ones the searches endpoint returns; an unknown name, or a search that is not competitive, is rejected. An item matching two competitors is counted for both.",
+          "description": "Only mentions of these competitors (competitive searches), by name.",
           "display_name": "Competitors",
           "name": "competitors",
           "required": false,
-          "schema": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Dimension to break the metric down along. Omit it for the overall figure. DATE returns one group per period step and echoes the granularity, NETWORK one per social network, COMPETITOR one per competitor of a competitive search :  and no total, since an item matching two competitors counts in both groups.",
-          "display_name": "Group by",
+          "description": "Split the figures by date, network or competitor. Leave blank for totals.",
+          "display_name": "Break down by",
           "name": "group_by",
           "options": [
             {
@@ -1346,7 +1818,7 @@
               "value": "NETWORK"
             },
             {
-              "label": "Competitor",
+              "label": "Competitor (competitive searches)",
               "value": "COMPETITOR"
             }
           ],
@@ -1355,11 +1827,38 @@
         }
       ],
       "path": "/actions/library/agorapulse/get-search-volume",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Listening figures retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
+          "volume": {
+            "additionalProperties": true,
+            "description": "Count a listening search's mentions in a period, in total or by date, network or competitor.",
+            "properties": {
+              "granularity": {
+                "description": "The step of a date breakdown",
+                "nullable": true,
+                "type": "string"
+              },
+              "groupBy": {
+                "description": "The breakdown asked for",
+                "nullable": true,
+                "type": "string"
+              },
+              "groups": {
+                "description": "The breakdown: one entry per date, network or competitor",
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "total": {
+                "description": "Mentions",
+                "nullable": true,
+                "type": "number"
+              }
+            },
             "type": "object"
           }
         },
@@ -1370,48 +1869,45 @@
       ]
     },
     "list_competitors": {
-      "description": "List competitors.",
+      "description": "List the competitors tracked for a Facebook page or Instagram business profile.",
       "display_name": "List competitors",
-      "display_str_template": "List competitors.",
+      "display_str_template": "List Agorapulse competitors.",
       "handler": "actions.list_competitors",
       "id": "agorapulse_list_competitors",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "data": []
-        }
+        "competitors": [
+          {
+            "followerCount": 12000,
+            "lastSyncedDate": "2026-12-08T03:00:00Z",
+            "name": "Rival Shoes",
+            "pictureUrl": "https://example.com/rival.png",
+            "selected": true,
+            "service": "facebook",
+            "uid": "facebook_555",
+            "username": "rivalshoes"
+          }
+        ],
+        "count": 1
       },
       "name": "list_competitors",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Profile uid",
-          "display_name": "Profile uid",
+          "description": "The social profile.",
+          "display_name": "Profile",
           "dynamic_source": "profiles",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "name": "profile_uid",
@@ -1420,12 +1916,62 @@
         }
       ],
       "path": "/actions/library/agorapulse/list-competitors",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Competitors retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "competitors": {
+            "description": "The competitors",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "followerCount": {
+                  "description": "Its latest follower count",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "lastSyncedDate": {
+                  "description": "When its data was last synchronized (daily)",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Its page or account name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "pictureUrl": {
+                  "description": "Its profile picture",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "selected": {
+                  "description": "Whether it is in the profile's competitor report",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "service": {
+                  "description": "facebook or instagram",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "uid": {
+                  "description": "The competitor's ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "username": {
+                  "description": "Its username",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
           }
         },
         "type": "object"
@@ -1435,98 +1981,149 @@
       ]
     },
     "list_inbox_items": {
-      "description": "List inbox items.",
-      "display_name": "List inbox items",
-      "display_str_template": "List inbox items.",
+      "description": "Find the comments, messages, mentions and reviews in profiles' social inbox, such as those still to review, negative ones or ones containing some words.",
+      "display_name": "Find inbox items",
+      "display_str_template": "Find Agorapulse inbox items.",
       "handler": "actions.list_inbox_items",
       "id": "agorapulse_list_inbox_items",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "items": [],
-          "offset": "example"
-        }
+        "count": 1,
+        "items": [
+          {
+            "agorapulseLink": "https://app.agorapulse.com/inbox/1786543210987654321",
+            "canReply": true,
+            "creationDate": "2026-12-08T10:12:00Z",
+            "creator": {
+              "id": "998877",
+              "name": "Sam Lee"
+            },
+            "hidden": false,
+            "id": "1786543210987654321",
+            "labels": [
+              "sizing"
+            ],
+            "networkLink": "https://www.facebook.com/123456789/posts/1",
+            "parentId": "1786543210000000000",
+            "postId": "123456789_1",
+            "profile": {
+              "name": "Acme Shoes",
+              "network": "FACEBOOK",
+              "uid": "facebook_123456789"
+            },
+            "reviewed": false,
+            "sentiment": "NEUTRAL",
+            "text": "Do these come in size 12?",
+            "type": "COMMENT"
+          }
+        ],
+        "next_offset": null
       },
       "name": "list_inbox_items",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Set of profile UIDs to filter items, at least one is required. Only items from these profiles will be returned.",
-          "display_name": "Profile uids",
+          "description": "The social profiles.",
+          "display_name": "Profiles",
           "dynamic_source": "profiles",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "multi_select": true,
           "name": "profile_uids",
-          "required": false,
-          "schema": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
+          "required": true,
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Deprecated: use profileUids instead, which takes precedence when both are provided.",
-          "display_name": "Account uids",
-          "name": "account_uids",
+          "description": "Only items from this time.",
+          "display_name": "From",
+          "name": "start",
           "required": false,
-          "schema": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "type": "ParameterType.ARRAY"
+          "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Filter items in the To review state: not yet marked reviewed by a team member. Unrelated to approval workflows.",
+          "description": "Only items up to this time.",
+          "display_name": "To",
+          "name": "end",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "description": "Yes for only items still to review, No for only reviewed ones.",
           "display_name": "To review",
           "name": "to_review",
+          "options": [
+            {
+              "label": "Yes",
+              "value": "yes"
+            },
+            {
+              "label": "No",
+              "value": "no"
+            }
+          ],
           "required": false,
-          "type": "ParameterType.BOOLEAN"
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Filter items by labels. Only items with these labels will be returned.",
-          "display_name": "Labels",
-          "name": "labels",
-          "required": false,
-          "schema": {
-            "items": {
-              "type": "string"
+          "description": "Only these kinds of item.",
+          "display_name": "Types",
+          "multi_select": true,
+          "name": "types",
+          "options": [
+            {
+              "label": "Comments",
+              "value": "ORGANIC_COMMENT"
             },
-            "type": "array"
-          },
+            {
+              "label": "Comments on ads",
+              "value": "ADS_COMMENT"
+            },
+            {
+              "label": "Private messages",
+              "value": "CONVERSATION"
+            },
+            {
+              "label": "Mentions",
+              "value": "MENTION"
+            },
+            {
+              "label": "Reviews",
+              "value": "RATING"
+            },
+            {
+              "label": "Comments on Instagram Reels",
+              "value": "REEL_COMMENT"
+            },
+            {
+              "label": "Instagram story mentions",
+              "value": "STORY_MENTION_CONVERSATION"
+            },
+            {
+              "label": "Your own replies",
+              "value": "PROFILE_COMMENT"
+            },
+            {
+              "label": "Your own private messages",
+              "value": "PROFILE_MESSAGE"
+            }
+          ],
+          "required": false,
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Filter items by sentiment.",
-          "display_name": "Sentiments",
+          "description": "Only this sentiment.",
+          "display_name": "Sentiment",
           "multi_select": true,
           "name": "sentiments",
           "options": [
@@ -1535,170 +2132,195 @@
               "value": "POSITIVE"
             },
             {
-              "label": "Negative",
-              "value": "NEGATIVE"
-            },
-            {
               "label": "Neutral",
               "value": "NEUTRAL"
+            },
+            {
+              "label": "Negative",
+              "value": "NEGATIVE"
             }
           ],
           "required": false,
-          "schema": {
-            "items": {
-              "enum": [
-                "POSITIVE",
-                "NEGATIVE",
-                "NEUTRAL"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Filter items by type/source. Specify the types of items to retrieve (e.g., organicComment, adsComment, conversation, ...). profileComment and profileMessage return what the profile itself replied, every other value returns incoming items; several values are combined as a union.",
-          "display_name": "Types",
-          "multi_select": true,
-          "name": "types",
-          "options": [
-            {
-              "label": "Ads comment",
-              "value": "ADS_COMMENT"
-            },
-            {
-              "label": "Organic comment",
-              "value": "ORGANIC_COMMENT"
-            },
-            {
-              "label": "Conversation",
-              "value": "CONVERSATION"
-            },
-            {
-              "label": "Mention",
-              "value": "MENTION"
-            },
-            {
-              "label": "Rating",
-              "value": "RATING"
-            },
-            {
-              "label": "Reel comment",
-              "value": "REEL_COMMENT"
-            },
-            {
-              "label": "Story mention conversation",
-              "value": "STORY_MENTION_CONVERSATION"
-            },
-            {
-              "label": "Profile comment",
-              "value": "PROFILE_COMMENT"
-            },
-            {
-              "label": "Profile message",
-              "value": "PROFILE_MESSAGE"
-            }
-          ],
+          "description": "Only items with these labels.",
+          "display_name": "Labels",
+          "name": "labels",
           "required": false,
-          "schema": {
-            "items": {
-              "description": "Item type taxonomy of the inbox API --- the `types` filter of the public OpenAPI and MCP item search. The backend expands each value into the source labels the queried network actually indexes: `ORGANIC_COMMENT` becomes `comment` on YouTube, TikTok, LinkedIn and Threads, `RATING` becomes `review` on Google.\n\nCoverage per network:\n\n* **Facebook:** adsComment, organicComment, conversation, mention, rating, profileComment, profileMessage\n* **Instagram:** adsComment, organicComment, conversation, reelComment, mention, storyMentionConversation, profileComment, profileMessage\n* **Twitter:** mention, conversation, profileComment, profileMessage\n* **LinkedIn:** adsComment, organicComment, mention, profileComment\n* **TikTok:** adsComment, organicComment, profileComment\n* **Threads:** organicComment, mention, profileComment\n* **YouTube:** organicComment, profileComment\n* **Google:** rating, profileComment\n\n`profileComment` and `profileMessage` are the only outgoing values --- what the profile itself\npublished in reply. Every other value is incoming, and several values are matched as a union.",
-              "enum": [
-                "ADS_COMMENT",
-                "ORGANIC_COMMENT",
-                "CONVERSATION",
-                "MENTION",
-                "RATING",
-                "REEL_COMMENT",
-                "STORY_MENTION_CONVERSATION",
-                "PROFILE_COMMENT",
-                "PROFILE_MESSAGE"
-              ],
-              "type": "string",
-              "x-enum-descriptions": [
-                "Comments on promoted/sponsored posts (ads). Supported by: Facebook, Instagram, LinkedIn, TikTok",
-                "Organic comments (not on ads). Supported by: Facebook, Instagram, LinkedIn, TikTok, Threads, YouTube",
-                "Private messages / direct messages. Supported by: Facebook, Instagram, Twitter",
-                "Mentions of the profile/page. Supported by: Facebook, Instagram, Twitter, LinkedIn, Threads",
-                "Reviews/ratings. Supported by: Facebook, Google",
-                "Comments on Instagram Reels. Supported by: Instagram only",
-                "Conversations from story mentions. Supported by: Instagram only Note: This is different from the 'storyMention' source used in automated moderation rules. In the UI filters, this represents conversations grouped by story mentions.",
-                "Replies published by the profile itself: comment replies, and review replies on Google. Supported by every network.\n\nOn Twitter it also matches the profile's own published tweets, which carry the same\n`userStatus` source as its replies. Combine with `parentIds` to keep the replies only.\n\nOn Threads it only matches replies indexed once `accountComment` started being written: the\nolder ones carry the profile umbrella alone, which is shared with every other item the profile posts.",
-                "Private messages sent by the profile itself. Supported by: Facebook, Instagram, Twitter"
-              ],
-              "x-type": "String"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Filter items by parent, taking the id of an item returned by this endpoint. Returns the children of these items: the comments of a post, the replies of a comment, the messages of a conversation.",
-          "display_name": "Parent IDs",
-          "name": "parent_ids",
-          "required": false,
-          "schema": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "type": "ParameterType.ARRAY"
-        },
-        {
-          "description": "Filter items created after this date (inclusive). ISO 8601 format.",
-          "display_name": "Since",
-          "name": "since",
-          "required": false,
-          "type": "ParameterType.DATETIME"
-        },
-        {
-          "description": "Filter items created before this date (inclusive). ISO 8601 format.",
-          "display_name": "Until",
-          "name": "until",
-          "required": false,
-          "type": "ParameterType.DATETIME"
-        },
-        {
-          "description": "Offset for pagination",
-          "display_name": "Offset",
-          "name": "offset",
+          "description": "Only items containing all these words (comments and messages).",
+          "display_name": "Containing",
+          "name": "text",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Maximum number of items to return per page. Must be between 1 and 25.",
-          "display_name": "Limit",
+          "description": "Defaults to newest first.",
+          "display_name": "Order",
+          "name": "sort_order",
+          "options": [
+            {
+              "label": "Newest (or highest) first",
+              "value": "DESC"
+            },
+            {
+              "label": "Oldest (or lowest) first",
+              "value": "ASC"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many to get, up to 25.",
+          "display_name": "How many",
+          "maximum": 25,
+          "minimum": 1,
           "name": "limit",
           "required": false,
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "Sort order for the results. ASC for ascending (oldest first), DESC for descending (newest first).",
-          "display_name": "Order",
-          "name": "order",
-          "options": [
-            {
-              "label": "Asc",
-              "value": "ASC"
-            },
-            {
-              "label": "Desc",
-              "value": "DESC"
-            }
-          ],
+          "description": "To get the next page: the next_offset from the last run of this step.",
+          "display_name": "Next page",
+          "name": "page_offset",
           "required": false,
           "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/agorapulse/list-inbox-items",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Inbox items retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "items": {
+            "description": "The items",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "agorapulseLink": {
+                  "description": "Its link in Agorapulse",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "canReply": {
+                  "description": "False when replies are known to be off",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "creationDate": {
+                  "description": "When it was posted",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "creator": {
+                  "additionalProperties": true,
+                  "description": "Who wrote it",
+                  "nullable": true,
+                  "properties": {
+                    "id": {
+                      "description": "The author's ID on the network",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The author's name",
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "hidden": {
+                  "description": "Whether it is hidden on its network",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "id": {
+                  "description": "The item's ID",
+                  "type": "string"
+                },
+                "labels": {
+                  "description": "Its labels",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "networkLink": {
+                  "description": "Its link on the network",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "parentId": {
+                  "description": "The post or conversation it belongs to",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "postId": {
+                  "description": "The post it is on",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "profile": {
+                  "additionalProperties": true,
+                  "description": "The profile it reached",
+                  "nullable": true,
+                  "properties": {
+                    "name": {
+                      "description": "The profile's name",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "network": {
+                      "description": "Its network",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "uid": {
+                      "description": "The profile's UID",
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "reviewed": {
+                  "description": "Whether it is reviewed (false while it is To review)",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "sentiment": {
+                  "description": "POSITIVE, NEUTRAL or NEGATIVE",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "text": {
+                  "description": "Its text",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "type": {
+                  "description": "COMMENT, PRIVATE_MESSAGE, CONVERSATION or POST",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next_offset": {
+            "description": "Give this as Next page to get more; null when there are no more",
+            "nullable": true,
+            "type": "string"
           }
         },
         "type": "object"
@@ -1708,49 +2330,56 @@
       ]
     },
     "list_listening_items": {
-      "description": "List listening items.",
-      "display_name": "List listening items",
-      "display_str_template": "List listening items.",
+      "description": "Find the mentions a listening search matched in a period (the last 7 days by default), optionally by network, sentiment, topic or competitor.",
+      "display_name": "Find listening mentions",
+      "display_str_template": "Find Agorapulse listening mentions.",
       "handler": "actions.list_listening_items",
       "id": "agorapulse_list_listening_items",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "items": [],
-          "offset": "example"
-        }
+        "count": 1,
+        "items": [
+          {
+            "creationDate": "2026-12-08T09:00:00Z",
+            "creator": {
+              "id": "trailrunner",
+              "name": "Trail Runner"
+            },
+            "engagement": {
+              "commentCount": 3,
+              "reactionCount": 40,
+              "shareCount": 1,
+              "viewCount": 0
+            },
+            "id": "li_77",
+            "network": "INSTAGRAM",
+            "networkLink": "https://www.instagram.com/p/abc/",
+            "parentId": null,
+            "sentiment": "POSITIVE",
+            "text": "Acme runners on the trail today",
+            "title": null
+          }
+        ],
+        "next_offset": null
       },
       "name": "list_listening_items",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Id of the listening search whose items are returned",
-          "display_name": "Search",
+          "description": "The listening search.",
+          "display_name": "Listening search",
           "dynamic_source": "searches",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "name": "search_id",
@@ -1758,21 +2387,21 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Return items published after this date (inclusive), ISO 8601. Defaults to the start of the day six days ago, so an unbounded request covers the last seven days.",
-          "display_name": "Since",
-          "name": "since",
+          "description": "From this time. Defaults to 6 days ago.",
+          "display_name": "From",
+          "name": "start",
           "required": false,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Return items published before this date (inclusive), ISO 8601. Defaults to the end of the current day.",
-          "display_name": "Until",
-          "name": "until",
+          "description": "Up to this time. Defaults to the end of today.",
+          "display_name": "To",
+          "name": "end",
           "required": false,
           "type": "ParameterType.DATETIME"
         },
         {
-          "description": "Return items from these social networks only",
+          "description": "Only these networks. Leave blank for all.",
           "display_name": "Networks",
           "multi_select": true,
           "name": "networks",
@@ -1786,19 +2415,19 @@
               "value": "INSTAGRAM"
             },
             {
-              "label": "Twitter",
+              "label": "X (Twitter)",
               "value": "TWITTER"
             },
             {
-              "label": "Linkedin",
+              "label": "LinkedIn",
               "value": "LINKEDIN"
             },
             {
-              "label": "Tiktok",
+              "label": "TikTok",
               "value": "TIKTOK"
             },
             {
-              "label": "Youtube",
+              "label": "YouTube",
               "value": "YOUTUBE"
             },
             {
@@ -1806,42 +2435,24 @@
               "value": "REDDIT"
             },
             {
-              "label": "Web news",
+              "label": "News sites",
               "value": "WEB_NEWS"
             },
             {
-              "label": "Web blog",
+              "label": "Blogs",
               "value": "WEB_BLOG"
             },
             {
-              "label": "Web forum",
+              "label": "Forums",
               "value": "WEB_FORUM"
             }
           ],
           "required": false,
-          "schema": {
-            "items": {
-              "enum": [
-                "FACEBOOK",
-                "INSTAGRAM",
-                "TWITTER",
-                "LINKEDIN",
-                "TIKTOK",
-                "YOUTUBE",
-                "REDDIT",
-                "WEB_NEWS",
-                "WEB_BLOG",
-                "WEB_FORUM"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Return items with these sentiments only",
-          "display_name": "Sentiments",
+          "description": "Only mentions with this sentiment.",
+          "display_name": "Sentiment",
           "multi_select": true,
           "name": "sentiments",
           "options": [
@@ -1850,69 +2461,38 @@
               "value": "POSITIVE"
             },
             {
-              "label": "Negative",
-              "value": "NEGATIVE"
-            },
-            {
               "label": "Neutral",
               "value": "NEUTRAL"
+            },
+            {
+              "label": "Negative",
+              "value": "NEGATIVE"
             }
           ],
           "required": false,
-          "schema": {
-            "items": {
-              "enum": [
-                "POSITIVE",
-                "NEGATIVE",
-                "NEUTRAL"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Return the items whose extracted keywords include this one only, matched exactly and case-insensitively against the values the keywords endpoint returns. An unknown keyword returns an empty result. Items whose keyword extraction found no text or failed carry no keyword and are never returned.",
-          "display_name": "Keyword",
+          "description": "Only mentions about this topic, as 'Get listening topics' gives it.",
+          "display_name": "Topic",
           "name": "keyword",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Return the items that matched these competitors of a competitive search only. The names are the ones the searches endpoint returns; an unknown name, or a search that is not competitive, is rejected. An item matching two competitors is returned for both.",
+          "description": "Only mentions of these competitors (competitive searches), by name.",
           "display_name": "Competitors",
           "name": "competitors",
           "required": false,
-          "schema": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Offset returned by the previous response, to read the next page",
-          "display_name": "Offset",
-          "name": "offset",
-          "required": false,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "Maximum number of items to return per page. Must be between 1 and 25.",
-          "display_name": "Limit",
-          "name": "limit",
-          "required": false,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Field the items are sorted on. DATE for the publication date, ENGAGEMENT for the interactions the item collected.",
-          "display_name": "Order by",
+          "description": "Defaults to publication date.",
+          "display_name": "Sort by",
           "name": "order_by",
           "options": [
             {
-              "label": "Date",
+              "label": "Publication date",
               "value": "DATE"
             },
             {
@@ -1924,30 +2504,145 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Sort direction. DESC for the highest value first :  the newest items, or the most engaging ones :  ASC for the lowest.",
+          "description": "Defaults to newest first.",
           "display_name": "Order",
-          "name": "order",
+          "name": "sort_order",
           "options": [
             {
-              "label": "Asc",
-              "value": "ASC"
+              "label": "Newest (or highest) first",
+              "value": "DESC"
             },
             {
-              "label": "Desc",
-              "value": "DESC"
+              "label": "Oldest (or lowest) first",
+              "value": "ASC"
             }
           ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many to get, up to 25.",
+          "display_name": "How many",
+          "maximum": 25,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "To get the next page: the next_offset from the last run of this step.",
+          "display_name": "Next page",
+          "name": "page_offset",
           "required": false,
           "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/agorapulse/list-listening-items",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Listening mentions retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "items": {
+            "description": "The mentions",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "creationDate": {
+                  "description": "When it was published",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "creator": {
+                  "additionalProperties": true,
+                  "description": "Who wrote it",
+                  "nullable": true,
+                  "properties": {
+                    "id": {
+                      "description": "The author's ID on the network",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "The author's name",
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "engagement": {
+                  "additionalProperties": true,
+                  "description": "Its engagement",
+                  "nullable": true,
+                  "properties": {
+                    "commentCount": {
+                      "description": "Comments",
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "reactionCount": {
+                      "description": "Reactions",
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "shareCount": {
+                      "description": "Shares",
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "viewCount": {
+                      "description": "Views",
+                      "nullable": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "id": {
+                  "description": "The mention's ID",
+                  "type": "string"
+                },
+                "network": {
+                  "description": "Its network, such as INSTAGRAM or WEB_NEWS",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "networkLink": {
+                  "description": "Its link",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "parentId": {
+                  "description": "What it replies to",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "sentiment": {
+                  "description": "POSITIVE, NEUTRAL or NEGATIVE",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "text": {
+                  "description": "Its text",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "title": {
+                  "description": "Its title",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next_offset": {
+            "description": "Give this as Next page to get more; null when there are no more",
+            "nullable": true,
+            "type": "string"
           }
         },
         "type": "object"
@@ -1957,56 +2652,73 @@
       ]
     },
     "list_menu_groups": {
-      "description": "List menu groups.",
-      "display_name": "List menu groups",
-      "display_str_template": "List menu groups.",
+      "description": "List the groups (folders) a workspace's profiles are filed in, with the profiles in each.",
+      "display_name": "List profile groups",
+      "display_str_template": "List Agorapulse profile groups.",
       "handler": "actions.list_menu_groups",
       "id": "agorapulse_list_menu_groups",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "menuGroups": []
-        }
+        "count": 1,
+        "menu_groups": [
+          {
+            "groupId": 4,
+            "groupName": "Brands",
+            "profileUids": [
+              "facebook_123456789"
+            ]
+          }
+        ]
       },
       "name": "list_menu_groups",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "API version",
-          "display_name": "V",
-          "name": "v",
-          "required": false,
           "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/agorapulse/list-menu-groups",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Profile groups retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "menu_groups": {
+            "description": "The groups",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "groupId": {
+                  "description": "The group's ID",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "groupName": {
+                  "description": "The group's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "profileUids": {
+                  "description": "The profiles in it",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2016,57 +2728,130 @@
       ]
     },
     "list_metric_sets": {
-      "description": "List metric sets.",
+      "description": "List the report metric sets your plan offers, optionally for some profiles, to use with 'Compute metric set'.",
       "display_name": "List metric sets",
-      "display_str_template": "List metric sets.",
+      "display_str_template": "List Agorapulse metric sets.",
       "handler": "actions.list_metric_sets",
       "id": "agorapulse_list_metric_sets",
       "method": "POST",
       "mock_response": {
-        "response": {}
+        "count": 1,
+        "metric_sets": [
+          {
+            "available": true,
+            "category": "Content",
+            "description": "How many people saw your posts",
+            "key": "content-reach",
+            "metrics": [],
+            "multipleProfilesSupported": true,
+            "name": "Reach",
+            "networks": [
+              "FACEBOOK"
+            ],
+            "options": []
+          }
+        ]
       },
       "name": "list_metric_sets",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Profiles to scope discovery to; when omitted, every metric set is listed",
-          "display_name": "Account uids",
-          "name": "account_uids",
+          "description": "Only metric sets for these profiles. Leave blank for all.",
+          "display_name": "Profiles",
+          "dynamic_source": "profiles",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "workspace_id"
+          ],
+          "multi_select": true,
+          "name": "profile_uids",
           "required": false,
-          "schema": {
-            "type": "object"
-          },
-          "type": "ParameterType.OBJECT"
+          "type": "ParameterType.ARRAY"
         }
       ],
       "path": "/actions/library/agorapulse/list-metric-sets",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Metric sets retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "metric_sets": {
+            "description": "The metric sets",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "available": {
+                  "description": "Whether your plan includes it",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "category": {
+                  "description": "Its category",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "description": {
+                  "description": "What it answers",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "key": {
+                  "description": "The metric set's ID, for 'Compute metric set'",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "metrics": {
+                  "description": "The metrics it gives",
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "multipleProfilesSupported": {
+                  "description": "Whether it can add up several profiles",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "name": {
+                  "description": "Its name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "networks": {
+                  "description": "The networks it supports",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "options": {
+                  "description": "The options it takes",
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2076,83 +2861,124 @@
       ]
     },
     "list_notes": {
-      "description": "List notes.",
-      "display_name": "List notes",
-      "display_str_template": "List notes.",
+      "description": "List the notes on a workspace's publishing calendar, optionally between two days or for some profiles.",
+      "display_name": "List calendar notes",
+      "display_str_template": "List Agorapulse calendar notes.",
       "handler": "actions.list_notes",
       "id": "agorapulse_list_notes",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "query": {}
-        }
+        "count": 1,
+        "notes": [
+          {
+            "body": "No promos on the 14th",
+            "color": "GREEN",
+            "endDate": "2026-12-15",
+            "profileUids": [
+              "facebook_123456789"
+            ],
+            "startDate": "2026-12-14",
+            "title": "Spring sale",
+            "uid": "note_5f2c"
+          }
+        ]
       },
       "name": "list_notes",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization identifier",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Workspace identifier",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Filter notes after this date (ISO date)",
-          "display_name": "Since",
-          "name": "since",
+          "description": "Only notes from this day.",
+          "display_name": "From",
+          "name": "start_date",
           "required": false,
-          "type": "ParameterType.DATETIME"
+          "type": "ParameterType.DATE"
         },
         {
-          "description": "Filter notes before this date (ISO date)",
-          "display_name": "Until",
-          "name": "until",
+          "description": "Only notes up to this day.",
+          "display_name": "To",
+          "name": "end_date",
           "required": false,
-          "type": "ParameterType.DATETIME"
+          "type": "ParameterType.DATE"
         },
         {
-          "description": "Filter by profile UIDs",
-          "display_name": "Profile uids",
+          "description": "Only notes on these profiles.",
+          "display_name": "Profiles",
           "dynamic_source": "profiles",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
-            "organization_id",
             "workspace_id"
           ],
           "multi_select": true,
           "name": "profile_uids",
           "required": false,
-          "schema": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         }
       ],
       "path": "/actions/library/agorapulse/list-notes",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Calendar notes retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "notes": {
+            "description": "The notes",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "body": {
+                  "description": "Its text",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "color": {
+                  "description": "Its color, such as BLUE",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "endDate": {
+                  "description": "Its last day",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "profileUids": {
+                  "description": "The profiles it is on",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "startDate": {
+                  "description": "Its first day",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "title": {
+                  "description": "Its title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "uid": {
+                  "description": "The note's ID",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2162,35 +2988,51 @@
       ]
     },
     "list_organizations": {
-      "description": "List organizations.",
+      "description": "List the Agorapulse organizations your API key reaches.",
       "display_name": "List organizations",
-      "display_str_template": "List organizations.",
+      "display_str_template": "List Agorapulse organizations.",
       "handler": "actions.list_organizations",
       "id": "agorapulse_list_organizations",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "organizations": []
-        }
+        "count": 1,
+        "organizations": [
+          {
+            "organizationId": 12,
+            "organizationName": "Acme"
+          }
+        ]
       },
       "name": "list_organizations",
-      "output_formatter": "documented_api.render_response",
-      "parameters": [
-        {
-          "description": "API version",
-          "display_name": "V",
-          "name": "v",
-          "required": false,
-          "type": "ParameterType.STRING"
-        }
-      ],
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [],
       "path": "/actions/library/agorapulse/list-organizations",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Organizations retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "organizations": {
+            "description": "The organizations",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "organizationId": {
+                  "description": "The organization's ID",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "organizationName": {
+                  "description": "The organization's name",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2200,56 +3042,79 @@
       ]
     },
     "list_profiles": {
-      "description": "List profiles.",
+      "description": "List the social profiles connected to a workspace, with their networks.",
       "display_name": "List profiles",
-      "display_str_template": "List profiles.",
+      "display_str_template": "List Agorapulse profiles.",
       "handler": "actions.list_profiles",
       "id": "agorapulse_list_profiles",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "profiles": []
-        }
+        "count": 1,
+        "profiles": [
+          {
+            "profileName": "Acme Shoes",
+            "profileType": "FACEBOOK_PAGE",
+            "profileUid": "facebook_123456789",
+            "socialNetworkId": "123456789",
+            "workspaceId": 321
+          }
+        ]
       },
       "name": "list_profiles",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "API version",
-          "display_name": "V",
-          "name": "v",
-          "required": false,
           "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/agorapulse/list-profiles",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Profiles retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "profiles": {
+            "description": "The profiles",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "profileName": {
+                  "description": "The profile's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "profileType": {
+                  "description": "Its network, such as FACEBOOK_PAGE or LINKEDIN_COMPANY",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "profileUid": {
+                  "description": "The profile's UID, for the profile fields",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "socialNetworkId": {
+                  "description": "Its ID on the network",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "workspaceId": {
+                  "description": "The workspace it is in",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2259,49 +3124,117 @@
       ]
     },
     "list_searches": {
-      "description": "List searches.",
-      "display_name": "List searches",
-      "display_str_template": "List searches.",
+      "description": "List a workspace's listening searches, with the networks they cover and their last 7 days' figures.",
+      "display_name": "List listening searches",
+      "display_str_template": "List Agorapulse listening searches.",
       "handler": "actions.list_searches",
       "id": "agorapulse_list_searches",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "searches": []
-        }
+        "count": 1,
+        "searches": [
+          {
+            "competitive": false,
+            "competitors": [],
+            "id": "search_81",
+            "name": "Acme brand",
+            "networks": [
+              "INSTAGRAM",
+              "WEB_NEWS"
+            ],
+            "week": {
+              "engagement": 3400,
+              "sentimentScore": 72,
+              "volume": 120
+            }
+          }
+        ]
       },
       "name": "list_searches",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization id",
-          "display_name": "Organization",
-          "dynamic_source": "organizations",
-          "dynamic_source_allows_custom": true,
-          "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.NUMBER"
-        },
-        {
-          "description": "Workspace id",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "dynamic_source": "workspaces",
           "dynamic_source_allows_custom": true,
-          "dynamic_source_depends_on": [
-            "organization_id"
-          ],
           "name": "workspace_id",
           "required": true,
-          "type": "ParameterType.NUMBER"
+          "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/agorapulse/list-searches",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Listening searches retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "searches": {
+            "description": "The searches",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "competitive": {
+                  "description": "Whether it tracks competitors",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "competitors": {
+                  "description": "Its competitors",
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "id": {
+                  "description": "The search's ID",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Its name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "networks": {
+                  "description": "The networks it covers",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "week": {
+                  "additionalProperties": true,
+                  "description": "Its last 7 days' figures",
+                  "nullable": true,
+                  "properties": {
+                    "engagement": {
+                      "description": "Their engagement",
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "sentimentScore": {
+                      "description": "Share of positive mentions, 0 to 100",
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "volume": {
+                      "description": "Mentions in the last 7 days",
+                      "nullable": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2311,44 +3244,67 @@
       ]
     },
     "list_workspaces": {
-      "description": "List workspaces.",
+      "description": "List the workspaces of an organization, or of every organization your key reaches.",
       "display_name": "List workspaces",
-      "display_str_template": "List workspaces.",
+      "display_str_template": "List Agorapulse workspaces.",
       "handler": "actions.list_workspaces",
       "id": "agorapulse_list_workspaces",
       "method": "POST",
       "mock_response": {
-        "response": {
-          "workspaces": []
-        }
+        "count": 1,
+        "workspaces": [
+          {
+            "organizationId": 12,
+            "workspaceId": 321,
+            "workspaceName": "Acme"
+          }
+        ]
       },
       "name": "list_workspaces",
-      "output_formatter": "documented_api.render_response",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Organization id",
+          "description": "Only this organization's workspaces. Leave blank for all.",
           "display_name": "Organization",
           "dynamic_source": "organizations",
           "dynamic_source_allows_custom": true,
           "name": "organization_id",
-          "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "API version",
-          "display_name": "V",
-          "name": "v",
           "required": false,
           "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/agorapulse/list-workspaces",
-      "result_str_template": "Request completed.",
+      "result_str_template": "Workspaces retrieved.",
       "returns": {
         "properties": {
-          "response": {
-            "description": "The complete service response, including resource data and pagination fields.",
-            "type": "object"
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "workspaces": {
+            "description": "The workspaces",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "organizationId": {
+                  "description": "The organization it belongs to",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "workspaceId": {
+                  "description": "The workspace's ID",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "workspaceName": {
+                  "description": "The workspace's name",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2356,98 +3312,666 @@
       "scopes": [
         "read"
       ]
+    },
+    "reply_to_inbox_item": {
+      "description": "Reply to a comment, message, mention or review from the profile it reached, publicly or by private message. If an approval workflow covers replies, Agorapulse holds it for a manager.",
+      "display_name": "Reply to inbox item",
+      "display_str_template": "Reply to Agorapulse inbox item {item_id}.",
+      "handler": "actions.reply_to_inbox_item",
+      "id": "agorapulse_reply_to_inbox_item",
+      "method": "POST",
+      "mock_response": {
+        "held_by": null,
+        "reply": {
+          "agorapulseLink": "https://app.agorapulse.com/inbox/1786543210987654321",
+          "canReply": true,
+          "creationDate": "2026-12-08T10:12:00Z",
+          "creator": {
+            "id": "998877",
+            "name": "Sam Lee"
+          },
+          "hidden": false,
+          "id": "1786543210987650000",
+          "labels": [
+            "sizing"
+          ],
+          "networkLink": "https://www.facebook.com/123456789/posts/1",
+          "parentId": "1786543210000000000",
+          "postId": "123456789_1",
+          "profile": {
+            "name": "Acme Shoes",
+            "network": "FACEBOOK",
+            "uid": "facebook_123456789"
+          },
+          "reviewed": false,
+          "sentiment": "NEUTRAL",
+          "text": "Yes, up to 13!",
+          "type": "COMMENT"
+        },
+        "status": "PUBLISHED"
+      },
+      "name": "reply_to_inbox_item",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Agorapulse workspace.",
+          "display_name": "Workspace",
+          "dynamic_source": "workspaces",
+          "dynamic_source_allows_custom": true,
+          "name": "workspace_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The social profile.",
+          "display_name": "Profile",
+          "dynamic_source": "profiles",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "workspace_id"
+          ],
+          "name": "profile_uid",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The inbox item's ID, from 'Find inbox items' or the New inbox item trigger.",
+          "display_name": "Item ID",
+          "name": "item_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "What to reply.",
+          "display_name": "Reply",
+          "multiline": true,
+          "name": "message",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Yes to answer a public comment by private message (Facebook, Instagram and X).",
+          "display_name": "Reply privately",
+          "name": "private_reply",
+          "options": [
+            {
+              "label": "Yes",
+              "value": "yes"
+            },
+            {
+              "label": "No",
+              "value": "no"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/agorapulse/reply-to-inbox-item",
+      "result_str_template": "Reply sent.",
+      "returns": {
+        "properties": {
+          "held_by": {
+            "additionalProperties": true,
+            "description": "The approval workflow holding it",
+            "nullable": true,
+            "properties": {
+              "itemId": {
+                "description": "The item the reply answers",
+                "nullable": true,
+                "type": "string"
+              },
+              "workflowId": {
+                "description": "The approval workflow holding it",
+                "nullable": true,
+                "type": "string"
+              },
+              "workflowName": {
+                "description": "That workflow's name",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "reply": {
+            "additionalProperties": true,
+            "description": "The reply, once published",
+            "nullable": true,
+            "properties": {
+              "agorapulseLink": {
+                "description": "Its link in Agorapulse",
+                "nullable": true,
+                "type": "string"
+              },
+              "canReply": {
+                "description": "False when replies are known to be off",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "creationDate": {
+                "description": "When it was posted",
+                "nullable": true,
+                "type": "string"
+              },
+              "creator": {
+                "additionalProperties": true,
+                "description": "Who wrote it",
+                "nullable": true,
+                "properties": {
+                  "id": {
+                    "description": "The author's ID on the network",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "The author's name",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "hidden": {
+                "description": "Whether it is hidden on its network",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "id": {
+                "description": "The item's ID",
+                "type": "string"
+              },
+              "labels": {
+                "description": "Its labels",
+                "items": {
+                  "description": "One value",
+                  "type": "string"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "networkLink": {
+                "description": "Its link on the network",
+                "nullable": true,
+                "type": "string"
+              },
+              "parentId": {
+                "description": "The post or conversation it belongs to",
+                "nullable": true,
+                "type": "string"
+              },
+              "postId": {
+                "description": "The post it is on",
+                "nullable": true,
+                "type": "string"
+              },
+              "profile": {
+                "additionalProperties": true,
+                "description": "The profile it reached",
+                "nullable": true,
+                "properties": {
+                  "name": {
+                    "description": "The profile's name",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "network": {
+                    "description": "Its network",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "uid": {
+                    "description": "The profile's UID",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "reviewed": {
+                "description": "Whether it is reviewed (false while it is To review)",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "sentiment": {
+                "description": "POSITIVE, NEUTRAL or NEGATIVE",
+                "nullable": true,
+                "type": "string"
+              },
+              "text": {
+                "description": "Its text",
+                "nullable": true,
+                "type": "string"
+              },
+              "type": {
+                "description": "COMMENT, PRIVATE_MESSAGE, CONVERSATION or POST",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "status": {
+            "description": "PUBLISHED, or HELD_FOR_APPROVAL when an approval workflow holds it",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "review_inbox_items": {
+      "description": "Mark up to 25 of a profile's inbox items reviewed, or put them back to review.",
+      "display_name": "Mark inbox items reviewed",
+      "display_str_template": "Mark Agorapulse inbox items.",
+      "handler": "actions.review_inbox_items",
+      "id": "agorapulse_review_inbox_items",
+      "method": "POST",
+      "mock_response": {
+        "applied_count": 1,
+        "count": 1,
+        "results": [
+          {
+            "item": {
+              "id": "1786543210987654321",
+              "reviewed": true
+            },
+            "itemId": "1786543210987654321",
+            "outcome": "APPLIED"
+          }
+        ]
+      },
+      "name": "review_inbox_items",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The Agorapulse workspace.",
+          "display_name": "Workspace",
+          "dynamic_source": "workspaces",
+          "dynamic_source_allows_custom": true,
+          "name": "workspace_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The social profile.",
+          "display_name": "Profile",
+          "dynamic_source": "profiles",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "workspace_id"
+          ],
+          "name": "profile_uid",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The items' IDs, up to 25.",
+          "display_name": "Items",
+          "name": "item_ids",
+          "required": true,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Defaults to reviewed.",
+          "display_name": "Mark as",
+          "name": "state",
+          "options": [
+            {
+              "label": "Reviewed",
+              "value": "reviewed"
+            },
+            {
+              "label": "To review",
+              "value": "to_review"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/agorapulse/review-inbox-items",
+      "result_str_template": "Inbox items marked.",
+      "returns": {
+        "properties": {
+          "applied_count": {
+            "description": "How many were changed",
+            "type": "number"
+          },
+          "count": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "results": {
+            "description": "What happened to each item",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "item": {
+                  "additionalProperties": true,
+                  "description": "The item as it is now",
+                  "nullable": true,
+                  "properties": {
+                    "id": {
+                      "description": "The item's ID",
+                      "type": "string"
+                    },
+                    "reviewed": {
+                      "description": "Reviewed",
+                      "nullable": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "type": "object"
+                },
+                "itemId": {
+                  "description": "The item",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "outcome": {
+                  "description": "APPLIED, HELD_FOR_APPROVAL, ALREADY_PENDING_APPROVAL, NOT_FOUND, NOT_SUPPORTED or FAILED",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "update_note": {
+      "description": "Change a calendar note's title, text, color, days or profiles. Fields left blank keep what they have.",
+      "display_name": "Update calendar note",
+      "display_str_template": "Update Agorapulse calendar note {note_uid}.",
+      "handler": "actions.update_note",
+      "id": "agorapulse_update_note",
+      "method": "POST",
+      "mock_response": {
+        "note": {
+          "body": "No promos on the 14th",
+          "color": "GREEN",
+          "endDate": "2026-12-15",
+          "profileUids": [
+            "facebook_123456789"
+          ],
+          "startDate": "2026-12-14",
+          "title": "Spring sale",
+          "uid": "note_5f2c"
+        }
+      },
+      "name": "update_note",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Agorapulse workspace.",
+          "display_name": "Workspace",
+          "dynamic_source": "workspaces",
+          "dynamic_source_allows_custom": true,
+          "name": "workspace_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The calendar note.",
+          "display_name": "Note",
+          "dynamic_source": "notes",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "workspace_id"
+          ],
+          "name": "note_uid",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The new title.",
+          "display_name": "Title",
+          "name": "title",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The new text.",
+          "display_name": "Text",
+          "multiline": true,
+          "name": "body",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The note's color. Defaults to blue.",
+          "display_name": "Color",
+          "name": "color",
+          "options": [
+            {
+              "label": "Blue",
+              "value": "BLUE"
+            },
+            {
+              "label": "Red",
+              "value": "RED"
+            },
+            {
+              "label": "Yellow",
+              "value": "YELLOW"
+            },
+            {
+              "label": "Green",
+              "value": "GREEN"
+            },
+            {
+              "label": "Purple",
+              "value": "PURPLE"
+            },
+            {
+              "label": "Pink",
+              "value": "PINK"
+            },
+            {
+              "label": "Orange",
+              "value": "ORANGE"
+            },
+            {
+              "label": "Mint",
+              "value": "MINT"
+            },
+            {
+              "label": "Cyan",
+              "value": "CYAN"
+            },
+            {
+              "label": "Grey",
+              "value": "GREY"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The new first day.",
+          "display_name": "From",
+          "name": "start_date",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "The new last day.",
+          "display_name": "To",
+          "name": "end_date",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "The profiles it concerns now.",
+          "display_name": "Profiles",
+          "dynamic_source": "profiles",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "workspace_id"
+          ],
+          "multi_select": true,
+          "name": "profile_uids",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/library/agorapulse/update-note",
+      "result_str_template": "Calendar note updated.",
+      "returns": {
+        "properties": {
+          "note": {
+            "additionalProperties": true,
+            "description": "The note as it is now",
+            "properties": {
+              "body": {
+                "description": "Its text",
+                "nullable": true,
+                "type": "string"
+              },
+              "color": {
+                "description": "Its color, such as BLUE",
+                "nullable": true,
+                "type": "string"
+              },
+              "endDate": {
+                "description": "Its last day",
+                "nullable": true,
+                "type": "string"
+              },
+              "profileUids": {
+                "description": "The profiles it is on",
+                "items": {
+                  "description": "One value",
+                  "type": "string"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "startDate": {
+                "description": "Its first day",
+                "nullable": true,
+                "type": "string"
+              },
+              "title": {
+                "description": "Its title",
+                "nullable": true,
+                "type": "string"
+              },
+              "uid": {
+                "description": "The note's ID",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
     }
   },
   "categories": [
     "Social Media"
   ],
-  "description": "Read Agorapulse reports, inbox and listening data; discover workspaces and profiles; watch inbox items, notes and listening results.",
+  "description": "Work with Agorapulse: read reports, listening and your social inbox, reply to and review inbox items, keep calendar notes, and start workflows when new inbox items and mentions arrive.",
   "display_name": "Agorapulse",
   "id": "agorapulse",
   "logo": "https://www.lodol.com/app-icons/agorapulse-icon.png",
   "triggers": {
     "agorapulse_new_inbox_item_trigger": {
-      "description": "New inbox item. Checks complete pages at your workspace polling interval; existing records form the first baseline.",
+      "description": "Runs once for each new comment, message, mention or review in a profile's Agorapulse inbox.",
       "display_name": "New inbox item",
       "id": "agorapulse_new_inbox_item_trigger",
       "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
+        "author": "Who wrote it",
+        "created": "When it was posted",
+        "item": "Everything Agorapulse says about the item",
+        "item_id": "The item's ID, for 'Reply to inbox item'",
+        "profile_uid": "The profile it reached",
+        "sentiment": "POSITIVE, NEUTRAL or NEGATIVE",
+        "text": "Its text",
+        "type": "COMMENT, PRIVATE_MESSAGE, CONVERSATION or POST",
+        "url": "Its link on the network",
+        "workspace_id": "The workspace"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "Choose the organization id to watch.",
-          "display_name": "Organization",
-          "name": "organization_id",
+          "description": "The Agorapulse workspace.",
+          "display_name": "Workspace",
+          "name": "workspace_id",
           "required": true
         },
         {
           "arg_index": 1,
-          "description": "Choose the workspace id to watch.",
-          "display_name": "Workspace",
-          "name": "workspace_id",
+          "description": "The profile whose inbox to watch.",
+          "display_name": "Profile",
+          "name": "profile_uid",
           "required": true
         }
       ]
     },
     "agorapulse_new_listening_item_trigger": {
-      "description": "New listening item. Checks complete pages at your workspace polling interval; existing records form the first baseline.",
-      "display_name": "New listening item",
+      "description": "Runs once for each new mention an Agorapulse listening search finds.",
+      "display_name": "New listening mention",
       "id": "agorapulse_new_listening_item_trigger",
       "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
+        "author": "Who wrote it",
+        "mention": "Everything Agorapulse says about the mention",
+        "mention_id": "The mention's ID",
+        "network": "Its network, such as INSTAGRAM or WEB_NEWS",
+        "published": "When it was published",
+        "search_id": "The listening search that found it",
+        "sentiment": "POSITIVE, NEUTRAL or NEGATIVE",
+        "text": "Its text",
+        "title": "Its title",
+        "url": "Its link"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "Choose the organization id to watch.",
-          "display_name": "Organization",
-          "name": "organization_id",
-          "required": true
-        },
-        {
-          "arg_index": 1,
-          "description": "Choose the workspace id to watch.",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "name": "workspace_id",
           "required": true
         },
         {
-          "arg_index": 2,
-          "description": "Choose the search id to watch.",
-          "display_name": "Search",
+          "arg_index": 1,
+          "description": "The search whose new mentions to watch.",
+          "display_name": "Listening search",
           "name": "search_id",
           "required": true
         }
       ]
     },
     "agorapulse_new_note_trigger": {
-      "description": "New note. Checks complete pages at your workspace polling interval; existing records form the first baseline.",
-      "display_name": "New note",
+      "description": "Runs once for each note added to a workspace's publishing calendar.",
+      "display_name": "New calendar note",
       "id": "agorapulse_new_note_trigger",
       "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
+        "body": "Its text",
+        "end_date": "Its last day",
+        "note": "Everything Agorapulse says about the note",
+        "note_uid": "The note's ID, for the note actions",
+        "start_date": "Its first day",
+        "title": "Its title",
+        "workspace_id": "The workspace"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "Choose the organization id to watch.",
-          "display_name": "Organization",
-          "name": "organization_id",
-          "required": true
-        },
-        {
-          "arg_index": 1,
-          "description": "Choose the workspace id to watch.",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "name": "workspace_id",
           "required": true
@@ -2455,53 +3979,71 @@
       ]
     },
     "agorapulse_new_profile_trigger": {
-      "description": "New profile. Checks complete pages at your workspace polling interval; existing records form the first baseline.",
+      "description": "Runs once for each social profile connected to a workspace.",
       "display_name": "New profile",
       "id": "agorapulse_new_profile_trigger",
       "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
+        "name": "The profile's name",
+        "profile": "Everything Agorapulse says about the profile",
+        "profile_uid": "The profile's ID"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "Choose the organization id to watch.",
-          "display_name": "Organization",
-          "name": "organization_id",
-          "required": true
-        },
-        {
-          "arg_index": 1,
-          "description": "Choose the workspace id to watch.",
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "name": "workspace_id",
           "required": true
         }
       ]
     },
-    "agorapulse_updated_note_trigger": {
-      "description": "Updated note. Checks complete pages at your workspace polling interval; existing records form the first baseline.",
-      "display_name": "Updated note",
-      "id": "agorapulse_updated_note_trigger",
+    "agorapulse_new_search_trigger": {
+      "description": "Runs once for each listening search added to a workspace.",
+      "display_name": "New listening search",
+      "id": "agorapulse_new_search_trigger",
       "output": {
-        "change": "string",
-        "observed_at": "string",
-        "record": "object",
-        "record_id": "string"
+        "name": "The listening search's name",
+        "search": "Everything Agorapulse says about the listening search",
+        "search_id": "The listening search's ID"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "Choose the organization id to watch.",
-          "display_name": "Organization",
-          "name": "organization_id",
+          "description": "The Agorapulse workspace.",
+          "display_name": "Workspace",
+          "name": "workspace_id",
           "required": true
-        },
+        }
+      ]
+    },
+    "agorapulse_new_workspace_trigger": {
+      "description": "Runs once for each workspace added to your Agorapulse organizations.",
+      "display_name": "New workspace",
+      "id": "agorapulse_new_workspace_trigger",
+      "output": {
+        "name": "The workspace's name",
+        "workspace": "Everything Agorapulse says about the workspace",
+        "workspace_id": "The workspace's ID"
+      },
+      "parameters": []
+    },
+    "agorapulse_updated_note_trigger": {
+      "description": "Runs each time a note on a workspace's publishing calendar is changed.",
+      "display_name": "Calendar note changed",
+      "id": "agorapulse_updated_note_trigger",
+      "output": {
+        "body": "Its text",
+        "end_date": "Its last day",
+        "note": "Everything Agorapulse says about the note",
+        "note_uid": "The note's ID, for the note actions",
+        "start_date": "Its first day",
+        "title": "Its title",
+        "workspace_id": "The workspace"
+      },
+      "parameters": [
         {
-          "arg_index": 1,
-          "description": "Choose the workspace id to watch.",
+          "arg_index": 0,
+          "description": "The Agorapulse workspace.",
           "display_name": "Workspace",
           "name": "workspace_id",
           "required": true

@@ -1,24 +1,29 @@
 {
   "actions": {
     "call_tool": {
-      "description": "Choose a read-only tool and fill in the inputs shown for it.",
-      "display_name": "Run a read-only Olark tool",
-      "display_str_template": "Run a read-only Olark tool.",
+      "description": "Run one of your Olark account's read tools, such as searching chat transcripts by words, visitor, tags or dates, and get its answer.",
+      "display_name": "Run an Olark tool",
+      "display_str_template": "Run the Olark tool {tool_name}.",
       "handler": "actions.call_tool",
       "id": "olark_call_tool",
       "method": "POST",
       "mock_response": {
         "result": {
-          "content": [],
+          "content": [
+            {
+              "text": "Found 1 transcript.",
+              "type": "text"
+            }
+          ],
           "data": null
         }
       },
       "name": "call_tool",
-      "output_formatter": "hosted_mcp_provider.configure.<locals>.<lambda>",
+      "output_formatter": "_tool_result",
       "parameters": [
         {
-          "description": "Tool name.",
-          "display_name": "Tool name",
+          "description": "The Olark tool to run. 'List Olark tools' shows each one.",
+          "display_name": "Tool",
           "dynamic_source": "tools",
           "dynamic_source_allows_custom": true,
           "name": "tool_name",
@@ -26,8 +31,8 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Arguments.",
-          "display_name": "Arguments",
+          "description": "The tool's inputs, such as the words to search for and the dates to search between. Pick a tool to see them.",
+          "display_name": "Inputs",
           "dynamic_source": "arguments",
           "dynamic_source_allows_custom": true,
           "dynamic_source_depends_on": [
@@ -36,29 +41,28 @@
           "name": "arguments",
           "required": false,
           "schema": {
-            "description": "Arguments.",
             "type": "object"
           },
           "type": "ParameterType.OBJECT"
         }
       ],
       "path": "/actions/library/olark/call-tool",
-      "result_str_template": "Run a read-only Olark tool completed.",
+      "result_str_template": "Olark tool run.",
       "returns": {
         "properties": {
           "result": {
-            "description": "The structured result and content blocks from the tool.",
+            "description": "What the tool gave back.",
             "properties": {
               "content": {
-                "description": "Content blocks from the tool.",
+                "description": "The tool's answer, such as the transcripts found.",
                 "items": {
-                  "description": "One content block from the tool.",
+                  "description": "One part of the answer, usually text.",
                   "type": "object"
                 },
                 "type": "array"
               },
               "data": {
-                "description": "Structured result, when provided.",
+                "description": "The tool's structured result, when it gives one.",
                 "type": [
                   "object",
                   "null"
@@ -75,34 +79,89 @@
       ]
     },
     "list_tools": {
-      "description": "List the read-only tools and their input fields available in your Olark account.",
-      "display_name": "List available tools",
-      "display_str_template": "List available tools.",
+      "description": "List the read tools your Olark account offers, such as the transcript search, with the inputs each one takes.",
+      "display_name": "List Olark tools",
+      "display_str_template": "List the Olark tools.",
       "handler": "actions.list_tools",
       "id": "olark_list_tools",
       "method": "POST",
       "mock_response": {
+        "count": 1,
         "data": [
           {
+            "description": "Search chat transcripts.",
             "inputSchema": {
               "type": "object"
             },
-            "name": "example"
+            "inputs": [
+              "end_date",
+              "query",
+              "start_date"
+            ],
+            "name": "search_transcripts",
+            "required_inputs": [],
+            "title": "Search transcripts"
           }
+        ],
+        "tool_names": [
+          "search_transcripts"
         ]
       },
       "name": "list_tools",
-      "output_formatter": "hosted_mcp_provider.configure.<locals>.<lambda>",
+      "output_formatter": "_tool_lines",
       "parameters": [],
       "path": "/actions/library/olark/list-tools",
-      "result_str_template": "List available tools completed.",
+      "result_str_template": "Olark tools listed.",
       "returns": {
         "properties": {
+          "count": {
+            "description": "How many tools there are.",
+            "type": "integer"
+          },
           "data": {
-            "description": "The available tools and their input schemas.",
+            "description": "The read tools the account offers.",
             "items": {
-              "description": "The advertised tool.",
+              "description": "One read tool the account offers.",
+              "properties": {
+                "description": {
+                  "description": "What the tool does.",
+                  "type": "string"
+                },
+                "inputSchema": {
+                  "description": "The tool's inputs, as Olark describes them.",
+                  "type": "object"
+                },
+                "inputs": {
+                  "description": "The names of the inputs the tool takes.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "name": {
+                  "description": "The tool's name, to run it by.",
+                  "type": "string"
+                },
+                "required_inputs": {
+                  "description": "The inputs the tool needs.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "title": {
+                  "description": "The tool's title.",
+                  "type": "string"
+                }
+              },
               "type": "object"
+            },
+            "type": "array"
+          },
+          "tool_names": {
+            "description": "Just the tools' names.",
+            "items": {
+              "type": "string"
             },
             "type": "array"
           }
@@ -117,9 +176,70 @@
   "categories": [
     "Help Desk"
   ],
-  "description": "Read Olark chat transcripts, reports and bot settings.",
+  "description": "Search Olark chat transcripts and read bot settings, and start workflows when a chat ends, an offline message arrives or a chat starts.",
   "display_name": "Olark",
   "id": "olark",
   "logo": "https://www.lodol.com/app-icons/olark-icon.png",
-  "triggers": {}
+  "triggers": {
+    "olark_chat_started_trigger": {
+      "description": "Runs when an Olark chat starts. Switch on sending chat start events in Olark's webhook settings, which send it to the trigger's Webhook URL.",
+      "display_name": "Chat started",
+      "id": "olark_chat_started_trigger",
+      "output": {
+        "conversation_id": "string",
+        "delivery_id": "string",
+        "groups": "array",
+        "messages": "array",
+        "operators": "array",
+        "tags": "array",
+        "transcript": "string",
+        "visitor": "object",
+        "visitor_email": "string",
+        "visitor_id": "string",
+        "visitor_name": "string",
+        "visitor_phone": "string"
+      },
+      "parameters": []
+    },
+    "olark_new_offline_message_trigger": {
+      "description": "Runs when a visitor leaves an Olark message while no operator is available, with the message and their details. Olark sends it to the trigger's Webhook URL.",
+      "display_name": "New offline message",
+      "id": "olark_new_offline_message_trigger",
+      "output": {
+        "conversation_id": "string",
+        "delivery_id": "string",
+        "groups": "array",
+        "messages": "array",
+        "operators": "array",
+        "tags": "array",
+        "transcript": "string",
+        "visitor": "object",
+        "visitor_email": "string",
+        "visitor_id": "string",
+        "visitor_name": "string",
+        "visitor_phone": "string"
+      },
+      "parameters": []
+    },
+    "olark_new_transcript_trigger": {
+      "description": "Runs when an Olark chat ends, with its transcript, the visitor's details and the operators who took part. Olark sends it to the trigger's Webhook URL, set under Settings > Integrations > Webhooks.",
+      "display_name": "New chat transcript",
+      "id": "olark_new_transcript_trigger",
+      "output": {
+        "conversation_id": "string",
+        "delivery_id": "string",
+        "groups": "array",
+        "messages": "array",
+        "operators": "array",
+        "tags": "array",
+        "transcript": "string",
+        "visitor": "object",
+        "visitor_email": "string",
+        "visitor_id": "string",
+        "visitor_name": "string",
+        "visitor_phone": "string"
+      },
+      "parameters": []
+    }
+  }
 }
