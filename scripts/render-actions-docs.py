@@ -106,6 +106,7 @@ BUILT_IN_ICONS = {
     "skipflow_git": "GitBranch",
     "skipflow_html": "FileCode",
     "skipflow_http": "Globe",
+    "skipflow_knowledge": "BookOpenText",
     "skipflow_lists": "List",
     "skipflow_loops": "Repeat",
     "skipflow_math": "Calculator",
