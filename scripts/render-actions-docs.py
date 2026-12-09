@@ -104,6 +104,7 @@ BUILT_IN_ICONS = {
     "skipflow_display": "Eye",
     "skipflow_files": "Files",
     "skipflow_git": "GitBranch",
+    "skipflow_guardrails": "ShieldCheck",
     "skipflow_html": "FileCode",
     "skipflow_http": "Globe",
     "skipflow_knowledge": "BookOpenText",
