@@ -47,6 +47,7 @@ interface FieldProps {
   id: string;
   type?: string;
   required?: boolean;
+  /** What the field is for; `code` spans are shown as code. */
   description?: string;
   /** Choices, range and default, with values written as `code`. */
   facts?: string;
@@ -70,7 +71,7 @@ export function Field({ name, id, type, required, description, facts }: FieldPro
       </dt>
       {(description || facts) && (
         <dd className="lf-desc">
-          {description}
+          {description && <WithCode text={description} />}
           {facts && (
             <span className={description ? 'lf-facts' : undefined}>
               <WithCode text={facts} />
