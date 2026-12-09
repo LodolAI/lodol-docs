@@ -1,7 +1,7 @@
 {
   "actions": {
     "respond": {
-      "description": "Answer the service that called this workflow's webhook URL, with the status code and body you choose. Without this step the caller gets a 200 as soon as the run starts; with it, the caller waits for your reply (up to a minute), so you can send back a result, a thank-you message, or a 4xx that tells it what was wrong. The run carries on after replying. Reply once per run: a second reply has nobody to go to. Workspace secrets in the reply are sent as ***.",
+      "description": "Answer the service that called this workflow's webhook URL, with the status code and body you choose. Without this step the caller gets a 200 as soon as the run starts; with it, the caller waits for your reply (up to a minute), so you can send back a result, a thank-you message, or a 4xx that tells it what was wrong. The run carries on after replying. Reply once per run: a second reply has nobody to go to. Workspace secrets in the reply are sent as ***. When the webhook trigger streams its answer, each Reply to the caller sends its body as a message on the stream instead, as often as the run likes.",
       "display_name": "Reply to the caller",
       "display_str_template": "Reply to the caller",
       "handler": "_handled_by_engine",
@@ -40,6 +40,83 @@
           "object_key_name": "Header name",
           "required": false,
           "type": "ParameterType.OBJECT"
+        },
+        {
+          "accepts_file_upload": true,
+          "accepts_variable_reference": true,
+          "description": "Send a file back instead of a body: an uploaded file, a link to one, or a file an earlier step downloaded, up to 8 MB. The caller gets its bytes as a download, with its content type; a web page, SVG or script is sent as a plain download.",
+          "display_name": "Reply with a file",
+          "more_options": true,
+          "name": "file",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The name the caller saves the file as. Leave empty to use the file's own.",
+          "display_name": "File name",
+          "more_options": true,
+          "name": "file_name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Send back a signed JWT holding these claims instead of a body, as {\"token\": ..., \"token_type\": \"Bearer\", \"expires_in\": ...}. It is issued now and expires after Token lifetime, unless the claims say otherwise.",
+          "display_name": "Reply with a signed token",
+          "more_options": true,
+          "name": "token_claims",
+          "object_key_name": "Claim",
+          "required": false,
+          "type": "ParameterType.OBJECT"
+        },
+        {
+          "description": "The key the token is signed with, from the workspace's secrets: write @secrets.NAME. A shared secret of 32 characters or more for HS256, or a private key in PEM for RS256 or ES256.",
+          "display_name": "Token signing key",
+          "more_options": true,
+          "name": "token_key",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "HS256",
+          "description": "How the token is signed. HS256 unless you choose another.",
+          "display_name": "Token algorithm",
+          "more_options": true,
+          "name": "token_algorithm",
+          "options": [
+            {
+              "label": "HS256",
+              "value": "HS256"
+            },
+            {
+              "label": "HS384",
+              "value": "HS384"
+            },
+            {
+              "label": "HS512",
+              "value": "HS512"
+            },
+            {
+              "label": "RS256",
+              "value": "RS256"
+            },
+            {
+              "label": "ES256",
+              "value": "ES256"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": 3600,
+          "description": "How long the token is good for: an hour unless you say.",
+          "display_name": "Token lifetime (seconds)",
+          "maximum": 2592000,
+          "minimum": 1,
+          "more_options": true,
+          "name": "token_expires_in",
+          "required": false,
+          "type": "ParameterType.NUMBER"
         }
       ],
       "path": "/actions/core/webhook/respond",
@@ -85,15 +162,17 @@
   "logo": "https://www.lodol.com/app-icons/webhook-by-lodol-icon.svg",
   "triggers": {
     "skipflow_webhook_trigger": {
-      "description": "Start the workflow when an outside service calls its webhook URL. Each workflow gets a URL of its own; whatever the service sends (JSON, form fields or text) is on the trigger's variable as body, with the request's headers and query too. Give the trigger the service's signing secret and every call is checked before it starts a run. Add the Reply to the caller step to answer the call with your own status code and body.",
+      "description": "Start the workflow when an outside service calls its webhook URL. Each workflow gets a URL of its own; whatever the service sends (JSON, form fields or text) is on the trigger's variable as body, with the request's headers and query too. Set it to keep files, and the files it sends (a form's file uploads, or a PDF or image sent as the whole body) are in files, ready for any step that takes a file. Give the trigger the service's signing secret and every call is checked before it starts a run. Add the Reply to the caller step to answer the call with your own status code and body.",
       "display_name": "Webhook received",
       "id": "skipflow_webhook_trigger",
       "output": {
         "body": "object",
         "content_type": "string",
         "delivery_id": "string",
+        "files": "array",
         "headers": "object",
         "method": "string",
+        "params": "object",
         "query": "object",
         "raw_body": "string",
         "received_at": "string"
@@ -139,6 +218,97 @@
           "description": "Choose yes to have the body exactly as it was sent, as text, in raw_body as well as read into body, when the call sends JSON or a form: for checking a signature yourself or passing the body on untouched. It halves the largest body a run can start from.",
           "display_name": "Keep the raw body",
           "name": "raw_body",
+          "required": false
+        },
+        {
+          "arg_index": 6,
+          "description": "The HTTP methods that start the workflow, separated by commas, such as POST. Calls with any other method are refused with a 405. Leave empty to accept GET, POST, PUT, PATCH and DELETE.",
+          "display_name": "Accepted methods",
+          "name": "methods",
+          "required": false
+        },
+        {
+          "arg_index": 7,
+          "description": "The IP addresses or ranges calls may come from, separated by commas, such as 203.0.113.7, 198.51.100.0/24. Calls from anywhere else are refused with a 403. A range starts at its first address. This is on top of the workspace's own IP allowlist. Leave empty to take calls from anywhere the workspace allows.",
+          "display_name": "Only from these IP addresses",
+          "name": "ip_allowlist",
+          "required": false
+        },
+        {
+          "arg_index": 8,
+          "description": "For a form or widget on a web page that calls this URL from the visitor's browser: the sites it may be on, separated by commas, such as https://www.example.org, or * for any site. A script on a page from any other site is refused; a plain link or image, which says no site, isn't held to this. No cookies or other browser credentials are ever accepted. Leave empty when only services call the URL.",
+          "display_name": "Allowed web pages",
+          "name": "cors_origins",
+          "required": false
+        },
+        {
+          "arg_index": 9,
+          "description": "Whether a GET from a link preview or crawler, such as Slack or Teams showing a preview of the URL pasted into a message, starts the workflow, and whether a browser fetching it ahead of a click does. They are ignored unless you choose to start on them.",
+          "display_name": "Link previews",
+          "name": "link_previews",
+          "required": false
+        },
+        {
+          "arg_index": 10,
+          "description": "For a service that sends a username and password (Basic authentication): the username it must send. Use it with Password.",
+          "display_name": "Username",
+          "name": "basic_username",
+          "required": false
+        },
+        {
+          "arg_index": 11,
+          "description": "The password the service must send with the username, chosen from the workspace's secrets as @secrets.NAME. Calls without both are refused with a 401.",
+          "display_name": "Password",
+          "name": "basic_password",
+          "required": false
+        },
+        {
+          "arg_index": 12,
+          "description": "For a service that sends a signed JWT as Authorization: Bearer: the key it is checked with, chosen from the workspace's secrets as @secrets.NAME. The shared secret for HS256, or the public key (PEM) for RS256, ES256 and the others. The JWT must not have expired. Calls without a valid one are refused with a 401.",
+          "display_name": "JWT key",
+          "name": "jwt_key",
+          "required": false
+        },
+        {
+          "arg_index": 13,
+          "description": "The algorithm the JWT is signed with: HS256 (the default), HS384, HS512, RS256, RS384, RS512, PS256, PS384, PS512, ES256, ES384, ES512 or EdDSA.",
+          "display_name": "JWT algorithm",
+          "name": "jwt_algorithm",
+          "required": false
+        },
+        {
+          "arg_index": 14,
+          "description": "The issuer (iss) the JWT must name. Leave empty to accept any.",
+          "display_name": "JWT issuer",
+          "name": "jwt_issuer",
+          "required": false
+        },
+        {
+          "arg_index": 15,
+          "description": "The audience (aud) the JWT must be for. Leave empty to accept a JWT whatever its audience.",
+          "display_name": "JWT audience",
+          "name": "jwt_audience",
+          "required": false
+        },
+        {
+          "arg_index": 16,
+          "description": "A path of your own to call the workflow at, such as orders/:id, after the workspace's own unguessable part. Each part written :name is filled in by the caller and reaches the run in params, so orders/123 gives params.id 123. No two workflows in the workspace can use the same path. Leave empty for the workflow's own URL only.",
+          "display_name": "Path",
+          "name": "path",
+          "required": false
+        },
+        {
+          "arg_index": 17,
+          "description": "When the caller gets its answer: right away (or from a Reply to the caller step), done to answer once the run has finished with the workflow's outputs, or stream to send what each Reply to the caller step says as the run goes. A run still going after a minute (four and a half when streaming) is answered with its id.",
+          "display_name": "Answer the caller",
+          "name": "respond",
+          "required": false
+        },
+        {
+          "arg_index": 18,
+          "description": "Choose yes to keep the files a call sends (a form's file uploads, or a PDF, image or other file sent as the whole body) as the workspace's files, in files, ready for any step that takes a file. A body sent as a file is then not read into body. At most 20 files, each within the plan's largest file, 16 MB in all, and 2 GB a day for the workspace. Left at no, a form's files are left out and every body is read into body.",
+          "display_name": "Keep files sent to this address",
+          "name": "keep_files",
           "required": false
         }
       ]

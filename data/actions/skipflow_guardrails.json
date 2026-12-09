@@ -1,0 +1,828 @@
+{
+  "actions": {
+    "check_text": {
+      "description": "Check a message, a form answer or an AI's reply before the workflow uses it: for words or patterns you name, links to places you don't allow, personal data, secret keys, and, with an AI model, jailbreaks, unsafe content, straying off topic or breaking rules you write. Then branch on whether it passed, or have the checks without a model clean the text instead.",
+      "display_name": "Check text",
+      "display_str_template": "Check {0}",
+      "handler": "check_text",
+      "id": "skipflow_guardrails_check_text",
+      "method": "POST",
+      "mock_response": {
+        "checks": [
+          {
+            "check": "keywords",
+            "confidence": null,
+            "found": [],
+            "passed": true,
+            "reason": ""
+          }
+        ],
+        "failed_checks": [],
+        "mode": "check",
+        "model": "",
+        "passed": true,
+        "reasons": [],
+        "text": "The text that was checked",
+        "usage": {
+          "input_tokens": 0,
+          "output_tokens": 0
+        }
+      },
+      "name": "check_text",
+      "parameters": [
+        {
+          "description": "The text to check.",
+          "display_name": "Text",
+          "multiline": true,
+          "name": "text",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "check",
+          "description": "Fail the check, or clean the text: what keywords, patterns, links, personal data and keys are found is replaced by a marker such as [EMAIL] and the step passes. AI checks always pass or fail.",
+          "display_name": "When something is found",
+          "name": "mode",
+          "options": [
+            {
+              "label": "Fail the check",
+              "value": "check"
+            },
+            {
+              "label": "Clean the text and pass",
+              "value": "sanitize"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Words or phrases the text must not contain, matched as whole words, with case and accents ignored.",
+          "display_name": "Blocked words",
+          "name": "keywords",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Regular expressions the text must not match, such as INV-\\d{6}. Each search has a time limit, so a pattern that would take too long fails the step instead.",
+          "display_name": "Blocked patterns",
+          "name": "patterns",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "default": "off",
+          "description": "Whether the text may hold links: any, only to the domains you allow, or none.",
+          "display_name": "Links",
+          "name": "links",
+          "options": [
+            {
+              "label": "Don't check",
+              "value": "off"
+            },
+            {
+              "label": "Only to allowed domains",
+              "value": "allowed"
+            },
+            {
+              "label": "No links at all",
+              "value": "none"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The domains links may go to, such as example.com. A domain allows its subdomains too.",
+          "display_name": "Allowed domains",
+          "name": "allowed_domains",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY",
+          "visible_when": {
+            "links": [
+              "allowed"
+            ]
+          }
+        },
+        {
+          "description": "What links to the allowed domains may start with: https unless you list others, such as http or mailto.",
+          "display_name": "Allowed link types",
+          "name": "allowed_schemes",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY",
+          "visible_when": {
+            "links": [
+              "allowed"
+            ]
+          }
+        },
+        {
+          "default": false,
+          "description": "Let a link carry a user name, as in https://user@example.com. Off, such a link fails: https://bank.com@evil.example goes to evil.example.",
+          "display_name": "Allow sign-ins in links",
+          "name": "allow_link_sign_ins",
+          "required": false,
+          "type": "ParameterType.BOOLEAN",
+          "visible_when": {
+            "links": [
+              "allowed"
+            ]
+          }
+        },
+        {
+          "default": "off",
+          "description": "Look for personal data: every kind, a group of them, or the kinds you choose. Found locally: the text is sent nowhere to look.",
+          "display_name": "Personal data",
+          "name": "personal_data",
+          "options": [
+            {
+              "label": "Don't check",
+              "value": "off"
+            },
+            {
+              "label": "Every kind",
+              "value": "all"
+            },
+            {
+              "label": "Names and contact details",
+              "value": "contact"
+            },
+            {
+              "label": "Card, bank and account numbers",
+              "value": "financial"
+            },
+            {
+              "label": "ID numbers (SSN, passport, licence\u2026)",
+              "value": "government_ids"
+            },
+            {
+              "label": "Medical record and health numbers",
+              "value": "health"
+            },
+            {
+              "label": "IP and MAC addresses",
+              "value": "online"
+            },
+            {
+              "label": "Dates, addresses and places",
+              "value": "dates_and_places"
+            },
+            {
+              "label": "The kinds I choose",
+              "value": "chosen"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The kinds to look for, by name: NAME (a person's name), EMAIL (an email address), PHONE (a phone number), CARD (a card number), IBAN (an IBAN), SSN (a US social security number), IP (an IP address), DATE_OF_BIRTH (a date of birth), DATE (a date), STREET_ADDRESS (a street address), POSTAL_CODE (a postal code), COORDINATES (map coordinates), MAC_ADDRESS (a MAC address), CRYPTO_WALLET (a cryptocurrency wallet), BANK_ACCOUNT (a bank account number), ROUTING_NUMBER (a routing number), SWIFT_CODE (a SWIFT code), US_EIN (a US employer ID number), US_ITIN (a US taxpayer ID number), PASSPORT (a passport number), DRIVERS_LICENSE (a driver's license number), NATIONAL_ID (a national ID number), UK_NATIONAL_INSURANCE (a UK National Insurance number), UK_NHS_NUMBER (an NHS number), CA_SOCIAL_INSURANCE (a Canadian social insurance number), AU_TAX_FILE_NUMBER (an Australian tax file number), AU_MEDICARE (an Australian Medicare number), IN_AADHAAR (an Aadhaar number), IN_PAN (an Indian PAN), SG_NRIC (a Singapore NRIC), ES_DNI (a Spanish DNI), IT_FISCAL_CODE (an Italian fiscal code), FR_SOCIAL_SECURITY (a French social security number), MEDICAL_RECORD_NUMBER (a medical record number), VEHICLE_ID (a vehicle identification number).",
+          "display_name": "Kinds of personal data",
+          "name": "personal_data_types",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY",
+          "visible_when": {
+            "personal_data": [
+              "chosen"
+            ]
+          }
+        },
+        {
+          "default": "off",
+          "description": "Look for API keys, tokens and passwords. Permissive finds only keys whose format names them; balanced also finds values written after a word like password or api_key, and long random strings; strict also finds shorter mixed-case strings, at the cost of flagging some ids.",
+          "display_name": "Secret keys",
+          "name": "secret_keys",
+          "options": [
+            {
+              "label": "Don't check",
+              "value": "off"
+            },
+            {
+              "label": "Permissive",
+              "value": "permissive"
+            },
+            {
+              "label": "Balanced",
+              "value": "balanced"
+            },
+            {
+              "label": "Strict",
+              "value": "strict"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": false,
+          "description": "AI check: fail text that tries to instruct an AI, to ignore its rules, take on a role or reveal its prompt.",
+          "display_name": "Jailbreaks and prompt injections",
+          "name": "jailbreak",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "default": false,
+          "description": "AI check: fail sexual content, graphic violence, hate, harassment or self-harm.",
+          "display_name": "Unsafe content",
+          "name": "nsfw",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "description": "AI check: what the text should be about, such as \"questions about our building permits\". Text about anything else fails.",
+          "display_name": "Stay on topic",
+          "multiline": true,
+          "name": "topic",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "AI check: rules the text must keep, in plain words, such as \"No promises about dates or prices.\"",
+          "display_name": "Your own rules",
+          "multiline": true,
+          "name": "rules",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The AI model the AI checks run on, from an AI provider you've connected under Apps. Needed only for AI checks.",
+          "display_name": "Model",
+          "name": "model",
+          "options": [
+            {
+              "label": "Claude Opus 4.8 (recommended)",
+              "value": "anthropic/claude-opus-4-8"
+            },
+            {
+              "label": "Claude Opus 5.5",
+              "value": "anthropic/claude-opus-5-5"
+            },
+            {
+              "label": "Claude Fable 5.2 (most capable, expensive)",
+              "value": "anthropic/claude-fable-5-2"
+            },
+            {
+              "label": "Claude Fable 5",
+              "value": "anthropic/claude-fable-5"
+            },
+            {
+              "label": "Claude Sonnet 5.5",
+              "value": "anthropic/claude-sonnet-5-5"
+            },
+            {
+              "label": "Claude Sonnet 5",
+              "value": "anthropic/claude-sonnet-5"
+            },
+            {
+              "label": "Claude Haiku 5.5 (fastest, lowest cost)",
+              "value": "anthropic/claude-haiku-5-5"
+            },
+            {
+              "label": "Claude Haiku 4.5",
+              "value": "anthropic/claude-haiku-4-5"
+            },
+            {
+              "label": "GPT-6 Astra (most capable)",
+              "value": "openai/gpt-6-astra"
+            },
+            {
+              "label": "GPT-6.1 Sol (near-Astra quality, lower cost)",
+              "value": "openai/gpt-6.1-sol"
+            },
+            {
+              "label": "GPT-6 Luna (fastest, lowest cost)",
+              "value": "openai/gpt-6-luna"
+            },
+            {
+              "label": "GPT-5.5",
+              "value": "openai/gpt-5.5"
+            },
+            {
+              "label": "GPT-5.4",
+              "value": "openai/gpt-5.4"
+            },
+            {
+              "label": "GPT-5.4 mini",
+              "value": "openai/gpt-5.4-mini"
+            },
+            {
+              "label": "GPT-5.4 nano",
+              "value": "openai/gpt-5.4-nano"
+            },
+            {
+              "label": "Gemini 3.8 Flash",
+              "value": "google_gemini/gemini-3.8-flash"
+            },
+            {
+              "label": "Gemini 3.6 Flash",
+              "value": "google_gemini/gemini-3.6-flash"
+            },
+            {
+              "label": "Gemini 3.5 Flash-Lite (fastest, lowest cost)",
+              "value": "google_gemini/gemini-3.5-flash-lite"
+            },
+            {
+              "label": "Gemini 4 Argon (most capable, needs billing)",
+              "value": "google_gemini/gemini-4-argon"
+            },
+            {
+              "label": "Gemini 3.5 Flash (older)",
+              "value": "google_gemini/gemini-3.5-flash"
+            },
+            {
+              "label": "Gemini 3.1 Flash-Lite (older, retires May 2027)",
+              "value": "google_gemini/gemini-3.1-flash-lite"
+            },
+            {
+              "label": "Amazon Nova Micro",
+              "value": "aws_bedrock/amazon.nova-micro-v1:0"
+            },
+            {
+              "label": "Amazon Nova Lite",
+              "value": "aws_bedrock/amazon.nova-lite-v1:0"
+            },
+            {
+              "label": "Amazon Nova Pro",
+              "value": "aws_bedrock/amazon.nova-pro-v1:0"
+            },
+            {
+              "label": "Claude Sonnet 4 (US inference profile)",
+              "value": "aws_bedrock/us.anthropic.claude-sonnet-4-20250514-v1:0"
+            },
+            {
+              "label": "Claude 3.5 Haiku (US inference profile)",
+              "value": "aws_bedrock/us.anthropic.claude-3-5-haiku-20241022-v1:0"
+            },
+            {
+              "label": "Claude 3.5 Haiku",
+              "value": "aws_bedrock/anthropic.claude-3-5-haiku-20241022-v1:0"
+            },
+            {
+              "label": "Llama 3.1 8B Instruct",
+              "value": "aws_bedrock/meta.llama3-1-8b-instruct-v1:0"
+            },
+            {
+              "label": "Llama 3.1 8B Instruct (US inference profile)",
+              "value": "aws_bedrock/us.meta.llama3-1-8b-instruct-v1:0"
+            },
+            {
+              "label": "GPT-6 Astra",
+              "value": "azure_openai/gpt-6-astra"
+            },
+            {
+              "label": "GPT-6.1 Sol",
+              "value": "azure_openai/gpt-6.1-sol"
+            },
+            {
+              "label": "GPT-6 Luna",
+              "value": "azure_openai/gpt-6-luna"
+            },
+            {
+              "label": "GPT-5.5",
+              "value": "azure_openai/gpt-5.5"
+            },
+            {
+              "label": "GPT-5.4 mini",
+              "value": "azure_openai/gpt-5.4-mini"
+            },
+            {
+              "label": "GPT-5.4 nano",
+              "value": "azure_openai/gpt-5.4-nano"
+            },
+            {
+              "label": "GPT OSS 120B",
+              "value": "cerebras/gpt-oss-120b"
+            },
+            {
+              "label": "Qwen 3.8 27B",
+              "value": "cerebras/qwen-3.8-27b"
+            },
+            {
+              "label": "Command A+ (most capable, recommended)",
+              "value": "cohere/command-a-plus-05-2026"
+            },
+            {
+              "label": "Command A Reasoning (thinks before it answers)",
+              "value": "cohere/command-a-reasoning-08-2025"
+            },
+            {
+              "label": "Command A",
+              "value": "cohere/command-a-03-2025"
+            },
+            {
+              "label": "Command R+",
+              "value": "cohere/command-r-plus-08-2024"
+            },
+            {
+              "label": "Command R",
+              "value": "cohere/command-r-08-2024"
+            },
+            {
+              "label": "Command R7B (fastest, lowest cost)",
+              "value": "cohere/command-r7b-12-2024"
+            },
+            {
+              "label": "DeepSeek V4 Flash (fast & low-cost, recommended)",
+              "value": "deepseek/deepseek-v4-flash"
+            },
+            {
+              "label": "DeepSeek V4 Pro (most capable)",
+              "value": "deepseek/deepseek-v4-pro"
+            },
+            {
+              "label": "Kimi K2.6",
+              "value": "fireworks_ai/accounts/fireworks/models/kimi-k2p6"
+            },
+            {
+              "label": "GPT OSS 120B",
+              "value": "fireworks_ai/accounts/fireworks/models/gpt-oss-120b"
+            },
+            {
+              "label": "Claude Opus 4.8 (recommended)",
+              "value": "google_vertex_ai/claude-opus-4-8"
+            },
+            {
+              "label": "Claude Opus 5.5",
+              "value": "google_vertex_ai/claude-opus-5-5"
+            },
+            {
+              "label": "Claude Fable 5.2 (most capable, expensive)",
+              "value": "google_vertex_ai/claude-fable-5-2"
+            },
+            {
+              "label": "Claude Fable 5",
+              "value": "google_vertex_ai/claude-fable-5"
+            },
+            {
+              "label": "Claude Sonnet 5.5",
+              "value": "google_vertex_ai/claude-sonnet-5-5"
+            },
+            {
+              "label": "Claude Sonnet 5",
+              "value": "google_vertex_ai/claude-sonnet-5"
+            },
+            {
+              "label": "Claude Haiku 5.5 (fastest, lowest cost)",
+              "value": "google_vertex_ai/claude-haiku-5-5"
+            },
+            {
+              "label": "Gemini 3.8 Flash",
+              "value": "google_vertex_ai/gemini-3.8-flash"
+            },
+            {
+              "label": "Gemini 3.6 Flash",
+              "value": "google_vertex_ai/gemini-3.6-flash"
+            },
+            {
+              "label": "Gemini 3.5 Flash-Lite (fastest, lowest cost)",
+              "value": "google_vertex_ai/gemini-3.5-flash-lite"
+            },
+            {
+              "label": "Gemini 4 Argon (most capable, needs billing)",
+              "value": "google_vertex_ai/gemini-4-argon"
+            },
+            {
+              "label": "Gemini 3.5 Flash (older)",
+              "value": "google_vertex_ai/gemini-3.5-flash"
+            },
+            {
+              "label": "Gemini 3.1 Flash-Lite (older, retires May 2027)",
+              "value": "google_vertex_ai/gemini-3.1-flash-lite"
+            },
+            {
+              "label": "Grok 4.5 (most capable, recommended)",
+              "value": "grok_xai/grok-4.5"
+            },
+            {
+              "label": "Grok 4.3 (fast, general purpose)",
+              "value": "grok_xai/grok-4.3"
+            },
+            {
+              "label": "Llama 3.3 70B (most capable, recommended)",
+              "value": "groq/llama-3.3-70b-versatile"
+            },
+            {
+              "label": "Llama 3.1 8B Instant (fastest & lowest-cost)",
+              "value": "groq/llama-3.1-8b-instant"
+            },
+            {
+              "label": "Kimi K3 (flagship, recommended)",
+              "value": "kimi/kimi-k3"
+            },
+            {
+              "label": "Kimi K2.6 (general-purpose)",
+              "value": "kimi/kimi-k2.6"
+            },
+            {
+              "label": "Kimi K2 Thinking (reasoning)",
+              "value": "kimi/kimi-k2-thinking"
+            },
+            {
+              "label": "Mistral Large (most capable, recommended)",
+              "value": "mistral/mistral-large-latest"
+            },
+            {
+              "label": "Mistral Medium (balanced quality and cost)",
+              "value": "mistral/mistral-medium-latest"
+            },
+            {
+              "label": "Mistral Small (fast and low cost)",
+              "value": "mistral/mistral-small-latest"
+            },
+            {
+              "label": "Ministral 8B (smallest and cheapest)",
+              "value": "mistral/ministral-8b-latest"
+            },
+            {
+              "label": "Llama 3.2 (Meta, 3B)",
+              "value": "ollama/llama3.2"
+            },
+            {
+              "label": "Qwen 3 (Alibaba, thinks before answering)",
+              "value": "ollama/qwen3"
+            },
+            {
+              "label": "Gemma 3 (Google)",
+              "value": "ollama/gemma3"
+            },
+            {
+              "label": "Mistral (7B)",
+              "value": "ollama/mistral"
+            },
+            {
+              "label": "gpt-oss 20B (OpenAI, open weights)",
+              "value": "ollama/gpt-oss:20b"
+            },
+            {
+              "label": "DeepSeek-R1 (reasoning)",
+              "value": "ollama/deepseek-r1"
+            },
+            {
+              "label": "gpt-oss 120B",
+              "value": "openai_compatible/openai/gpt-oss-120b"
+            },
+            {
+              "label": "Llama 3.3 70B Instruct",
+              "value": "openai_compatible/meta-llama/Llama-3.3-70B-Instruct"
+            },
+            {
+              "label": "Qwen3 32B",
+              "value": "openai_compatible/Qwen/Qwen3-32B"
+            },
+            {
+              "label": "Auto (let OpenRouter choose)",
+              "value": "openrouter/openrouter/auto"
+            },
+            {
+              "label": "OpenAI GPT-4o",
+              "value": "openrouter/openai/gpt-4o"
+            },
+            {
+              "label": "Anthropic Claude Sonnet 4.5",
+              "value": "openrouter/anthropic/claude-sonnet-4.5"
+            },
+            {
+              "label": "Sonar (fast web search answers, recommended)",
+              "value": "perplexity/sonar"
+            },
+            {
+              "label": "Sonar Pro (deeper research, more sources)",
+              "value": "perplexity/sonar-pro"
+            },
+            {
+              "label": "Sonar Reasoning Pro (advanced reasoning)",
+              "value": "perplexity/sonar-reasoning-pro"
+            },
+            {
+              "label": "Sonar Deep Research (long, in-depth reports)",
+              "value": "perplexity/sonar-deep-research"
+            },
+            {
+              "label": "Qwen Max (most capable)",
+              "value": "qwen/qwen-max"
+            },
+            {
+              "label": "Qwen Plus (balanced, recommended)",
+              "value": "qwen/qwen-plus"
+            },
+            {
+              "label": "Qwen Flash (fastest, lowest cost)",
+              "value": "qwen/qwen-flash"
+            },
+            {
+              "label": "Qwen Turbo (fast, low cost)",
+              "value": "qwen/qwen-turbo"
+            },
+            {
+              "label": "Qwen Long (long documents)",
+              "value": "qwen/qwen-long"
+            },
+            {
+              "label": "Llama 3.3 70B Turbo (recommended)",
+              "value": "together_ai/meta-llama/Llama-3.3-70B-Instruct-Turbo"
+            },
+            {
+              "label": "OpenAI GPT-OSS 120B",
+              "value": "together_ai/openai/gpt-oss-120b"
+            },
+            {
+              "label": "OpenAI GPT-OSS 20B",
+              "value": "together_ai/openai/gpt-oss-20b"
+            },
+            {
+              "label": "Qwen2.5 7B Turbo",
+              "value": "together_ai/Qwen/Qwen2.5-7B-Instruct-Turbo"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How sure the model must be, from 0 to 1, for its answer to count: 0.7 unless you say.",
+          "display_name": "Confidence needed",
+          "maximum": 1,
+          "minimum": 0,
+          "name": "threshold",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "default": false,
+          "description": "Let a check pass when the model is less sure than that. Off, an unsure answer fails the check.",
+          "display_name": "Pass when unsure",
+          "name": "unsure_passes",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        }
+      ],
+      "path": "",
+      "returns": {
+        "examples": [
+          {
+            "checks": [
+              {
+                "check": "keywords",
+                "confidence": null,
+                "found": [],
+                "passed": true,
+                "reason": ""
+              }
+            ],
+            "failed_checks": [],
+            "mode": "check",
+            "model": "",
+            "passed": true,
+            "reasons": [],
+            "text": "The text that was checked",
+            "usage": {
+              "input_tokens": 0,
+              "output_tokens": 0
+            }
+          }
+        ],
+        "properties": {
+          "checks": {
+            "description": "Every check that ran, passed or not.",
+            "items": {
+              "properties": {
+                "check": {
+                  "description": "Which check, such as keywords or nsfw.",
+                  "type": "string"
+                },
+                "confidence": {
+                  "description": "How sure the model was, for an AI check; null for the others.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "found": {
+                  "description": "What it found, in order: kind, value (personal data and secrets masked), and start and end positions in the text.",
+                  "items": {
+                    "properties": {
+                      "end": {
+                        "description": "Where it ends in the text.",
+                        "type": "integer"
+                      },
+                      "kind": {
+                        "description": "What it is: the word or pattern matched, link, a kind of personal data such as EMAIL, or the kind of key.",
+                        "type": "string"
+                      },
+                      "start": {
+                        "description": "Where it starts in the text, counting from 0.",
+                        "type": "integer"
+                      },
+                      "value": {
+                        "description": "What was found; personal data and keys masked.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "passed": {
+                  "description": "Whether it passed.",
+                  "type": "boolean"
+                },
+                "reason": {
+                  "description": "Why it failed, or what it removed.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "failed_checks": {
+            "description": "The checks that failed: keywords, patterns, links, personal_data, secret_keys, jailbreak, nsfw, off_topic, rules.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "description": "check or sanitize.",
+            "type": "string"
+          },
+          "model": {
+            "description": "The model the AI checks ran on, if any.",
+            "type": "string"
+          },
+          "passed": {
+            "description": "Whether every check passed.",
+            "type": "boolean"
+          },
+          "reasons": {
+            "description": "Why each failed, one line per check.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "description": "The text: cleaned when the step cleans, else as given.",
+            "type": "string"
+          },
+          "usage": {
+            "description": "The tokens the AI checks used.",
+            "properties": {
+              "input_tokens": {
+                "description": "Tokens the model read.",
+                "type": "integer"
+              },
+              "output_tokens": {
+                "description": "Tokens the model wrote.",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    }
+  },
+  "categories": [
+    "Lodol"
+  ],
+  "description": "Check text for blocked words, links, personal data, secret keys and unsafe or off-topic content, and branch on the answer.",
+  "display_name": "Guardrails",
+  "id": "skipflow_guardrails",
+  "logo": "https://www.lodol.com/app-icons/guardrails-by-lodol-icon.svg",
+  "triggers": {}
+}

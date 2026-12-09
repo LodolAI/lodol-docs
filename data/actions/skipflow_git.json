@@ -1,5 +1,81 @@
 {
   "actions": {
+    "add": {
+      "description": "Mark changes in a cloned repository as ready for the next commit (git add): every change, or those under the paths given. A Commit changes step with Only what was staged turned on then commits just these.",
+      "display_name": "Stage changes",
+      "display_str_template": "Stage changes",
+      "handler": "_handled_by_executor",
+      "id": "skipflow_git_add",
+      "method": "POST",
+      "mock_response": {
+        "branch": "main",
+        "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+        "staged": [
+          "prices/winter.csv",
+          "src/index.html"
+        ],
+        "staged_count": 2
+      },
+      "name": "add",
+      "output_formatter": "format_add_output",
+      "parameters": [
+        {
+          "description": "The repository from a Clone a repository step earlier in this workflow: pick that step's result, such as @cloned.",
+          "display_name": "Repository",
+          "name": "repository",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Files or folders to stage, such as prices/. Leave empty to stage every change, deletions included.",
+          "display_name": "Paths",
+          "name": "paths",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/core/git/add",
+      "returns": {
+        "description": "Everything that is now staged for the next commit.",
+        "examples": [
+          {
+            "branch": "main",
+            "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+            "staged": [
+              "prices/winter.csv",
+              "src/index.html"
+            ],
+            "staged_count": 2
+          }
+        ],
+        "properties": {
+          "branch": {
+            "description": "The branch the repository is on.",
+            "nullable": true,
+            "type": "string"
+          },
+          "repository": {
+            "description": "The repository, for the steps after this one.",
+            "type": "string"
+          },
+          "staged": {
+            "description": "The paths staged for the next commit, up to the first thousand.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "staged_count": {
+            "description": "How many paths are staged.",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
     "clone": {
       "description": "Fetch a Git repository from GitHub, GitLab, Bitbucket, Azure DevOps or your own server, so the steps after this one can commit to it, push it and pull it. The repository is kept for this run; pass this step's result to those steps. A private repository needs a token (https) or an SSH key (ssh), stored as a workspace secret.",
       "display_name": "Clone a repository",
@@ -187,6 +263,14 @@
           "type": "ParameterType.ARRAY"
         },
         {
+          "default": false,
+          "description": "Commit only the changes a Stage changes step staged, plus this step's own files, rather than every change in the repository.",
+          "display_name": "Only what was staged",
+          "name": "only_staged",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
           "description": "The branch to commit on. Leave empty for the branch the repository is on; a branch that doesn't exist yet is created, which is how a workflow prepares a pull request.",
           "display_name": "Branch",
           "name": "branch",
@@ -276,6 +360,495 @@
         "write",
         "modify",
         "delete"
+      ]
+    },
+    "config": {
+      "description": "Set one of a cloned repository's own settings (git config), such as the name and email its commits are made under, or how a pull merges. Only settings that are safe to change on Lodol's servers are offered.",
+      "display_name": "Change a repository setting",
+      "display_str_template": "Set {key}",
+      "handler": "_handled_by_executor",
+      "id": "skipflow_git_config",
+      "method": "POST",
+      "mock_response": {
+        "key": "user.email",
+        "previous_value": null,
+        "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+        "value": "prices-bot@acme.com"
+      },
+      "name": "config",
+      "output_formatter": "format_config_output",
+      "parameters": [
+        {
+          "description": "The repository from a Clone a repository step earlier in this workflow: pick that step's result, such as @cloned.",
+          "display_name": "Repository",
+          "name": "repository",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The setting to change.",
+          "display_name": "Setting",
+          "name": "key",
+          "options": [
+            {
+              "label": "Commit author name (user.name)",
+              "value": "user.name"
+            },
+            {
+              "label": "Commit author email (user.email)",
+              "value": "user.email"
+            },
+            {
+              "label": "How a pull merges (pull.ff: true, false or only)",
+              "value": "pull.ff"
+            },
+            {
+              "label": "Fast-forward merges (merge.ff: true, false or only)",
+              "value": "merge.ff"
+            },
+            {
+              "label": "Conflict markers (merge.conflictStyle: merge, diff3 or zdiff3)",
+              "value": "merge.conflictStyle"
+            },
+            {
+              "label": "Commit message cleanup (commit.cleanup: strip, whitespace, verbatim, scissors or default)",
+              "value": "commit.cleanup"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Its new value. Leave empty to remove the setting.",
+          "display_name": "Value",
+          "name": "value",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/core/git/config",
+      "returns": {
+        "description": "The setting, its new value and the one before.",
+        "examples": [
+          {
+            "key": "user.email",
+            "previous_value": null,
+            "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+            "value": "prices-bot@acme.com"
+          }
+        ],
+        "properties": {
+          "key": {
+            "description": "The setting.",
+            "type": "string"
+          },
+          "previous_value": {
+            "description": "Its value before; null if it had none.",
+            "nullable": true,
+            "type": "string"
+          },
+          "repository": {
+            "description": "The repository, for the steps after this one.",
+            "type": "string"
+          },
+          "value": {
+            "description": "Its value now; null once removed.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "fetch": {
+      "description": "Bring the host's latest branches and tags into a cloned repository without changing its files (git fetch), to see what is new before pulling, or to switch to a branch someone else pushed.",
+      "display_name": "Fetch changes",
+      "display_str_template": "Fetch changes",
+      "handler": "_handled_by_executor",
+      "id": "skipflow_git_fetch",
+      "method": "POST",
+      "mock_response": {
+        "ahead": 0,
+        "behind": 1,
+        "branch": "main",
+        "branches_changed": [
+          {
+            "branch": "main",
+            "change": "updated",
+            "commit": "c0ffee1234567890abcdef1234567890abcdef12",
+            "previous_commit": "9fceb02d0ae598e95dc970b74767f19372d61af8"
+          },
+          {
+            "branch": "spring-sale",
+            "change": "new",
+            "commit": "5e1f0a7b2c3d4e5f60718293a4b5c6d7e8f90123",
+            "previous_commit": null
+          }
+        ],
+        "new_tags": [
+          "v2.4.0"
+        ],
+        "remote": "https://github.com/acme/website.git",
+        "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+        "updated": true
+      },
+      "name": "fetch",
+      "output_formatter": "format_fetch_output",
+      "parameters": [
+        {
+          "description": "The repository from a Clone a repository step earlier in this workflow: pick that step's result, such as @cloned.",
+          "display_name": "Repository",
+          "name": "repository",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only this branch. Leave empty for every branch the repository follows.",
+          "display_name": "Branch",
+          "name": "branch",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": false,
+          "description": "Fetch every tag on the host too, not only those on the commits fetched.",
+          "display_name": "All tags",
+          "name": "tags",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "default": false,
+          "description": "Forget the branches that were deleted on the host.",
+          "display_name": "Forget deleted branches",
+          "name": "prune",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "description": "For an https address with a token: the name to send with it. GitHub, GitLab and Azure DevOps take any name, so it can be left empty; Bitbucket needs your username with an app password, or x-token-auth with an access token.",
+          "display_name": "Username",
+          "name": "username",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "For an https address: the token or password that may read it, such as a GitHub personal access token. Store it as a workspace secret and put @secrets.GITHUB_TOKEN here, so it is never kept in the workflow. A public repository needs none to clone or pull.",
+          "display_name": "Password or token",
+          "name": "password",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "For an ssh address (git@github.com:acme/website.git): the private key whose public half is added to the repository or the account. Store the whole key, from BEGIN to END, as a workspace secret and reference it here.",
+          "display_name": "SSH private key",
+          "multiline": true,
+          "name": "ssh_private_key",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/core/git/fetch",
+      "returns": {
+        "description": "What came in: the host's branches that moved, appeared or went, its new tags, and how far the repository's own branch is now behind the host's.",
+        "examples": [
+          {
+            "ahead": 0,
+            "behind": 1,
+            "branch": "main",
+            "branches_changed": [
+              {
+                "branch": "main",
+                "change": "updated",
+                "commit": "c0ffee1234567890abcdef1234567890abcdef12",
+                "previous_commit": "9fceb02d0ae598e95dc970b74767f19372d61af8"
+              },
+              {
+                "branch": "spring-sale",
+                "change": "new",
+                "commit": "5e1f0a7b2c3d4e5f60718293a4b5c6d7e8f90123",
+                "previous_commit": null
+              }
+            ],
+            "new_tags": [
+              "v2.4.0"
+            ],
+            "remote": "https://github.com/acme/website.git",
+            "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+            "updated": true
+          }
+        ],
+        "properties": {
+          "ahead": {
+            "description": "How many commits the branch has that the host's copy of it (as of the last fetch) doesn't, or null when it tracks none.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "behind": {
+            "description": "How many commits the host's copy of the branch (as of the last fetch) has that this one doesn't, or null when it tracks none.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "branch": {
+            "description": "The branch the repository is on.",
+            "nullable": true,
+            "type": "string"
+          },
+          "branches_changed": {
+            "description": "The host's branches that changed.",
+            "items": {
+              "properties": {
+                "branch": {
+                  "description": "The branch.",
+                  "type": "string"
+                },
+                "change": {
+                  "description": "new, updated or deleted.",
+                  "type": "string"
+                },
+                "commit": {
+                  "description": "Where it is now; null once deleted.",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "previous_commit": {
+                  "description": "Where it was; null for a new branch.",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "new_tags": {
+            "description": "Tags that weren't here before.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "remote": {
+            "description": "The address fetched from.",
+            "type": "string"
+          },
+          "repository": {
+            "description": "The repository, for the steps after this one.",
+            "type": "string"
+          },
+          "updated": {
+            "description": "Whether anything new came in.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "log": {
+      "description": "List a cloned repository's commits, newest first (git log): each one's id, message, author and time. On the current branch, or a branch, tag or commit named, and optionally only those that changed some paths.",
+      "display_name": "List commits",
+      "display_str_template": "List commits",
+      "handler": "_handled_by_executor",
+      "id": "skipflow_git_log",
+      "method": "POST",
+      "mock_response": {
+        "commits": [
+          {
+            "author_email": "ana@acme.com",
+            "author_name": "Ana Lima",
+            "authored_at": "2026-12-08T14:03:11Z",
+            "body": "Lamps go up by 4%.",
+            "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            "committed_at": "2026-12-08T14:03:11Z",
+            "committer_email": "ana@acme.com",
+            "committer_name": "Ana Lima",
+            "message": "Update the winter price list",
+            "parents": [
+              "9fceb02d0ae598e95dc970b74767f19372d61af8"
+            ],
+            "short_commit": "a1b2c3d"
+          },
+          {
+            "author_email": "noreply@lodol.com",
+            "author_name": "Lodol",
+            "authored_at": "2026-11-30T09:00:00Z",
+            "body": "",
+            "commit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+            "committed_at": "2026-11-30T09:00:00Z",
+            "committer_email": "noreply@lodol.com",
+            "committer_name": "Lodol",
+            "message": "Add the autumn price list",
+            "parents": [],
+            "short_commit": "9fceb02"
+          }
+        ],
+        "count": 2,
+        "has_more": false,
+        "ref": "main",
+        "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54"
+      },
+      "name": "log",
+      "output_formatter": "format_log_output",
+      "parameters": [
+        {
+          "description": "The repository from a Clone a repository step earlier in this workflow: pick that step's result, such as @cloned.",
+          "display_name": "Repository",
+          "name": "repository",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Where to start: a branch (main, or origin/main for the host's as last fetched), a tag or a commit id. Leave empty for the branch the repository is on.",
+          "display_name": "Branch, tag or commit",
+          "name": "ref",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only commits that changed these files or folders. Leave empty for every commit.",
+          "display_name": "Only changes to",
+          "name": "paths",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "The most entries to return, newest first: 20 when left empty, up to 200.",
+          "display_name": "How many",
+          "maximum": 200,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/core/git/log",
+      "returns": {
+        "description": "The commits, newest first, and whether there are more than were asked for ('has_more').",
+        "examples": [
+          {
+            "commits": [
+              {
+                "author_email": "ana@acme.com",
+                "author_name": "Ana Lima",
+                "authored_at": "2026-12-08T14:03:11Z",
+                "body": "Lamps go up by 4%.",
+                "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+                "committed_at": "2026-12-08T14:03:11Z",
+                "committer_email": "ana@acme.com",
+                "committer_name": "Ana Lima",
+                "message": "Update the winter price list",
+                "parents": [
+                  "9fceb02d0ae598e95dc970b74767f19372d61af8"
+                ],
+                "short_commit": "a1b2c3d"
+              },
+              {
+                "author_email": "noreply@lodol.com",
+                "author_name": "Lodol",
+                "authored_at": "2026-11-30T09:00:00Z",
+                "body": "",
+                "commit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+                "committed_at": "2026-11-30T09:00:00Z",
+                "committer_email": "noreply@lodol.com",
+                "committer_name": "Lodol",
+                "message": "Add the autumn price list",
+                "parents": [],
+                "short_commit": "9fceb02"
+              }
+            ],
+            "count": 2,
+            "has_more": false,
+            "ref": "main",
+            "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54"
+          }
+        ],
+        "properties": {
+          "commits": {
+            "description": "The commits, newest first.",
+            "items": {
+              "properties": {
+                "author_email": {
+                  "description": "The author's email address.",
+                  "type": "string"
+                },
+                "author_name": {
+                  "description": "Who wrote it.",
+                  "type": "string"
+                },
+                "authored_at": {
+                  "description": "When it was written, in UTC.",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "body": {
+                  "description": "The rest of the message, up to 2,000 characters.",
+                  "type": "string"
+                },
+                "commit": {
+                  "description": "The commit's id.",
+                  "type": "string"
+                },
+                "committed_at": {
+                  "description": "When it was committed, in UTC.",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "committer_email": {
+                  "description": "The committer's email address.",
+                  "type": "string"
+                },
+                "committer_name": {
+                  "description": "Who committed it.",
+                  "type": "string"
+                },
+                "message": {
+                  "description": "The message's first line.",
+                  "type": "string"
+                },
+                "parents": {
+                  "description": "The ids of the commits it follows; two for a merge.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "short_commit": {
+                  "description": "Its short id.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "How many commits are listed.",
+            "type": "integer"
+          },
+          "has_more": {
+            "description": "Whether there are older ones not listed.",
+            "type": "boolean"
+          },
+          "ref": {
+            "description": "Where the list starts.",
+            "nullable": true,
+            "type": "string"
+          },
+          "repository": {
+            "description": "The repository, for the steps after this one.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
       ]
     },
     "pull": {
@@ -546,12 +1119,706 @@
         "modify",
         "delete"
       ]
+    },
+    "push_tags": {
+      "description": "Send a cloned repository's tags to its host, so a release or version shows up there. A tag the host already has on another commit is never replaced. Needs a token or key with write access.",
+      "display_name": "Push tags",
+      "display_str_template": "Push tags",
+      "handler": "_handled_by_executor",
+      "id": "skipflow_git_push_tags",
+      "method": "POST",
+      "mock_response": {
+        "pushed": true,
+        "remote": "https://github.com/acme/website.git",
+        "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+        "tag_count": 2,
+        "tags": [
+          {
+            "result": "up_to_date",
+            "tag": "v2.4.0"
+          },
+          {
+            "result": "new",
+            "tag": "v2.5.0"
+          }
+        ]
+      },
+      "name": "push_tags",
+      "output_formatter": "format_push_tags_output",
+      "parameters": [
+        {
+          "description": "The repository from a Clone a repository step earlier in this workflow: pick that step's result, such as @cloned.",
+          "display_name": "Repository",
+          "name": "repository",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The tags to push, such as v2.5.0. Leave empty for all of them.",
+          "display_name": "Tags",
+          "name": "tags",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Leave empty to push back to where the repository was cloned from, or give another repository's address.",
+          "display_name": "Push to",
+          "name": "remote",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "For an https address with a token: the name to send with it. GitHub, GitLab and Azure DevOps take any name, so it can be left empty; Bitbucket needs your username with an app password, or x-token-auth with an access token.",
+          "display_name": "Username",
+          "name": "username",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "For an https address: the token or password that may push to it, such as a GitHub personal access token. Store it as a workspace secret and put @secrets.GITHUB_TOKEN here, so it is never kept in the workflow. A public repository needs none to clone or pull.",
+          "display_name": "Password or token",
+          "name": "password",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "For an ssh address (git@github.com:acme/website.git): the private key whose public half is added to the repository or the account. Store the whole key, from BEGIN to END, as a workspace secret and reference it here.",
+          "display_name": "SSH private key",
+          "multiline": true,
+          "name": "ssh_private_key",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/core/git/push-tags",
+      "returns": {
+        "description": "Each tag pushed and whether it was new to the host or already there.",
+        "examples": [
+          {
+            "pushed": true,
+            "remote": "https://github.com/acme/website.git",
+            "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+            "tag_count": 2,
+            "tags": [
+              {
+                "result": "up_to_date",
+                "tag": "v2.4.0"
+              },
+              {
+                "result": "new",
+                "tag": "v2.5.0"
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "pushed": {
+            "description": "Whether the host received anything new.",
+            "type": "boolean"
+          },
+          "remote": {
+            "description": "The address pushed to.",
+            "type": "string"
+          },
+          "repository": {
+            "description": "The repository, for the steps after this one.",
+            "type": "string"
+          },
+          "tag_count": {
+            "description": "How many tags were sent.",
+            "type": "integer"
+          },
+          "tags": {
+            "description": "Each tag, up to the first thousand.",
+            "items": {
+              "properties": {
+                "result": {
+                  "description": "new, updated or up_to_date.",
+                  "type": "string"
+                },
+                "tag": {
+                  "description": "The tag.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "reflog": {
+      "description": "List where a cloned repository, or one of its branches, has pointed, newest first (git reflog): each commit, pull, checkout and reset this copy made, with when. A way to find a commit a step moved away from.",
+      "display_name": "List reflog entries",
+      "display_str_template": "List reflog entries",
+      "handler": "_handled_by_executor",
+      "id": "skipflow_git_reflog",
+      "method": "POST",
+      "mock_response": {
+        "count": 2,
+        "entries": [
+          {
+            "action": "commit",
+            "at": "2026-12-08T14:03:11Z",
+            "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            "message": "Update the winter price list",
+            "selector": "HEAD@{0}",
+            "short_commit": "a1b2c3d"
+          },
+          {
+            "action": "clone",
+            "at": "2026-12-08T14:02:58Z",
+            "commit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+            "message": "from https://github.com/acme/website.git",
+            "selector": "HEAD@{1}",
+            "short_commit": "9fceb02"
+          }
+        ],
+        "has_more": false,
+        "ref": "HEAD",
+        "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54"
+      },
+      "name": "reflog",
+      "output_formatter": "format_reflog_output",
+      "parameters": [
+        {
+          "description": "The repository from a Clone a repository step earlier in this workflow: pick that step's result, such as @cloned.",
+          "display_name": "Repository",
+          "name": "repository",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "A branch whose moves to list. Leave empty for the repository's own (HEAD).",
+          "display_name": "Branch",
+          "name": "ref",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The most entries to return, newest first: 20 when left empty, up to 200.",
+          "display_name": "How many",
+          "maximum": 200,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/core/git/reflog",
+      "returns": {
+        "description": "The entries, newest first, and whether there are more.",
+        "examples": [
+          {
+            "count": 2,
+            "entries": [
+              {
+                "action": "commit",
+                "at": "2026-12-08T14:03:11Z",
+                "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+                "message": "Update the winter price list",
+                "selector": "HEAD@{0}",
+                "short_commit": "a1b2c3d"
+              },
+              {
+                "action": "clone",
+                "at": "2026-12-08T14:02:58Z",
+                "commit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+                "message": "from https://github.com/acme/website.git",
+                "selector": "HEAD@{1}",
+                "short_commit": "9fceb02"
+              }
+            ],
+            "has_more": false,
+            "ref": "HEAD",
+            "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54"
+          }
+        ],
+        "properties": {
+          "count": {
+            "description": "How many entries are listed.",
+            "type": "integer"
+          },
+          "entries": {
+            "description": "Each move, newest first.",
+            "items": {
+              "properties": {
+                "action": {
+                  "description": "What moved it: commit, pull, checkout, clone, merge, reset.",
+                  "type": "string"
+                },
+                "at": {
+                  "description": "When, in UTC.",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "commit": {
+                  "description": "The commit it pointed to.",
+                  "type": "string"
+                },
+                "message": {
+                  "description": "git's note on the move.",
+                  "type": "string"
+                },
+                "selector": {
+                  "description": "How git names the entry, such as HEAD@{1}.",
+                  "type": "string"
+                },
+                "short_commit": {
+                  "description": "Its short id.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "has_more": {
+            "description": "Whether there are older ones not listed.",
+            "type": "boolean"
+          },
+          "ref": {
+            "description": "HEAD, or the branch listed.",
+            "type": "string"
+          },
+          "repository": {
+            "description": "The repository, for the steps after this one.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "status": {
+      "description": "See what has changed in a cloned repository (git status): which files are staged, changed but not staged, new or in conflict, and how far its branch is ahead of or behind the host's as of the last fetch.",
+      "display_name": "Get the repository's status",
+      "display_str_template": "Get the repository's status",
+      "handler": "_handled_by_executor",
+      "id": "skipflow_git_status",
+      "method": "POST",
+      "mock_response": {
+        "ahead": 0,
+        "behind": 0,
+        "branch": "main",
+        "changed_count": 3,
+        "clean": false,
+        "commit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+        "conflicted": [],
+        "has_more": false,
+        "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+        "staged": [
+          {
+            "change": "added",
+            "path": "prices/winter.csv",
+            "previous_path": null
+          }
+        ],
+        "unstaged": [
+          {
+            "change": "modified",
+            "path": "src/index.html",
+            "previous_path": null
+          }
+        ],
+        "untracked": [
+          "notes/draft.md"
+        ],
+        "upstream": "origin/main"
+      },
+      "name": "status",
+      "output_formatter": "format_status_output",
+      "parameters": [
+        {
+          "description": "The repository from a Clone a repository step earlier in this workflow: pick that step's result, such as @cloned.",
+          "display_name": "Repository",
+          "name": "repository",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/core/git/status",
+      "returns": {
+        "description": "The branch and its distance from the host's, and each changed path; 'clean' is true when nothing has changed. Each list holds up to the first thousand paths.",
+        "examples": [
+          {
+            "ahead": 0,
+            "behind": 0,
+            "branch": "main",
+            "changed_count": 3,
+            "clean": false,
+            "commit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+            "conflicted": [],
+            "has_more": false,
+            "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+            "staged": [
+              {
+                "change": "added",
+                "path": "prices/winter.csv",
+                "previous_path": null
+              }
+            ],
+            "unstaged": [
+              {
+                "change": "modified",
+                "path": "src/index.html",
+                "previous_path": null
+              }
+            ],
+            "untracked": [
+              "notes/draft.md"
+            ],
+            "upstream": "origin/main"
+          }
+        ],
+        "properties": {
+          "ahead": {
+            "description": "How many commits the branch has that the host's copy of it (as of the last fetch) doesn't, or null when it tracks none.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "behind": {
+            "description": "How many commits the host's copy of the branch (as of the last fetch) has that this one doesn't, or null when it tracks none.",
+            "nullable": true,
+            "type": "integer"
+          },
+          "branch": {
+            "description": "The branch it is on, or null when it is on a tag or a commit.",
+            "nullable": true,
+            "type": "string"
+          },
+          "changed_count": {
+            "description": "How many paths have changed in all.",
+            "type": "integer"
+          },
+          "clean": {
+            "description": "Whether nothing has changed.",
+            "type": "boolean"
+          },
+          "commit": {
+            "description": "The latest commit's id, or null before the first.",
+            "nullable": true,
+            "type": "string"
+          },
+          "conflicted": {
+            "description": "Files left in conflict by a merge.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "has_more": {
+            "description": "Whether a list was cut at its first thousand paths; changed_count is always whole.",
+            "type": "boolean"
+          },
+          "repository": {
+            "description": "The repository, for the steps after this one.",
+            "type": "string"
+          },
+          "staged": {
+            "description": "Changes staged for the next commit.",
+            "items": {
+              "properties": {
+                "change": {
+                  "description": "added, modified, deleted, renamed, copied or type_changed.",
+                  "type": "string"
+                },
+                "path": {
+                  "description": "The file's path.",
+                  "type": "string"
+                },
+                "previous_path": {
+                  "description": "The path it had before, for a rename or copy.",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "unstaged": {
+            "description": "Changes to tracked files not yet staged.",
+            "items": {
+              "properties": {
+                "change": {
+                  "description": "added, modified, deleted, renamed, copied or type_changed.",
+                  "type": "string"
+                },
+                "path": {
+                  "description": "The file's path.",
+                  "type": "string"
+                },
+                "previous_path": {
+                  "description": "The path it had before, for a rename or copy.",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "untracked": {
+            "description": "New files git doesn't track yet.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "upstream": {
+            "description": "The host's branch this one tracks, such as origin/main.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "switch_branch": {
+      "description": "Move a cloned repository onto another branch (git switch), so the steps after this one read, commit and push there: one it has, one fetched from the host, or a new one.",
+      "display_name": "Switch branch",
+      "display_str_template": "Switch to {branch}",
+      "handler": "_handled_by_executor",
+      "id": "skipflow_git_switch_branch",
+      "method": "POST",
+      "mock_response": {
+        "branch": "spring-sale",
+        "commit": "5e1f0a7b2c3d4e5f60718293a4b5c6d7e8f90123",
+        "created": false,
+        "file_count": 4,
+        "files": [
+          "README.md",
+          "prices/autumn.csv",
+          "src/index.html",
+          "src/sale.html"
+        ],
+        "message": "Add the spring sale banner",
+        "previous_branch": "main",
+        "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54"
+      },
+      "name": "switch_branch",
+      "output_formatter": "format_switch_branch_output",
+      "parameters": [
+        {
+          "description": "The repository from a Clone a repository step earlier in this workflow: pick that step's result, such as @cloned.",
+          "display_name": "Repository",
+          "name": "repository",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The branch to switch to, such as spring-sale.",
+          "display_name": "Branch",
+          "name": "branch",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": false,
+          "description": "Start the branch when neither the repository nor the host has it. Off, a branch that isn't there is an error.",
+          "display_name": "Create it",
+          "name": "create",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "description": "For a new branch: the branch, tag or commit it starts at. Leave empty to start where the repository is.",
+          "display_name": "Start from",
+          "name": "start_point",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/core/git/switch-branch",
+      "returns": {
+        "description": "The branch the repository is now on, whether it was created, its latest commit and its files.",
+        "examples": [
+          {
+            "branch": "spring-sale",
+            "commit": "5e1f0a7b2c3d4e5f60718293a4b5c6d7e8f90123",
+            "created": false,
+            "file_count": 4,
+            "files": [
+              "README.md",
+              "prices/autumn.csv",
+              "src/index.html",
+              "src/sale.html"
+            ],
+            "message": "Add the spring sale banner",
+            "previous_branch": "main",
+            "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54"
+          }
+        ],
+        "properties": {
+          "branch": {
+            "description": "The branch it is on now.",
+            "type": "string"
+          },
+          "commit": {
+            "description": "The branch's latest commit.",
+            "nullable": true,
+            "type": "string"
+          },
+          "created": {
+            "description": "Whether the branch was new.",
+            "type": "boolean"
+          },
+          "file_count": {
+            "description": "How many files the repository has on this branch.",
+            "type": "integer"
+          },
+          "files": {
+            "description": "The paths of the repository's files on this branch, up to the first thousand.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "description": "That commit's message.",
+            "type": "string"
+          },
+          "previous_branch": {
+            "description": "The branch it was on.",
+            "nullable": true,
+            "type": "string"
+          },
+          "repository": {
+            "description": "The repository, for the steps after this one.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write",
+        "modify"
+      ]
+    },
+    "tag": {
+      "description": "Give a commit in a cloned repository a name, such as a version number (git tag). With a message, the tag is an annotated one that records who made it. Push tags sends it to the host.",
+      "display_name": "Tag a commit",
+      "display_str_template": "Tag {tag}",
+      "handler": "_handled_by_executor",
+      "id": "skipflow_git_tag",
+      "method": "POST",
+      "mock_response": {
+        "annotated": true,
+        "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+        "message": "Winter prices",
+        "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+        "short_commit": "a1b2c3d",
+        "tag": "v2.5.0"
+      },
+      "name": "tag",
+      "output_formatter": "format_tag_output",
+      "parameters": [
+        {
+          "description": "The repository from a Clone a repository step earlier in this workflow: pick that step's result, such as @cloned.",
+          "display_name": "Repository",
+          "name": "repository",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The tag's name, such as v2.5.0.",
+          "display_name": "Tag",
+          "name": "tag",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The branch, tag or commit id to tag. Leave empty for the latest commit.",
+          "display_name": "Commit",
+          "name": "commit",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "What the tag marks, such as 'Winter prices'. Leave empty for a plain (lightweight) tag.",
+          "display_name": "Message",
+          "multiline": true,
+          "name": "message",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Who an annotated tag is by. The repository's user.name, or Lodol, when left empty.",
+          "display_name": "Tagger name",
+          "name": "author_name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The tagger's email address.",
+          "display_name": "Tagger email",
+          "name": "author_email",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/core/git/tag",
+      "returns": {
+        "description": "The tag made and the commit it names.",
+        "examples": [
+          {
+            "annotated": true,
+            "commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+            "message": "Winter prices",
+            "repository": "3f2a9c1e5b7d4e8fa0c6b2d1e9f73a54",
+            "short_commit": "a1b2c3d",
+            "tag": "v2.5.0"
+          }
+        ],
+        "properties": {
+          "annotated": {
+            "description": "Whether it carries a message.",
+            "type": "boolean"
+          },
+          "commit": {
+            "description": "The commit it names.",
+            "type": "string"
+          },
+          "message": {
+            "description": "Its message, for an annotated tag.",
+            "nullable": true,
+            "type": "string"
+          },
+          "repository": {
+            "description": "The repository, for the steps after this one.",
+            "type": "string"
+          },
+          "short_commit": {
+            "description": "The first seven characters of the id.",
+            "type": "string"
+          },
+          "tag": {
+            "description": "The tag's name.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
     }
   },
   "categories": [
     "Lodol"
   ],
-  "description": "Clone a repository, commit changes to it, and push to or pull from GitHub, GitLab, Bitbucket or any Git server.",
+  "description": "Clone a repository, commit changes to it, and push to or pull from GitHub, GitLab, Bitbucket or any Git server, with its branches, tags, status and history.",
   "display_name": "Git",
   "id": "skipflow_git",
   "logo": "https://www.lodol.com/app-icons/git-by-lodol-icon.svg",
