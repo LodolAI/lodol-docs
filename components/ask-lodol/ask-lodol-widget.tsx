@@ -78,13 +78,14 @@ export function AskLodolWidget() {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [messages, pending]);
 
-  // Grow the textarea with its content (capped), ChatGPT-style.
+  // Grow the textarea with its content (capped), ChatGPT-style. Reopening the
+  // dialog mounts a fresh one-row textarea, so size it then too.
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
-  }, [input]);
+  }, [input, open]);
 
   // Count code points (matches the server's Python len()), not UTF-16 units.
   const charCount = [...input].length;

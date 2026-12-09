@@ -69,6 +69,17 @@ describe('Field', () => {
     );
     expect(screen.getByText('Markdown works: **bold**, <b> and {braces}.')).toBeInTheDocument();
   });
+
+  it('shows `code` in a description as code, without the backticks', () => {
+    const { container } = render(
+      <dl>
+        <Field id="fields" description="Each a field name with its value, such as `First Name`: `Ann`." />
+      </dl>,
+    );
+    const codes = [...container.querySelectorAll('dd code')].map((el) => el.textContent);
+    expect(codes).toEqual(['First Name', 'Ann']);
+    expect(container.querySelector('dd')).not.toHaveTextContent('`');
+  });
 });
 
 describe('Example', () => {
