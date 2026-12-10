@@ -1,77 +1,980 @@
 {
   "actions": {
-    "get_dns_history": {
-      "description": "Read one page of historical records for a selected DNS record type.",
-      "display_name": "Get DNS history",
-      "display_str_template": "Get DNS history.",
-      "handler": "actions.get_dns_history",
-      "id": "securitytrails_get_dns_history",
+    "explore_nearby_ips": {
+      "description": "See the IP addresses next to an address or range, split into 16 blocks, with how many domains point into each.",
+      "display_name": "Explore nearby IPs",
+      "display_str_template": "Explore the IPs near {ip}.",
+      "handler": "actions.explore_nearby_ips",
+      "id": "securitytrails_explore_nearby_ips",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "pages": 1,
-          "records": [
-            {
-              "first_seen": "2020-01-01",
-              "last_seen": "2026-01-01",
-              "values": [
-                {
-                  "ip": "192.0.2.10",
-                  "ip_count": 1
-                }
-              ]
-            }
-          ],
-          "type": "a/ipv4"
-        }
+        "blocks": [
+          {
+            "current": null,
+            "hostnames": null,
+            "ip": "1.1.1.0/32",
+            "ip_count": 3,
+            "ports": null,
+            "sites": null
+          },
+          {
+            "current": true,
+            "hostnames": null,
+            "ip": "1.1.1.1/32",
+            "ip_count": 19247,
+            "ports": null,
+            "sites": null
+          }
+        ],
+        "count": 2
       },
-      "name": "get_dns_history",
-      "output_formatter": "documented_provider._format_output",
+      "name": "explore_nearby_ips",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Fully qualified domain name without a URL scheme, path, or port.",
-          "display_name": "Hostname",
-          "max_length": 253,
+          "description": "An IPv4 address or range, such as 1.1.1.1 or 1.1.1.0/28.",
+          "display_name": "IP address or range",
+          "name": "ip",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/explore-nearby-ips",
+      "result_str_template": "Nearby IPs retrieved.",
+      "returns": {
+        "properties": {
+          "blocks": {
+            "description": "The blocks",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "current": {
+                  "description": "True for the block that holds the address asked about",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "hostnames": {
+                  "description": "Hostnames in it",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "ip": {
+                  "description": "The block, in CIDR notation, such as 1.1.1.0/32",
+                  "type": "string"
+                },
+                "ip_count": {
+                  "description": "How many domains point into it",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "ports": {
+                  "description": "Open ports seen in it",
+                  "items": {
+                    "type": "number"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "sites": {
+                  "description": "How many sites it hosts",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "find_assets": {
+      "description": "Find a project's assets (its hostnames and IPs) by type, domain, exposure, tag, technology, open port or date. Gets one page; to see more, run it again with the next_cursor it gives.",
+      "display_name": "Find assets",
+      "display_str_template": "Find assets in project {project_id}.",
+      "handler": "actions.find_assets",
+      "id": "securitytrails_find_assets",
+      "method": "POST",
+      "mock_response": {
+        "assets": [
+          {
+            "added_to_project_at": "2025-03-02T00:00:00Z",
+            "apex_domain": "example.com",
+            "custom_tags": [
+              "production"
+            ],
+            "discovered_at": "2025-03-02T00:00:00Z",
+            "exposure_score": 72,
+            "id": "www.example.com",
+            "is_static_asset": false,
+            "last_scanned_at": "2026-12-09T03:00:00Z",
+            "name": "www.example.com",
+            "project_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "resolved_ips": [
+              "93.184.216.34"
+            ],
+            "type": "host"
+          }
+        ],
+        "count": 1,
+        "next_cursor": "",
+        "total": 1
+      },
+      "name": "find_assets",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The Attack Surface Intelligence project. Pick one, or give its ID.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only hostnames or only IPs.",
+          "display_name": "Asset type",
+          "name": "asset_type",
+          "options": [
+            {
+              "label": "Domains and hostnames",
+              "value": "host"
+            },
+            {
+              "label": "IP addresses",
+              "value": "ip"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only hostnames under this domain, such as example.com.",
+          "display_name": "Apex domain",
+          "name": "apex",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only assets with an exposure of this severity.",
+          "display_name": "Exposure severity",
+          "name": "exposure_severity",
+          "options": [
+            {
+              "label": "Critical",
+              "value": "critical"
+            },
+            {
+              "label": "Moderate",
+              "value": "moderate"
+            },
+            {
+              "label": "Informational",
+              "value": "informational"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only assets whose risk score is at least this, 0 to 100.",
+          "display_name": "Exposure score at least",
+          "maximum": 100,
+          "minimum": 0,
+          "name": "exposure_score_gte",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Only assets with this exposure. Pick one, or give its ID, such as cve-2024-6387.",
+          "display_name": "Exposure",
+          "dynamic_source": "exposures",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "name": "exposure_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only assets with this tag of yours.",
+          "display_name": "Tag",
+          "dynamic_source": "tags",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "name": "custom_tags",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only assets running this technology, such as nginx or WordPress.",
+          "display_name": "Technology",
+          "name": "technology_name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only assets with this port open, such as 3389.",
+          "display_name": "Open port",
+          "maximum": 65535,
+          "minimum": 0,
+          "name": "open_port_number",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Only assets discovered after this day.",
+          "display_name": "Discovered after",
+          "name": "discovered_after",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "Only assets added to the project after this day.",
+          "display_name": "Added after",
+          "name": "added_to_project_after",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "What to sort by.",
+          "display_name": "Sort by",
+          "name": "sort_by",
+          "options": [
+            {
+              "label": "Date discovered",
+              "value": "discovered_at"
+            },
+            {
+              "label": "Date added to the project",
+              "value": "added_to_project_at"
+            },
+            {
+              "label": "Date last scanned",
+              "value": "last_scanned_at"
+            },
+            {
+              "label": "Exposure score",
+              "value": "exposure_score"
+            },
+            {
+              "label": "Name",
+              "value": "asset_id"
+            },
+            {
+              "label": "Apex domain",
+              "value": "apex_domain"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which come first.",
+          "display_name": "Order",
+          "name": "sort_direction",
+          "options": [
+            {
+              "label": "Newest or highest first",
+              "value": "desc"
+            },
+            {
+              "label": "Oldest or lowest first",
+              "value": "asc"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "What else to include about each asset. Leave blank for only your tags.",
+          "display_name": "Extra details",
+          "multi_select": true,
+          "name": "additional_fields",
+          "options": [
+            {
+              "label": "Your tags",
+              "value": "custom_tags"
+            },
+            {
+              "label": "DNS records",
+              "value": "dns_records"
+            },
+            {
+              "label": "WHOIS",
+              "value": "whois"
+            },
+            {
+              "label": "IP details (owner, location)",
+              "value": "ip_metadata"
+            },
+            {
+              "label": "Open TCP ports",
+              "value": "open_tcp_ports"
+            },
+            {
+              "label": "Open UDP ports",
+              "value": "open_udp_ports"
+            },
+            {
+              "label": "Web technologies",
+              "value": "web_technologies"
+            },
+            {
+              "label": "TLS certificates",
+              "value": "certificates"
+            },
+            {
+              "label": "Certificate chain",
+              "value": "certificate_chain"
+            },
+            {
+              "label": "Defenses (such as a firewall)",
+              "value": "defenses"
+            },
+            {
+              "label": "Exposures",
+              "value": "exposures"
+            },
+            {
+              "label": "Exposure details per port",
+              "value": "exposure_instance_details"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "How many to return, 1 to 1,000. Default 50.",
+          "display_name": "How many",
+          "maximum": 1000,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The 'next_cursor' of an earlier page, for the next one.",
+          "display_name": "Next page",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/find-assets",
+      "result_str_template": "Assets found.",
+      "returns": {
+        "properties": {
+          "assets": {
+            "description": "The assets",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "added_to_project_at": {
+                  "description": "When it was added to the project (ISO 8601)",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "apex_domain": {
+                  "description": "Its apex domain",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "custom_tags": {
+                  "description": "Your tags on it",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "discovered_at": {
+                  "description": "When it was discovered (ISO 8601)",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "exposure_score": {
+                  "description": "Its risk score, 0 to 100",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "id": {
+                  "description": "The asset: a hostname or an IP address",
+                  "type": "string"
+                },
+                "is_static_asset": {
+                  "description": "True if it is always kept in the project",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "last_scanned_at": {
+                  "description": "When it was last scanned (ISO 8601)",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The asset (the same as its ID)",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "project_id": {
+                  "description": "The project's ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "resolved_ips": {
+                  "description": "The IPs it resolves to",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "type": {
+                  "description": "host or ip",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "next_cursor": {
+            "description": "For the next page, empty on the last",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many there are in all",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "find_associated_domains": {
+      "description": "Find the other domains that belong to the same owner as a domain, matched by their WHOIS contacts. Gets one page of 100; to see more, run it again with the next page number.",
+      "display_name": "Find associated domains",
+      "display_str_template": "Find domains associated with {hostname}.",
+      "handler": "actions.find_associated_domains",
+      "id": "securitytrails_find_associated_domains",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "max_page": 100,
+        "page": 1,
+        "record_count": 1,
+        "records": [
+          {
+            "alexa_rank": 2,
+            "computed": {
+              "company_name": "Google Inc."
+            },
+            "host_provider": [
+              "Google Inc."
+            ],
+            "hostname": "youtube.com",
+            "mail_provider": [
+              "Google Inc."
+            ],
+            "whois": {
+              "createdDate": 1108444392000,
+              "expiresDate": 1518671592000,
+              "registrar": "MarkMonitor Inc."
+            }
+          }
+        ],
+        "total_pages": 1
+      },
+      "name": "find_associated_domains",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The domain or hostname, such as example.com or www.example.com.",
+          "display_name": "Domain",
           "name": "hostname",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "DNS record type.",
-          "display_name": "Record type",
-          "name": "record_type",
-          "options": [
-            {
-              "label": "A",
-              "value": "a"
+          "description": "Which page of 100 to get, from 1 to 100. Default 1.",
+          "display_name": "Page",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/securitytrails/find-associated-domains",
+      "result_str_template": "Associated domains found.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "max_page": {
+            "description": "The last page SecurityTrails allows",
+            "nullable": true,
+            "type": "number"
+          },
+          "page": {
+            "description": "This page's number, from 1",
+            "nullable": true,
+            "type": "number"
+          },
+          "record_count": {
+            "description": "How many there are in all",
+            "nullable": true,
+            "type": "number"
+          },
+          "records": {
+            "description": "The associated domains",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "alexa_rank": {
+                  "description": "Its Alexa rank, if it had one",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "computed": {
+                  "additionalProperties": true,
+                  "description": "Its company_name, if known",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "host_provider": {
+                  "description": "Who hosts it",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "hostname": {
+                  "description": "The associated domain",
+                  "type": "string"
+                },
+                "mail_provider": {
+                  "description": "Who handles its email",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "whois": {
+                  "additionalProperties": true,
+                  "description": "Its registrar, createdDate and expiresDate (milliseconds)",
+                  "nullable": true,
+                  "type": "object"
+                }
+              },
+              "type": "object"
             },
-            {
-              "label": "Aaaa",
-              "value": "aaaa"
-            },
-            {
-              "label": "Mx",
-              "value": "mx"
-            },
-            {
-              "label": "Ns",
-              "value": "ns"
-            },
-            {
-              "label": "Soa",
-              "value": "soa"
-            },
-            {
-              "label": "Txt",
-              "value": "txt"
-            }
-          ],
+            "type": "array"
+          },
+          "total_pages": {
+            "description": "How many pages there are",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_asset": {
+      "description": "Get one of a project's assets, with any extra details chosen: DNS, WHOIS, open ports, technologies, certificates and exposures.",
+      "display_name": "Get asset",
+      "display_str_template": "Get asset {asset_id}.",
+      "handler": "actions.get_asset",
+      "id": "securitytrails_get_asset",
+      "method": "POST",
+      "mock_response": {
+        "added_to_project_at": "2025-03-02T00:00:00Z",
+        "apex_domain": "example.com",
+        "custom_tags": [
+          "production"
+        ],
+        "discovered_at": "2025-03-02T00:00:00Z",
+        "exposure_score": 72,
+        "id": "www.example.com",
+        "is_static_asset": false,
+        "last_scanned_at": "2026-12-09T03:00:00Z",
+        "name": "www.example.com",
+        "project_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+        "resolved_ips": [
+          "93.184.216.34"
+        ],
+        "type": "host"
+      },
+      "name": "get_asset",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Attack Surface Intelligence project. Pick one, or give its ID.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Page to read. Request subsequent pages explicitly.",
+          "description": "The asset: a hostname such as www.example.com, or an IP address.",
+          "display_name": "Asset",
+          "name": "asset_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "What else to include about each asset. Leave blank for only your tags.",
+          "display_name": "Extra details",
+          "multi_select": true,
+          "name": "additional_fields",
+          "options": [
+            {
+              "label": "Your tags",
+              "value": "custom_tags"
+            },
+            {
+              "label": "DNS records",
+              "value": "dns_records"
+            },
+            {
+              "label": "WHOIS",
+              "value": "whois"
+            },
+            {
+              "label": "IP details (owner, location)",
+              "value": "ip_metadata"
+            },
+            {
+              "label": "Open TCP ports",
+              "value": "open_tcp_ports"
+            },
+            {
+              "label": "Open UDP ports",
+              "value": "open_udp_ports"
+            },
+            {
+              "label": "Web technologies",
+              "value": "web_technologies"
+            },
+            {
+              "label": "TLS certificates",
+              "value": "certificates"
+            },
+            {
+              "label": "Certificate chain",
+              "value": "certificate_chain"
+            },
+            {
+              "label": "Defenses (such as a firewall)",
+              "value": "defenses"
+            },
+            {
+              "label": "Exposures",
+              "value": "exposures"
+            },
+            {
+              "label": "Exposure details per port",
+              "value": "exposure_instance_details"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/library/securitytrails/get-asset",
+      "result_str_template": "Asset retrieved.",
+      "returns": {
+        "properties": {
+          "added_to_project_at": {
+            "description": "When it was added to the project (ISO 8601)",
+            "nullable": true,
+            "type": "string"
+          },
+          "apex_domain": {
+            "description": "Its apex domain",
+            "nullable": true,
+            "type": "string"
+          },
+          "custom_tags": {
+            "description": "Your tags on it",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "discovered_at": {
+            "description": "When it was discovered (ISO 8601)",
+            "nullable": true,
+            "type": "string"
+          },
+          "exposure_score": {
+            "description": "Its risk score, 0 to 100",
+            "nullable": true,
+            "type": "number"
+          },
+          "id": {
+            "description": "The asset: a hostname or an IP address",
+            "type": "string"
+          },
+          "is_static_asset": {
+            "description": "True if it is always kept in the project",
+            "nullable": true,
+            "type": "boolean"
+          },
+          "last_scanned_at": {
+            "description": "When it was last scanned (ISO 8601)",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "description": "The asset (the same as its ID)",
+            "nullable": true,
+            "type": "string"
+          },
+          "project_id": {
+            "description": "The project's ID",
+            "nullable": true,
+            "type": "string"
+          },
+          "resolved_ips": {
+            "description": "The IPs it resolves to",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "type": {
+            "description": "host or ip",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_company_associated_ips": {
+      "description": "List the IP ranges registered to the company that owns a domain, matched from WHOIS records.",
+      "display_name": "Get company IP ranges",
+      "display_str_template": "Get the IP ranges of the company behind {domain}.",
+      "handler": "actions.get_company_associated_ips",
+      "id": "securitytrails_get_company_associated_ips",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "page": 1,
+        "page_size": 100,
+        "ranges": [
+          "192.0.2.0/24"
+        ],
+        "record_count": 1,
+        "records": [
+          {
+            "cidr": "192.0.2.0/24"
+          }
+        ]
+      },
+      "name": "get_company_associated_ips",
+      "output_formatter": "_strings.<locals>.show",
+      "parameters": [
+        {
+          "description": "The company's main domain, such as example.com.",
+          "display_name": "Company domain",
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which page to get, from 1. Default 1.",
           "display_name": "Page",
+          "minimum": 1,
+          "name": "page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "How many to return, 1 to 1,000. Default 100.",
+          "display_name": "Page size",
+          "maximum": 1000,
+          "minimum": 1,
+          "name": "page_size",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/securitytrails/get-company-associated-ips",
+      "result_str_template": "IP ranges retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "page": {
+            "description": "This page's number, from 1",
+            "nullable": true,
+            "type": "number"
+          },
+          "page_size": {
+            "description": "The page size used",
+            "nullable": true,
+            "type": "number"
+          },
+          "ranges": {
+            "description": "The ranges in CIDR notation, such as 192.0.2.0/24",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "record_count": {
+            "description": "How many there are in all",
+            "nullable": true,
+            "type": "number"
+          },
+          "records": {
+            "description": "The ranges, each {cidr}",
+            "items": {
+              "properties": {
+                "cidr": {
+                  "description": "The range",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_dns_history": {
+      "description": "See every value a hostname's DNS records of one type have had, with the days each was first and last seen. Gets one page of 100; to see more, run it again with the next page number.",
+      "display_name": "Get DNS history",
+      "display_str_template": "Get the {record_type} DNS history of {hostname}.",
+      "handler": "actions.get_dns_history",
+      "id": "securitytrails_get_dns_history",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "page": 1,
+        "pages": 1,
+        "records": [
+          {
+            "first_seen": "2017-05-26",
+            "last_seen": "2026-12-01",
+            "organizations": [
+              "netDNA"
+            ],
+            "values": [
+              {
+                "email": null,
+                "email_count": null,
+                "host": null,
+                "host_count": null,
+                "ip": "200.121.20.1",
+                "ip_count": 10231,
+                "ipv6": null,
+                "nameserver": null,
+                "nameserver_count": null,
+                "priority": null,
+                "ttl": null,
+                "value": null
+              }
+            ]
+          }
+        ],
+        "type": "a/ipv4"
+      },
+      "name": "get_dns_history",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The domain or hostname, such as example.com or www.example.com.",
+          "display_name": "Domain",
+          "name": "hostname",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "a",
+          "description": "Which DNS records to read. Default A.",
+          "display_name": "Record type",
+          "name": "record_type",
+          "options": [
+            {
+              "label": "A (IPv4 address)",
+              "value": "a"
+            },
+            {
+              "label": "AAAA (IPv6 address)",
+              "value": "aaaa"
+            },
+            {
+              "label": "MX (mail server)",
+              "value": "mx"
+            },
+            {
+              "label": "NS (name server)",
+              "value": "ns"
+            },
+            {
+              "label": "SOA (zone authority)",
+              "value": "soa"
+            },
+            {
+              "label": "TXT (text)",
+              "value": "txt"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which page of 100 to get, from 1 to 100. Default 1.",
+          "display_name": "Page",
+          "maximum": 100,
           "minimum": 1,
           "name": "page",
           "required": false,
@@ -79,58 +982,125 @@
         }
       ],
       "path": "/actions/library/securitytrails/get-dns-history",
-      "result_str_template": "Get DNS history completed.",
+      "result_str_template": "DNS history retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from SecurityTrails.",
-            "properties": {
-              "pages": {
-                "description": "Pages.",
-                "type": "integer"
-              },
-              "records": {
-                "description": "Records.",
-                "items": {
-                  "description": "An entry from the response.",
-                  "properties": {
-                    "first_seen": {
-                      "description": "First seen.",
-                      "type": "string"
-                    },
-                    "last_seen": {
-                      "description": "Last seen.",
-                      "type": "string"
-                    },
-                    "values": {
-                      "description": "Values.",
-                      "items": {
-                        "description": "An entry from the response.",
-                        "properties": {
-                          "ip": {
-                            "description": "IP.",
-                            "type": "string"
-                          },
-                          "ip_count": {
-                            "description": "IP count.",
-                            "type": "integer"
-                          }
-                        },
-                        "type": "object"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "type": "object"
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "page": {
+            "description": "This page's number, from 1",
+            "type": "number"
+          },
+          "pages": {
+            "description": "How many pages there are",
+            "nullable": true,
+            "type": "number"
+          },
+          "records": {
+            "description": "Each period and its values, newest first",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "first_seen": {
+                  "description": "The first day these values were seen (YYYY-MM-DD)",
+                  "nullable": true,
+                  "type": "string"
                 },
-                "type": "array"
+                "last_seen": {
+                  "description": "The last day these values were seen (YYYY-MM-DD)",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "organizations": {
+                  "description": "The organizations that run these values",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "values": {
+                  "description": "The values in this period",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "email": {
+                        "description": "The zone's contact (SOA records)",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "email_count": {
+                        "description": "How many zones name this contact",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "host": {
+                        "description": "A mail server (MX records)",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "host_count": {
+                        "description": "How many domains use this mail server",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "ip": {
+                        "description": "An IPv4 or IPv6 address (A and AAAA records)",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "ip_count": {
+                        "description": "How many domains point at this IP",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "ipv6": {
+                        "description": "An IPv6 address (some AAAA records)",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "nameserver": {
+                        "description": "A name server (NS records)",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "nameserver_count": {
+                        "description": "How many domains use this name server",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "priority": {
+                        "description": "The mail server's priority (MX records)",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "ttl": {
+                        "description": "The time to live (SOA records)",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "value": {
+                        "description": "The text (TXT records)",
+                        "nullable": true,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
               },
-              "type": {
-                "description": "Type.",
-                "type": "string"
-              }
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
+          },
+          "type": {
+            "description": "The record type read, such as a/ipv4",
+            "nullable": true,
+            "type": "string"
           }
         },
         "type": "object"
@@ -140,87 +1110,1212 @@
       ]
     },
     "get_domain": {
-      "description": "Read current DNS and domain metadata.",
-      "display_name": "Get domain intelligence",
-      "display_str_template": "Get domain intelligence.",
+      "description": "Get a domain's or hostname's current DNS records (A, AAAA, MX, NS, SOA and TXT), with how many other domains share each IP, mail server and name server.",
+      "display_name": "Get domain",
+      "display_str_template": "Get domain {hostname}.",
       "handler": "actions.get_domain",
       "id": "securitytrails_get_domain",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "current_dns": {
-            "a": {
-              "first_seen": "2020-01-01",
-              "values": [
-                {
-                  "ip": "192.0.2.10",
-                  "ip_count": 1
-                }
-              ]
-            }
+        "alexa_rank": 83756,
+        "apex_domain": "securitytrails.com",
+        "current_dns": {
+          "a": {
+            "first_seen": "2017-05-26",
+            "values": [
+              {
+                "email": null,
+                "email_count": null,
+                "host": null,
+                "host_count": null,
+                "ip": "200.121.20.1",
+                "ip_count": 10231,
+                "ipv6": null,
+                "nameserver": null,
+                "nameserver_count": null,
+                "priority": null,
+                "ttl": null,
+                "value": null
+              }
+            ]
           },
-          "hostname": "example.com"
-        }
+          "aaaa": null,
+          "mx": {
+            "first_seen": "2017-05-26",
+            "values": [
+              {
+                "email": null,
+                "email_count": null,
+                "host": "aspmx5.googlemail.com",
+                "host_count": 102341,
+                "ip": null,
+                "ip_count": null,
+                "ipv6": null,
+                "nameserver": null,
+                "nameserver_count": null,
+                "priority": 50,
+                "ttl": null,
+                "value": null
+              }
+            ]
+          },
+          "ns": {
+            "first_seen": "2017-05-26",
+            "values": [
+              {
+                "email": null,
+                "email_count": null,
+                "host": null,
+                "host_count": null,
+                "ip": null,
+                "ip_count": null,
+                "ipv6": null,
+                "nameserver": "ns4.dnsmadeeasy.com",
+                "nameserver_count": 5213,
+                "priority": null,
+                "ttl": null,
+                "value": null
+              }
+            ]
+          },
+          "soa": null,
+          "txt": {
+            "first_seen": "2017-05-26",
+            "values": [
+              {
+                "email": null,
+                "email_count": null,
+                "host": null,
+                "host_count": null,
+                "ip": null,
+                "ip_count": null,
+                "ipv6": null,
+                "nameserver": null,
+                "nameserver_count": null,
+                "priority": null,
+                "ttl": null,
+                "value": "v=spf1 a mx include:spf.google.com ~all"
+              }
+            ]
+          }
+        },
+        "hostname": "securitytrails.com",
+        "subdomain_count": 4
       },
       "name": "get_domain",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_domain_lines",
       "parameters": [
         {
-          "description": "Fully qualified domain name without a URL scheme, path, or port.",
-          "display_name": "Hostname",
-          "max_length": 253,
+          "description": "The domain or hostname, such as example.com or www.example.com.",
+          "display_name": "Domain",
           "name": "hostname",
           "required": true,
           "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/securitytrails/get-domain",
-      "result_str_template": "Get domain intelligence completed.",
+      "result_str_template": "Domain retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from SecurityTrails.",
+          "alexa_rank": {
+            "description": "Its Alexa rank, if it had one",
+            "nullable": true,
+            "type": "number"
+          },
+          "apex_domain": {
+            "description": "Its registered (apex) domain",
+            "nullable": true,
+            "type": "string"
+          },
+          "current_dns": {
+            "additionalProperties": true,
+            "description": "The current DNS records by type: a, aaaa, mx, ns, soa and txt",
+            "nullable": true,
             "properties": {
-              "current_dns": {
-                "description": "Current dns.",
+              "a": {
+                "additionalProperties": true,
+                "description": "The A records",
+                "nullable": true,
                 "properties": {
-                  "a": {
-                    "description": "A.",
-                    "properties": {
-                      "first_seen": {
-                        "description": "First seen.",
-                        "type": "string"
-                      },
-                      "values": {
-                        "description": "Values.",
-                        "items": {
-                          "description": "An entry from the response.",
-                          "properties": {
-                            "ip": {
-                              "description": "IP.",
-                              "type": "string"
-                            },
-                            "ip_count": {
-                              "description": "IP count.",
-                              "type": "integer"
-                            }
-                          },
-                          "type": "object"
+                  "first_seen": {
+                    "description": "The day these values were first seen (YYYY-MM-DD)",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "values": {
+                    "description": "The record's values",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "email": {
+                          "description": "The zone's contact (SOA records)",
+                          "nullable": true,
+                          "type": "string"
                         },
-                        "type": "array"
-                      }
+                        "email_count": {
+                          "description": "How many zones name this contact",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "host": {
+                          "description": "A mail server (MX records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "host_count": {
+                          "description": "How many domains use this mail server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ip": {
+                          "description": "An IPv4 or IPv6 address (A and AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "ip_count": {
+                          "description": "How many domains point at this IP",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ipv6": {
+                          "description": "An IPv6 address (some AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver": {
+                          "description": "A name server (NS records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver_count": {
+                          "description": "How many domains use this name server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "priority": {
+                          "description": "The mail server's priority (MX records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ttl": {
+                          "description": "The time to live (SOA records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "value": {
+                          "description": "The text (TXT records)",
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
                     },
-                    "type": "object"
+                    "nullable": true,
+                    "type": "array"
                   }
                 },
                 "type": "object"
               },
-              "hostname": {
-                "description": "Hostname.",
-                "type": "string"
+              "aaaa": {
+                "additionalProperties": true,
+                "description": "The AAAA records",
+                "nullable": true,
+                "properties": {
+                  "first_seen": {
+                    "description": "The day these values were first seen (YYYY-MM-DD)",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "values": {
+                    "description": "The record's values",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "email": {
+                          "description": "The zone's contact (SOA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "email_count": {
+                          "description": "How many zones name this contact",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "host": {
+                          "description": "A mail server (MX records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "host_count": {
+                          "description": "How many domains use this mail server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ip": {
+                          "description": "An IPv4 or IPv6 address (A and AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "ip_count": {
+                          "description": "How many domains point at this IP",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ipv6": {
+                          "description": "An IPv6 address (some AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver": {
+                          "description": "A name server (NS records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver_count": {
+                          "description": "How many domains use this name server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "priority": {
+                          "description": "The mail server's priority (MX records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ttl": {
+                          "description": "The time to live (SOA records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "value": {
+                          "description": "The text (TXT records)",
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "nullable": true,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              },
+              "mx": {
+                "additionalProperties": true,
+                "description": "The MX records",
+                "nullable": true,
+                "properties": {
+                  "first_seen": {
+                    "description": "The day these values were first seen (YYYY-MM-DD)",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "values": {
+                    "description": "The record's values",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "email": {
+                          "description": "The zone's contact (SOA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "email_count": {
+                          "description": "How many zones name this contact",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "host": {
+                          "description": "A mail server (MX records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "host_count": {
+                          "description": "How many domains use this mail server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ip": {
+                          "description": "An IPv4 or IPv6 address (A and AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "ip_count": {
+                          "description": "How many domains point at this IP",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ipv6": {
+                          "description": "An IPv6 address (some AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver": {
+                          "description": "A name server (NS records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver_count": {
+                          "description": "How many domains use this name server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "priority": {
+                          "description": "The mail server's priority (MX records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ttl": {
+                          "description": "The time to live (SOA records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "value": {
+                          "description": "The text (TXT records)",
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "nullable": true,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              },
+              "ns": {
+                "additionalProperties": true,
+                "description": "The NS records",
+                "nullable": true,
+                "properties": {
+                  "first_seen": {
+                    "description": "The day these values were first seen (YYYY-MM-DD)",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "values": {
+                    "description": "The record's values",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "email": {
+                          "description": "The zone's contact (SOA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "email_count": {
+                          "description": "How many zones name this contact",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "host": {
+                          "description": "A mail server (MX records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "host_count": {
+                          "description": "How many domains use this mail server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ip": {
+                          "description": "An IPv4 or IPv6 address (A and AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "ip_count": {
+                          "description": "How many domains point at this IP",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ipv6": {
+                          "description": "An IPv6 address (some AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver": {
+                          "description": "A name server (NS records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver_count": {
+                          "description": "How many domains use this name server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "priority": {
+                          "description": "The mail server's priority (MX records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ttl": {
+                          "description": "The time to live (SOA records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "value": {
+                          "description": "The text (TXT records)",
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "nullable": true,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              },
+              "soa": {
+                "additionalProperties": true,
+                "description": "The SOA records",
+                "nullable": true,
+                "properties": {
+                  "first_seen": {
+                    "description": "The day these values were first seen (YYYY-MM-DD)",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "values": {
+                    "description": "The record's values",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "email": {
+                          "description": "The zone's contact (SOA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "email_count": {
+                          "description": "How many zones name this contact",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "host": {
+                          "description": "A mail server (MX records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "host_count": {
+                          "description": "How many domains use this mail server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ip": {
+                          "description": "An IPv4 or IPv6 address (A and AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "ip_count": {
+                          "description": "How many domains point at this IP",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ipv6": {
+                          "description": "An IPv6 address (some AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver": {
+                          "description": "A name server (NS records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver_count": {
+                          "description": "How many domains use this name server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "priority": {
+                          "description": "The mail server's priority (MX records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ttl": {
+                          "description": "The time to live (SOA records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "value": {
+                          "description": "The text (TXT records)",
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "nullable": true,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              },
+              "txt": {
+                "additionalProperties": true,
+                "description": "The TXT records",
+                "nullable": true,
+                "properties": {
+                  "first_seen": {
+                    "description": "The day these values were first seen (YYYY-MM-DD)",
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "values": {
+                    "description": "The record's values",
+                    "items": {
+                      "additionalProperties": true,
+                      "properties": {
+                        "email": {
+                          "description": "The zone's contact (SOA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "email_count": {
+                          "description": "How many zones name this contact",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "host": {
+                          "description": "A mail server (MX records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "host_count": {
+                          "description": "How many domains use this mail server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ip": {
+                          "description": "An IPv4 or IPv6 address (A and AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "ip_count": {
+                          "description": "How many domains point at this IP",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ipv6": {
+                          "description": "An IPv6 address (some AAAA records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver": {
+                          "description": "A name server (NS records)",
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "nameserver_count": {
+                          "description": "How many domains use this name server",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "priority": {
+                          "description": "The mail server's priority (MX records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "ttl": {
+                          "description": "The time to live (SOA records)",
+                          "nullable": true,
+                          "type": "number"
+                        },
+                        "value": {
+                          "description": "The text (TXT records)",
+                          "nullable": true,
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "nullable": true,
+                    "type": "array"
+                  }
+                },
+                "type": "object"
               }
             },
             "type": "object"
+          },
+          "hostname": {
+            "description": "The hostname looked up",
+            "type": "string"
+          },
+          "subdomain_count": {
+            "description": "How many subdomains SecurityTrails knows",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_domain_search_stats": {
+      "description": "Count the domains, hostnames and top-level domains a domain search matches, without listing them.",
+      "display_name": "Get domain search statistics",
+      "display_str_template": "Get statistics for a domain search.",
+      "handler": "actions.get_domain_search_stats",
+      "id": "securitytrails_get_domain_search_stats",
+      "method": "POST",
+      "mock_response": {
+        "domain_count": 655,
+        "hostname_count": 655,
+        "tld_count": 54,
+        "top_organizations": []
+      },
+      "name": "get_domain_search_stats",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "A SecurityTrails search (its DSL), such as apex_domain = 'example.com' AND ns = 'ns1.example.com'. Leave blank to use the filters instead.",
+          "display_name": "Query",
+          "multiline": true,
+          "name": "query",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains whose name contains this word, such as example.",
+          "display_name": "Keyword",
+          "name": "keyword",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Every hostname under this domain, such as example.com.",
+          "display_name": "Apex domain",
+          "name": "apex_domain",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains with this subdomain, such as status.",
+          "display_name": "Subdomain",
+          "name": "subdomain",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only this ending, such as com.",
+          "display_name": "Top-level domain",
+          "name": "tld",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains pointing at this IPv4 address or range, such as 1.1.1.0/24.",
+          "display_name": "IPv4 address",
+          "name": "ipv4",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains pointing at this IPv6 address.",
+          "display_name": "IPv6 address",
+          "name": "ipv6",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains using this mail server, such as aspmx.l.google.com.",
+          "display_name": "Mail server",
+          "name": "mx",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains using this name server, such as ns1.example.com.",
+          "display_name": "Name server",
+          "name": "ns",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains with a CNAME to this hostname.",
+          "display_name": "CNAME",
+          "name": "cname",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains whose zone contact is this email address.",
+          "display_name": "SOA email",
+          "name": "soa_email",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains registered with this contact email.",
+          "display_name": "WHOIS email",
+          "name": "whois_email",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains registered to this organization.",
+          "display_name": "WHOIS organization",
+          "name": "whois_organization",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains registered to this person's name.",
+          "display_name": "WHOIS name",
+          "name": "whois_name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/get-domain-search-stats",
+      "result_str_template": "Statistics retrieved.",
+      "returns": {
+        "properties": {
+          "domain_count": {
+            "description": "How many domains match",
+            "nullable": true,
+            "type": "number"
+          },
+          "hostname_count": {
+            "description": "How many hostnames match",
+            "nullable": true,
+            "type": "number"
+          },
+          "tld_count": {
+            "description": "How many top-level domains they span",
+            "nullable": true,
+            "type": "number"
+          },
+          "top_organizations": {
+            "description": "The most common organizations, when given",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_exposure_assets": {
+      "description": "Get one kind of exposure and the project's assets that have it, with the ports it was found on. Gets one page; to see more, run it again with the next_cursor it gives.",
+      "display_name": "Get exposure assets",
+      "display_str_template": "Get the assets with exposure {signature_id}.",
+      "handler": "actions.get_exposure_assets",
+      "id": "securitytrails_get_exposure_assets",
+      "method": "POST",
+      "mock_response": {
+        "asset_exposures": [
+          {
+            "asset_id": "www.example.com",
+            "details": {},
+            "evidence_identifiers": [
+              "ev_1"
+            ],
+            "instances": [
+              {
+                "evidence_identifiers": [
+                  "ev_1"
+                ],
+                "port_number": 22
+              }
+            ]
+          }
+        ],
+        "count": 1,
+        "next_cursor": "",
+        "signature": {
+          "added_at": "2024-07-01T00:00:00Z",
+          "description": "A signal handler race condition in OpenSSH's server.",
+          "id": "cve-2024-6387",
+          "name": "OpenSSH regreSSHion",
+          "references": [
+            "https://nvd.nist.gov/vuln/detail/CVE-2024-6387"
+          ],
+          "remediation_steps": {
+            "summary": "Upgrade OpenSSH to 9.8p1 or later."
+          },
+          "severity": "critical",
+          "vulnerabilities": [
+            {
+              "cve_id": "CVE-2024-6387",
+              "cvss_score": 8.1,
+              "cwe_ids": [
+                "CWE-364"
+              ],
+              "name": "regreSSHion"
+            }
+          ]
+        },
+        "total": 1
+      },
+      "name": "get_exposure_assets",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The Attack Surface Intelligence project. Pick one, or give its ID.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The exposure. Pick one, or give its ID, such as cve-2024-6387.",
+          "display_name": "Exposure",
+          "dynamic_source": "exposures",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "name": "signature_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many assets to return, 1 to 1,000. Default 100.",
+          "display_name": "How many",
+          "maximum": 1000,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The 'next_cursor' of an earlier page, for the next one.",
+          "display_name": "Next page",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/get-exposure-assets",
+      "result_str_template": "Exposure assets retrieved.",
+      "returns": {
+        "properties": {
+          "asset_exposures": {
+            "description": "The assets that have it",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "asset_id": {
+                  "description": "The asset it was found on",
+                  "type": "string"
+                },
+                "details": {
+                  "additionalProperties": true,
+                  "description": "What the scan found",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "evidence_identifiers": {
+                  "description": "The evidence's IDs",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "instances": {
+                  "description": "Where on the asset it was found",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "evidence_identifiers": {
+                        "description": "The evidence's IDs",
+                        "items": {
+                          "type": "string"
+                        },
+                        "nullable": true,
+                        "type": "array"
+                      },
+                      "port_number": {
+                        "description": "The port it was found on",
+                        "nullable": true,
+                        "type": "number"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "next_cursor": {
+            "description": "For the next page, empty on the last",
+            "type": "string"
+          },
+          "signature": {
+            "additionalProperties": true,
+            "description": "The exposure",
+            "properties": {
+              "added_at": {
+                "description": "When it was added (ISO 8601)",
+                "nullable": true,
+                "type": "string"
+              },
+              "description": {
+                "description": "What it is",
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "description": "The exposure's ID, such as cve-2024-6387",
+                "type": "string"
+              },
+              "name": {
+                "description": "Its name",
+                "nullable": true,
+                "type": "string"
+              },
+              "references": {
+                "description": "Links about it",
+                "items": {
+                  "type": "string"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "remediation_steps": {
+                "additionalProperties": true,
+                "description": "How to fix it",
+                "nullable": true,
+                "type": "object"
+              },
+              "severity": {
+                "description": "critical, moderate or informational",
+                "nullable": true,
+                "type": "string"
+              },
+              "vulnerabilities": {
+                "description": "The vulnerabilities it is about",
+                "items": {
+                  "additionalProperties": true,
+                  "properties": {
+                    "cve_id": {
+                      "description": "Its CVE ID",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "cvss_score": {
+                      "description": "Its CVSS score",
+                      "nullable": true,
+                      "type": "number"
+                    },
+                    "cwe_ids": {
+                      "description": "Its CWE IDs",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true,
+                      "type": "array"
+                    },
+                    "name": {
+                      "description": "The vulnerability's name",
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "nullable": true,
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "total": {
+            "description": "How many there are in all",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_ip_whois": {
+      "description": "Get who owns an IPv4 address's network: the organization, its contacts and the abuse email.",
+      "display_name": "Get IP WHOIS",
+      "display_str_template": "Get the WHOIS of {ip}.",
+      "handler": "actions.get_ip_whois",
+      "id": "securitytrails_get_ip_whois",
+      "method": "POST",
+      "mock_response": {
+        "contact_email": "abuse@apnic.net",
+        "contacts": [
+          {
+            "city": "South Brisbane, QLD 4101",
+            "country": "AUSTRALIA",
+            "countryCode": null,
+            "country_code": "AU",
+            "email": null,
+            "name": null,
+            "organization": "APNIC Research and Development",
+            "postalCode": null,
+            "state": null,
+            "street1": null,
+            "telephone": null,
+            "type": "registrant"
+          }
+        ],
+        "ip": "1.1.1.1",
+        "source": "ORG-ARAD1-AP"
+      },
+      "name": "get_ip_whois",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The IPv4 address, such as 1.1.1.1.",
+          "display_name": "IP address",
+          "name": "ip",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/get-ip-whois",
+      "result_str_template": "IP WHOIS retrieved.",
+      "returns": {
+        "properties": {
+          "contact_email": {
+            "description": "The abuse contact email",
+            "nullable": true,
+            "type": "string"
+          },
+          "contacts": {
+            "description": "The network's contacts",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "city": {
+                  "description": "The contact's city",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "country": {
+                  "description": "The contact's country",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "countryCode": {
+                  "description": "The contact's two-letter country code",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "email": {
+                  "description": "The contact's email address",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The contact's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "organization": {
+                  "description": "The contact's organization",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "postalCode": {
+                  "description": "The contact's postal code",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "state": {
+                  "description": "The contact's state or province",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "street1": {
+                  "description": "The first line of the contact's address",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "telephone": {
+                  "description": "The contact's phone number",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "type": {
+                  "description": "registrant, administrativeContact, technicalContact and so on",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "ip": {
+            "description": "The IP address",
+            "type": "string"
+          },
+          "source": {
+            "description": "The registry record it comes from",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_usage": {
+      "description": "See how many API requests your SecurityTrails key has used this month and how many your plan allows.",
+      "display_name": "Get API usage",
+      "display_str_template": "Get SecurityTrails API usage.",
+      "handler": "actions.get_usage",
+      "id": "securitytrails_get_usage",
+      "method": "POST",
+      "mock_response": {
+        "allowed_monthly_usage": 10000,
+        "current_monthly_usage": 100,
+        "remaining_monthly_usage": 9900
+      },
+      "name": "get_usage",
+      "output_formatter": "_fields",
+      "parameters": [],
+      "path": "/actions/library/securitytrails/get-usage",
+      "result_str_template": "Usage retrieved.",
+      "returns": {
+        "properties": {
+          "allowed_monthly_usage": {
+            "description": "Requests your plan allows a month",
+            "nullable": true,
+            "type": "number"
+          },
+          "current_monthly_usage": {
+            "description": "Requests used this month",
+            "nullable": true,
+            "type": "number"
+          },
+          "remaining_monthly_usage": {
+            "description": "Requests left this month",
+            "nullable": true,
+            "type": "number"
           }
         },
         "type": "object"
@@ -230,68 +2325,163 @@
       ]
     },
     "get_whois": {
-      "description": "Read the current WHOIS registration record available for a domain.",
-      "display_name": "Get domain WHOIS",
-      "display_str_template": "Get domain WHOIS.",
+      "description": "Get a domain's current WHOIS registration: registrar, dates, status, name servers and contacts.",
+      "display_name": "Get WHOIS",
+      "display_str_template": "Get the WHOIS of {hostname}.",
       "handler": "actions.get_whois",
       "id": "securitytrails_get_whois",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "createdDate": "2000-01-01T00:00:00Z",
-          "domain": "example.com",
-          "expiresDate": "2027-01-01T00:00:00Z",
-          "nameServers": [
-            "ns1.example.com"
-          ],
-          "registrarName": "Example Registrar"
-        }
+        "contactEmail": "abuse@godaddy.com",
+        "contacts": [
+          {
+            "city": null,
+            "country": "UNITED STATES",
+            "countryCode": "US",
+            "email": null,
+            "name": "Registrant State/Province: California",
+            "organization": null,
+            "postalCode": null,
+            "state": "California",
+            "street1": null,
+            "telephone": null,
+            "type": "registrant"
+          }
+        ],
+        "createdDate": "2017-06-21T07:45:18Z",
+        "domain": "securitytrails.com",
+        "expiresDate": "2027-06-21T07:45:18Z",
+        "nameServers": [
+          "NS0.DNSMADEEASY.COM",
+          "NS1.DNSMADEEASY.COM"
+        ],
+        "registrarName": "MONIKER ONLINE SERVICES LLC",
+        "status": "clientTransferProhibited clientUpdateProhibited",
+        "updatedDate": "2019-06-22T10:55:40Z"
       },
       "name": "get_whois",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Fully qualified domain name without a URL scheme, path, or port.",
-          "display_name": "Hostname",
-          "max_length": 253,
+          "description": "The domain or hostname, such as example.com or www.example.com.",
+          "display_name": "Domain",
           "name": "hostname",
           "required": true,
           "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/securitytrails/get-whois",
-      "result_str_template": "Get domain WHOIS completed.",
+      "result_str_template": "WHOIS retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from SecurityTrails.",
-            "properties": {
-              "createdDate": {
-                "description": "CreatedDate.",
-                "type": "string"
-              },
-              "domain": {
-                "description": "Domain.",
-                "type": "string"
-              },
-              "expiresDate": {
-                "description": "ExpiresDate.",
-                "type": "string"
-              },
-              "nameServers": {
-                "description": "NameServers.",
-                "items": {
-                  "description": "An entry from the response.",
+          "contactEmail": {
+            "description": "The registrar's abuse contact email",
+            "nullable": true,
+            "type": "string"
+          },
+          "contacts": {
+            "description": "The registrant and other contacts",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "city": {
+                  "description": "The contact's city",
+                  "nullable": true,
                   "type": "string"
                 },
-                "type": "array"
+                "country": {
+                  "description": "The contact's country",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "countryCode": {
+                  "description": "The contact's two-letter country code",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "email": {
+                  "description": "The contact's email address",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The contact's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "organization": {
+                  "description": "The contact's organization",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "postalCode": {
+                  "description": "The contact's postal code",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "state": {
+                  "description": "The contact's state or province",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "street1": {
+                  "description": "The first line of the contact's address",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "telephone": {
+                  "description": "The contact's phone number",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "type": {
+                  "description": "registrant, administrativeContact, technicalContact and so on",
+                  "nullable": true,
+                  "type": "string"
+                }
               },
-              "registrarName": {
-                "description": "RegistrarName.",
-                "type": "string"
-              }
+              "type": "object"
             },
-            "type": "object"
+            "nullable": true,
+            "type": "array"
+          },
+          "createdDate": {
+            "description": "When it was registered (ISO 8601)",
+            "nullable": true,
+            "type": "string"
+          },
+          "domain": {
+            "description": "The domain",
+            "nullable": true,
+            "type": "string"
+          },
+          "expiresDate": {
+            "description": "When its registration expires (ISO 8601)",
+            "nullable": true,
+            "type": "string"
+          },
+          "nameServers": {
+            "description": "Its name servers",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "registrarName": {
+            "description": "The registrar",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "description": "Its registry status codes, separated by spaces",
+            "nullable": true,
+            "type": "string"
+          },
+          "updatedDate": {
+            "description": "When its registration last changed (ISO 8601)",
+            "nullable": true,
+            "type": "string"
           }
         },
         "type": "object"
@@ -299,14 +2489,2065 @@
       "scopes": [
         "read"
       ]
+    },
+    "get_whois_history": {
+      "description": "See a domain's past WHOIS registrations: earlier registrars, owners, contacts and name servers. Gets one page of 100; to see more, run it again with the next page number.",
+      "display_name": "Get WHOIS history",
+      "display_str_template": "Get the WHOIS history of {hostname}.",
+      "handler": "actions.get_whois_history",
+      "id": "securitytrails_get_whois_history",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "items": [
+          {
+            "contact": [
+              {
+                "city": null,
+                "country": "UNITED STATES",
+                "countryCode": "US",
+                "email": null,
+                "name": "Registrant State/Province: California",
+                "organization": null,
+                "postalCode": null,
+                "state": "California",
+                "street1": null,
+                "telephone": null,
+                "type": "registrant"
+              }
+            ],
+            "createdDate": 1498031118000,
+            "domain": "securitytrails.com",
+            "ended": 1512131429000,
+            "expiresDate": 1529567118000,
+            "full_domain": "securitytrails.com",
+            "gtld": true,
+            "nameServers": [
+              "NS07.DOMAINCONTROL.COM",
+              "NS08.DOMAINCONTROL.COM"
+            ],
+            "registrarName": "GoDaddy.com LLC",
+            "started": 1512131429000,
+            "status": [
+              "clientDeleteProhibited clientTransferProhibited"
+            ],
+            "updatedDate": 1498031119000
+          }
+        ],
+        "page": 1,
+        "pages": 1,
+        "total": 1
+      },
+      "name": "get_whois_history",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The domain or hostname, such as example.com or www.example.com.",
+          "display_name": "Domain",
+          "name": "hostname",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which page of 100 to get, from 1 to 100. Default 1.",
+          "display_name": "Page",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/securitytrails/get-whois-history",
+      "result_str_template": "WHOIS history retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "items": {
+            "description": "Each past registration, newest first",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "contact": {
+                  "description": "The registrant and other contacts",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "city": {
+                        "description": "The contact's city",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "country": {
+                        "description": "The contact's country",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "countryCode": {
+                        "description": "The contact's two-letter country code",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "email": {
+                        "description": "The contact's email address",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "name": {
+                        "description": "The contact's name",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "organization": {
+                        "description": "The contact's organization",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "postalCode": {
+                        "description": "The contact's postal code",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "state": {
+                        "description": "The contact's state or province",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "street1": {
+                        "description": "The first line of the contact's address",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "telephone": {
+                        "description": "The contact's phone number",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "type": {
+                        "description": "registrant, administrativeContact, technicalContact and so on",
+                        "nullable": true,
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "createdDate": {
+                  "description": "When it was registered (milliseconds since 1970)",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "domain": {
+                  "description": "The domain",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ended": {
+                  "description": "When this record was last seen (milliseconds)",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "expiresDate": {
+                  "description": "When its registration expired or expires (milliseconds)",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "full_domain": {
+                  "description": "The full domain",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "gtld": {
+                  "description": "True for a generic top-level domain such as .com",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "nameServers": {
+                  "description": "Its name servers",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "registrarName": {
+                  "description": "The registrar",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "started": {
+                  "description": "When this record was first seen (milliseconds)",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "status": {
+                  "description": "Its registry status codes",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "updatedDate": {
+                  "description": "When its registration last changed (milliseconds)",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "page": {
+            "description": "This page's number, from 1",
+            "type": "number"
+          },
+          "pages": {
+            "description": "How many pages there are",
+            "nullable": true,
+            "type": "number"
+          },
+          "total": {
+            "description": "How many there are in all",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_asset_exposures": {
+      "description": "List the exposures (such as vulnerable software or a risky open port) found on one of a project's assets, with how to fix each.",
+      "display_name": "List asset exposures",
+      "display_str_template": "List the exposures of {asset_id}.",
+      "handler": "actions.list_asset_exposures",
+      "id": "securitytrails_list_asset_exposures",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "exposures": [
+          {
+            "asset_id": "www.example.com",
+            "details": {},
+            "evidence_identifiers": [
+              "ev_1"
+            ],
+            "instances": [
+              {
+                "evidence_identifiers": [
+                  "ev_1"
+                ],
+                "port_number": 22
+              }
+            ],
+            "signature": {
+              "added_at": "2024-07-01T00:00:00Z",
+              "description": "A signal handler race condition in OpenSSH's server.",
+              "id": "cve-2024-6387",
+              "name": "OpenSSH regreSSHion",
+              "references": [
+                "https://nvd.nist.gov/vuln/detail/CVE-2024-6387"
+              ],
+              "remediation_steps": {
+                "summary": "Upgrade OpenSSH to 9.8p1 or later."
+              },
+              "severity": "critical",
+              "vulnerabilities": [
+                {
+                  "cve_id": "CVE-2024-6387",
+                  "cvss_score": 8.1,
+                  "cwe_ids": [
+                    "CWE-364"
+                  ],
+                  "name": "regreSSHion"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "name": "list_asset_exposures",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The Attack Surface Intelligence project. Pick one, or give its ID.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The asset: a hostname such as www.example.com, or an IP address.",
+          "display_name": "Asset",
+          "name": "asset_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/list-asset-exposures",
+      "result_str_template": "Exposures retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "exposures": {
+            "description": "The exposures",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "asset_id": {
+                  "description": "The asset it was found on",
+                  "type": "string"
+                },
+                "details": {
+                  "additionalProperties": true,
+                  "description": "What the scan found",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "evidence_identifiers": {
+                  "description": "The evidence's IDs",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "instances": {
+                  "description": "Where on the asset it was found",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "evidence_identifiers": {
+                        "description": "The evidence's IDs",
+                        "items": {
+                          "type": "string"
+                        },
+                        "nullable": true,
+                        "type": "array"
+                      },
+                      "port_number": {
+                        "description": "The port it was found on",
+                        "nullable": true,
+                        "type": "number"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "signature": {
+                  "additionalProperties": true,
+                  "description": "The exposure",
+                  "nullable": true,
+                  "properties": {
+                    "added_at": {
+                      "description": "When it was added (ISO 8601)",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "What it is",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The exposure's ID, such as cve-2024-6387",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "Its name",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "references": {
+                      "description": "Links about it",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true,
+                      "type": "array"
+                    },
+                    "remediation_steps": {
+                      "additionalProperties": true,
+                      "description": "How to fix it",
+                      "nullable": true,
+                      "type": "object"
+                    },
+                    "severity": {
+                      "description": "critical, moderate or informational",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "vulnerabilities": {
+                      "description": "The vulnerabilities it is about",
+                      "items": {
+                        "additionalProperties": true,
+                        "properties": {
+                          "cve_id": {
+                            "description": "Its CVE ID",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "cvss_score": {
+                            "description": "Its CVSS score",
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "cwe_ids": {
+                            "description": "Its CWE IDs",
+                            "items": {
+                              "type": "string"
+                            },
+                            "nullable": true,
+                            "type": "array"
+                          },
+                          "name": {
+                            "description": "The vulnerability's name",
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "nullable": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_domain_tags": {
+      "description": "List the tags SecurityTrails gives a domain, which say what kind of site it is, such as a parked or adult site.",
+      "display_name": "List domain tags",
+      "display_str_template": "List the tags of {hostname}.",
+      "handler": "actions.list_domain_tags",
+      "id": "securitytrails_list_domain_tags",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "tags": [
+          "parked"
+        ]
+      },
+      "name": "list_domain_tags",
+      "output_formatter": "_strings.<locals>.show",
+      "parameters": [
+        {
+          "description": "The domain or hostname, such as example.com or www.example.com.",
+          "display_name": "Domain",
+          "name": "hostname",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/list-domain-tags",
+      "result_str_template": "Tags retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "tags": {
+            "description": "The domain's tags",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_exposures": {
+      "description": "List the kinds of exposure found across a project's assets, most severe first, with how many assets have each. Gets one page; to see more, run it again with the next_cursor it gives.",
+      "display_name": "List exposures",
+      "display_str_template": "List the exposures in project {project_id}.",
+      "handler": "actions.list_exposures",
+      "id": "securitytrails_list_exposures",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "exposures": [
+          {
+            "asset_count": 3,
+            "signature": {
+              "added_at": "2024-07-01T00:00:00Z",
+              "description": "A signal handler race condition in OpenSSH's server.",
+              "id": "cve-2024-6387",
+              "name": "OpenSSH regreSSHion",
+              "references": [
+                "https://nvd.nist.gov/vuln/detail/CVE-2024-6387"
+              ],
+              "remediation_steps": {
+                "summary": "Upgrade OpenSSH to 9.8p1 or later."
+              },
+              "severity": "critical",
+              "vulnerabilities": [
+                {
+                  "cve_id": "CVE-2024-6387",
+                  "cvss_score": 8.1,
+                  "cwe_ids": [
+                    "CWE-364"
+                  ],
+                  "name": "regreSSHion"
+                }
+              ]
+            }
+          }
+        ],
+        "next_cursor": "",
+        "total": 1
+      },
+      "name": "list_exposures",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The Attack Surface Intelligence project. Pick one, or give its ID.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only exposures of this severity or higher.",
+          "display_name": "At least",
+          "name": "severity_min",
+          "options": [
+            {
+              "label": "Critical",
+              "value": "critical"
+            },
+            {
+              "label": "Moderate",
+              "value": "moderate"
+            },
+            {
+              "label": "Informational",
+              "value": "informational"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only exposures about this CVE, such as CVE-2024-6387.",
+          "display_name": "CVE",
+          "name": "cve_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only exposures whose CVSS score is at least this, 0 to 10.",
+          "display_name": "CVSS score at least",
+          "maximum": 10,
+          "minimum": 0,
+          "name": "cvss_score_gte",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Only exposures whose name or ID has this text.",
+          "display_name": "Search",
+          "name": "query",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many to return, 1 to 1,000. Default 100.",
+          "display_name": "How many",
+          "maximum": 1000,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "The 'next_cursor' of an earlier page, for the next one.",
+          "display_name": "Next page",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/list-exposures",
+      "result_str_template": "Exposures retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "exposures": {
+            "description": "The exposures",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "asset_count": {
+                  "description": "How many of the project's assets have it",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "signature": {
+                  "additionalProperties": true,
+                  "description": "The exposure",
+                  "nullable": true,
+                  "properties": {
+                    "added_at": {
+                      "description": "When it was added (ISO 8601)",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "What it is",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The exposure's ID, such as cve-2024-6387",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "Its name",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "references": {
+                      "description": "Links about it",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true,
+                      "type": "array"
+                    },
+                    "remediation_steps": {
+                      "additionalProperties": true,
+                      "description": "How to fix it",
+                      "nullable": true,
+                      "type": "object"
+                    },
+                    "severity": {
+                      "description": "critical, moderate or informational",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "vulnerabilities": {
+                      "description": "The vulnerabilities it is about",
+                      "items": {
+                        "additionalProperties": true,
+                        "properties": {
+                          "cve_id": {
+                            "description": "Its CVE ID",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "cvss_score": {
+                            "description": "Its CVSS score",
+                            "nullable": true,
+                            "type": "number"
+                          },
+                          "cwe_ids": {
+                            "description": "Its CWE IDs",
+                            "items": {
+                              "type": "string"
+                            },
+                            "nullable": true,
+                            "type": "array"
+                          },
+                          "name": {
+                            "description": "The vulnerability's name",
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "nullable": true,
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "For the next page, empty on the last",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many there are in all",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_ip_useragents": {
+      "description": "List the browsers and apps seen sending web traffic from an IPv4 address in the last 30 days, with their devices and systems. Gets one page of 100; to see more, run it again with the next page number.",
+      "display_name": "List IP user agents",
+      "display_str_template": "List the user agents of {ip}.",
+      "handler": "actions.list_ip_useragents",
+      "id": "securitytrails_list_ip_useragents",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "max_page": 100,
+        "page": 1,
+        "record_count": 1,
+        "records": [
+          {
+            "client": {
+              "name": "Chrome",
+              "type": "browser",
+              "version": "79.0.3945.117"
+            },
+            "device": {
+              "brand": "n/a",
+              "model": "n/a",
+              "type": "desktop"
+            },
+            "lastseen": 1580947200,
+            "os": {
+              "name": "GNU/Linux",
+              "platform": "x64",
+              "version": "n/a"
+            },
+            "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.117 Safari/537.36"
+          }
+        ],
+        "total_pages": 1
+      },
+      "name": "list_ip_useragents",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The IPv4 address, such as 1.1.1.1.",
+          "display_name": "IP address",
+          "name": "ip",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which page of 100 to get, from 1. Default 1.",
+          "display_name": "Page",
+          "minimum": 1,
+          "name": "page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/securitytrails/list-ip-useragents",
+      "result_str_template": "User agents retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "max_page": {
+            "description": "The last page SecurityTrails allows",
+            "nullable": true,
+            "type": "number"
+          },
+          "page": {
+            "description": "This page's number, from 1",
+            "nullable": true,
+            "type": "number"
+          },
+          "record_count": {
+            "description": "How many there are in all",
+            "nullable": true,
+            "type": "number"
+          },
+          "records": {
+            "description": "The user agents",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "client": {
+                  "additionalProperties": true,
+                  "description": "The app or browser: name, type, version and engine",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "device": {
+                  "additionalProperties": true,
+                  "description": "The device: type, brand and model",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "lastseen": {
+                  "description": "When it was last seen (seconds since 1970)",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "os": {
+                  "additionalProperties": true,
+                  "description": "The operating system: name, platform and version",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "user_agent": {
+                  "description": "The full user agent text",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total_pages": {
+            "description": "How many pages there are",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_project_tags": {
+      "description": "List the tags you have made in a project to label its assets.",
+      "display_name": "List project tags",
+      "display_str_template": "List the tags of project {project_id}.",
+      "handler": "actions.list_project_tags",
+      "id": "securitytrails_list_project_tags",
+      "method": "POST",
+      "mock_response": {
+        "count": 2,
+        "tags": [
+          "production",
+          "reviewed"
+        ]
+      },
+      "name": "list_project_tags",
+      "output_formatter": "_strings.<locals>.show",
+      "parameters": [
+        {
+          "description": "The Attack Surface Intelligence project. Pick one, or give its ID.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/list-project-tags",
+      "result_str_template": "Tags retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "tags": {
+            "description": "The tags",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_projects": {
+      "description": "List your Attack Surface Intelligence projects, with when each was last scanned and its highest exposure score.",
+      "display_name": "List projects",
+      "display_str_template": "List projects.",
+      "handler": "actions.list_projects",
+      "id": "securitytrails_list_projects",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "projects": [
+          {
+            "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+            "inserted_at": "2025-01-15T10:00:00Z",
+            "last_scanned_at": "2026-12-09T03:00:00Z",
+            "max_exposure_score": 72,
+            "scanning_enabled": true,
+            "title": "Example Corp"
+          }
+        ]
+      },
+      "name": "list_projects",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "Which come first.",
+          "display_name": "Order",
+          "name": "sort_direction",
+          "options": [
+            {
+              "label": "Newest or highest first",
+              "value": "desc"
+            },
+            {
+              "label": "Oldest or lowest first",
+              "value": "asc"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/list-projects",
+      "result_str_template": "Projects retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "projects": {
+            "description": "The projects",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "id": {
+                  "description": "The project's ID",
+                  "type": "string"
+                },
+                "inserted_at": {
+                  "description": "When it was made (ISO 8601)",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "last_scanned_at": {
+                  "description": "When it was last scanned (ISO 8601)",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "max_exposure_score": {
+                  "description": "The highest exposure score of its assets",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "scanning_enabled": {
+                  "description": "True if its assets are scanned",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "title": {
+                  "description": "The project's name",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_ssl_certificates": {
+      "description": "List the SSL certificates issued for a domain, valid, expired or both, with their names, issuer and dates. Gets one page of 100; to see more, run it again with the next page number.",
+      "display_name": "List SSL certificates",
+      "display_str_template": "List the SSL certificates of {hostname}.",
+      "handler": "actions.list_ssl_certificates",
+      "id": "securitytrails_list_ssl_certificates",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "max_page": 100,
+        "page": 1,
+        "record_count": 1,
+        "records": [
+          {
+            "dns_names": [
+              "*.stackoverflow.com",
+              "stackoverflow.com"
+            ],
+            "fingerprints": {
+              "sha1": "D1121B074E8D887201AA36F8BDCFBF20F2D66D5E",
+              "sha256": "C19CF5F9D8CCA7C4DBFCE6CDCF76A177435C6694A924D880ABFB311D6E76A2D3"
+            },
+            "issuer": {
+              "common_name": "Let's Encrypt Authority X3",
+              "country": [
+                "US"
+              ],
+              "organization": [
+                "Let's Encrypt"
+              ]
+            },
+            "not_after": 1587482583,
+            "not_before": 1579706583,
+            "serial_number": "279496228386524295576467227942772171335399",
+            "subject": {}
+          }
+        ],
+        "total_pages": 1
+      },
+      "name": "list_ssl_certificates",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The domain or hostname, such as example.com or www.example.com.",
+          "display_name": "Domain",
+          "name": "hostname",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "valid",
+          "description": "Which certificates to list. Default valid.",
+          "display_name": "Status",
+          "name": "status",
+          "options": [
+            {
+              "label": "Valid",
+              "value": "valid"
+            },
+            {
+              "label": "Expired",
+              "value": "expired"
+            },
+            {
+              "label": "Valid and expired",
+              "value": "all"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Yes to also list certificates of the domain's subdomains.",
+          "display_name": "Include subdomains",
+          "name": "include_subdomains",
+          "options": [
+            {
+              "label": "Yes",
+              "value": "true"
+            },
+            {
+              "label": "No",
+              "value": "false"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which page of 100 to get, from 1 to 100. Default 1.",
+          "display_name": "Page",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/securitytrails/list-ssl-certificates",
+      "result_str_template": "SSL certificates retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "max_page": {
+            "description": "The last page SecurityTrails allows",
+            "nullable": true,
+            "type": "number"
+          },
+          "page": {
+            "description": "This page's number, from 1",
+            "nullable": true,
+            "type": "number"
+          },
+          "record_count": {
+            "description": "How many there are in all",
+            "nullable": true,
+            "type": "number"
+          },
+          "records": {
+            "description": "The certificates",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "dns_names": {
+                  "description": "The names the certificate covers",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "fingerprints": {
+                  "additionalProperties": true,
+                  "description": "Its sha1 and sha256 fingerprints",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "issuer": {
+                  "additionalProperties": true,
+                  "description": "Who issued it: common_name, organization and country",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "not_after": {
+                  "description": "When it expires (seconds since 1970)",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "not_before": {
+                  "description": "When it becomes valid (seconds since 1970)",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "serial_number": {
+                  "description": "Its serial number",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "subject": {
+                  "additionalProperties": true,
+                  "description": "Who it was issued to",
+                  "nullable": true,
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total_pages": {
+            "description": "How many pages there are",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_subdomains": {
+      "description": "List the subdomains SecurityTrails knows for a domain, such as www, mail and api, with their full hostnames.",
+      "display_name": "List subdomains",
+      "display_str_template": "List the subdomains of {hostname}.",
+      "handler": "actions.list_subdomains",
+      "id": "securitytrails_list_subdomains",
+      "method": "POST",
+      "mock_response": {
+        "count": 3,
+        "hostnames": [
+          "api.securitytrails.com",
+          "mail.securitytrails.com",
+          "www.securitytrails.com"
+        ],
+        "limit_reached": false,
+        "subdomain_count": 3,
+        "subdomains": [
+          "api",
+          "mail",
+          "www"
+        ]
+      },
+      "name": "list_subdomains",
+      "output_formatter": "_strings.<locals>.show",
+      "parameters": [
+        {
+          "description": "The domain or hostname, such as example.com or www.example.com.",
+          "display_name": "Domain",
+          "name": "hostname",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Yes to list only subdomains directly under it. Leave blank for SecurityTrails' default.",
+          "display_name": "Direct children only",
+          "name": "children_only",
+          "options": [
+            {
+              "label": "Yes",
+              "value": "true"
+            },
+            {
+              "label": "No",
+              "value": "false"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/list-subdomains",
+      "result_str_template": "Subdomains retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "hostnames": {
+            "description": "The full hostnames, such as www.example.com",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit_reached": {
+            "description": "True if the list was cut short at SecurityTrails' limit",
+            "type": "boolean"
+          },
+          "subdomain_count": {
+            "description": "How many subdomains there are in all",
+            "nullable": true,
+            "type": "number"
+          },
+          "subdomains": {
+            "description": "The subdomains' labels, such as www",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "search_domains": {
+      "description": "Find domains and hostnames by their DNS and WHOIS details: by a SecurityTrails query, or by filters such as a keyword, IP, name server or WHOIS email. Gets one page of 100; to see more, run it again with the next page number.",
+      "display_name": "Search domains",
+      "display_str_template": "Search domains.",
+      "handler": "actions.search_domains",
+      "id": "securitytrails_search_domains",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "max_page": 100,
+        "page": 1,
+        "record_count": 1,
+        "records": [
+          {
+            "alexa_rank": 352,
+            "computed": {
+              "company_name": "Oracle Corporation"
+            },
+            "domain": null,
+            "host_provider": [
+              "Oracle Corporation"
+            ],
+            "hostname": "oracle.com",
+            "ips": null,
+            "mail_provider": [
+              "Oracle Corporation"
+            ],
+            "whois": {
+              "createdDate": 597042000000,
+              "expiresDate": 1512104400000,
+              "registrar": "MarkMonitor Inc."
+            }
+          }
+        ],
+        "total_pages": 1
+      },
+      "name": "search_domains",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "A SecurityTrails search (its DSL), such as apex_domain = 'example.com' AND ns = 'ns1.example.com'. Leave blank to use the filters instead.",
+          "display_name": "Query",
+          "multiline": true,
+          "name": "query",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains whose name contains this word, such as example.",
+          "display_name": "Keyword",
+          "name": "keyword",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Every hostname under this domain, such as example.com.",
+          "display_name": "Apex domain",
+          "name": "apex_domain",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains with this subdomain, such as status.",
+          "display_name": "Subdomain",
+          "name": "subdomain",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only this ending, such as com.",
+          "display_name": "Top-level domain",
+          "name": "tld",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains pointing at this IPv4 address or range, such as 1.1.1.0/24.",
+          "display_name": "IPv4 address",
+          "name": "ipv4",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains pointing at this IPv6 address.",
+          "display_name": "IPv6 address",
+          "name": "ipv6",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains using this mail server, such as aspmx.l.google.com.",
+          "display_name": "Mail server",
+          "name": "mx",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains using this name server, such as ns1.example.com.",
+          "display_name": "Name server",
+          "name": "ns",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains with a CNAME to this hostname.",
+          "display_name": "CNAME",
+          "name": "cname",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains whose zone contact is this email address.",
+          "display_name": "SOA email",
+          "name": "soa_email",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains registered with this contact email.",
+          "display_name": "WHOIS email",
+          "name": "whois_email",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains registered to this organization.",
+          "display_name": "WHOIS organization",
+          "name": "whois_organization",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Domains registered to this person's name.",
+          "display_name": "WHOIS name",
+          "name": "whois_name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Yes to also give each domain's IPv4 addresses.",
+          "display_name": "Include IPs",
+          "name": "include_ips",
+          "options": [
+            {
+              "label": "Yes",
+              "value": "true"
+            },
+            {
+              "label": "No",
+              "value": "false"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which page of 100 to get, from 1 to 100. Default 1.",
+          "display_name": "Page",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/securitytrails/search-domains",
+      "result_str_template": "Domains found.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "max_page": {
+            "description": "The last page SecurityTrails allows",
+            "nullable": true,
+            "type": "number"
+          },
+          "page": {
+            "description": "This page's number, from 1",
+            "nullable": true,
+            "type": "number"
+          },
+          "record_count": {
+            "description": "How many there are in all",
+            "nullable": true,
+            "type": "number"
+          },
+          "records": {
+            "description": "The domains found",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "alexa_rank": {
+                  "description": "Its Alexa rank, if it had one",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "computed": {
+                  "additionalProperties": true,
+                  "description": "Its company_name, if known",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "domain": {
+                  "description": "The domain found (older answers)",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "host_provider": {
+                  "description": "Who hosts it",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "hostname": {
+                  "description": "The domain or hostname found",
+                  "type": "string"
+                },
+                "ips": {
+                  "description": "Its IPv4 addresses, when 'Include IPs' is on",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "mail_provider": {
+                  "description": "Who handles its email",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "whois": {
+                  "additionalProperties": true,
+                  "description": "Its registrar, createdDate and expiresDate (milliseconds)",
+                  "nullable": true,
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total_pages": {
+            "description": "How many pages there are",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "search_ips": {
+      "description": "Find IP addresses with a SecurityTrails IP query, such as by reverse DNS name or open port. Gets one page of 100; to see more, run it again with the next page number.",
+      "display_name": "Search IPs",
+      "display_str_template": "Search IPs matching {query}.",
+      "handler": "actions.search_ips",
+      "id": "securitytrails_search_ips",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "max_page": 100,
+        "page": 1,
+        "record_count": 1,
+        "records": [
+          {
+            "ip": "138.128.164.19",
+            "ports": [
+              22
+            ],
+            "ptr": "ns1"
+          }
+        ],
+        "total_pages": 1
+      },
+      "name": "search_ips",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "A SecurityTrails IP search, such as ptr_part = 'example.com' or ports.port = 3389.",
+          "display_name": "Query",
+          "multiline": true,
+          "name": "query",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which page of 100 to get, from 1 to 100. Default 1.",
+          "display_name": "Page",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/securitytrails/search-ips",
+      "result_str_template": "IPs found.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this answer",
+            "type": "number"
+          },
+          "max_page": {
+            "description": "The last page SecurityTrails allows",
+            "nullable": true,
+            "type": "number"
+          },
+          "page": {
+            "description": "This page's number, from 1",
+            "nullable": true,
+            "type": "number"
+          },
+          "record_count": {
+            "description": "How many there are in all",
+            "nullable": true,
+            "type": "number"
+          },
+          "records": {
+            "description": "The IPs found",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "ip": {
+                  "description": "The IP address found",
+                  "type": "string"
+                },
+                "ports": {
+                  "description": "Its open ports",
+                  "items": {
+                    "type": "number"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "ptr": {
+                  "description": "Its reverse DNS name",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total_pages": {
+            "description": "How many pages there are",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "tag_asset": {
+      "description": "Add one of your tags to a project's asset, making the tag if it is new. Tagging an asset that already has it changes nothing.",
+      "display_name": "Tag asset",
+      "display_str_template": "Tag {asset_id} with {tag_name}.",
+      "handler": "actions.tag_asset",
+      "id": "securitytrails_tag_asset",
+      "method": "POST",
+      "mock_response": {
+        "add_tags": [
+          "reviewed"
+        ],
+        "assets": [
+          "www.example.com"
+        ],
+        "complete": true,
+        "remove_tags": [],
+        "task_ids": []
+      },
+      "name": "tag_asset",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Attack Surface Intelligence project. Pick one, or give its ID.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The asset: a hostname such as www.example.com, or an IP address.",
+          "display_name": "Asset",
+          "name": "asset_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The tag. Pick one of the project's tags, or type a new one.",
+          "display_name": "Tag",
+          "dynamic_source": "tags",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "name": "tag_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/tag-asset",
+      "result_str_template": "Asset tagged.",
+      "returns": {
+        "properties": {
+          "add_tags": {
+            "description": "The tags added",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "assets": {
+            "description": "The assets changed",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "complete": {
+            "description": "True once the change is saved (it may take a few minutes to show)",
+            "type": "boolean"
+          },
+          "remove_tags": {
+            "description": "The tags removed",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "task_ids": {
+            "description": "The tagging tasks still running, if any",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write",
+        "modify"
+      ]
+    },
+    "untag_asset": {
+      "description": "Take one of your tags off a project's asset. The tag stays in the project; an asset without it is left as it is.",
+      "display_name": "Remove tag from asset",
+      "display_str_template": "Remove tag {tag_name} from {asset_id}.",
+      "handler": "actions.untag_asset",
+      "id": "securitytrails_untag_asset",
+      "method": "POST",
+      "mock_response": {
+        "add_tags": [],
+        "assets": [
+          "www.example.com"
+        ],
+        "complete": true,
+        "remove_tags": [
+          "reviewed"
+        ],
+        "task_ids": []
+      },
+      "name": "untag_asset",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The Attack Surface Intelligence project. Pick one, or give its ID.",
+          "display_name": "Project",
+          "dynamic_source": "projects",
+          "dynamic_source_allows_custom": true,
+          "name": "project_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The asset: a hostname such as www.example.com, or an IP address.",
+          "display_name": "Asset",
+          "name": "asset_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The tag. Pick one of the project's tags, or type a new one.",
+          "display_name": "Tag",
+          "dynamic_source": "tags",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "project_id"
+          ],
+          "name": "tag_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/securitytrails/untag-asset",
+      "result_str_template": "Tag removed.",
+      "returns": {
+        "properties": {
+          "add_tags": {
+            "description": "The tags added",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "assets": {
+            "description": "The assets changed",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "complete": {
+            "description": "True once the change is saved (it may take a few minutes to show)",
+            "type": "boolean"
+          },
+          "remove_tags": {
+            "description": "The tags removed",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "task_ids": {
+            "description": "The tagging tasks still running, if any",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
     }
   },
   "categories": [
     "Security"
   ],
-  "description": "Read current DNS, WHOIS, and historical DNS intelligence.",
+  "description": "Look up domains and IPs with SecurityTrails: current and historical DNS and WHOIS, subdomains, SSL certificates and associated domains, search by DNS and WHOIS details, review attack surface projects, and start workflows when DNS, WHOIS, certificates or exposures change.",
   "display_name": "SecurityTrails",
   "id": "securitytrails",
   "logo": "https://www.lodol.com/app-icons/securitytrails-icon.png",
-  "triggers": {}
+  "triggers": {
+    "securitytrails_dns_changed_trigger": {
+      "description": "Runs each time a hostname's DNS records of one type change, such as its IP addresses or mail servers, and gives you the values now. Checks hourly.",
+      "display_name": "DNS records changed",
+      "id": "securitytrails_dns_changed_trigger",
+      "output": {
+        "dns_values": "The record's values now (a list)",
+        "dns_values_text": "The record's values now, separated by commas",
+        "domain": "Everything 'Get domain' says about the hostname",
+        "first_seen": "The day SecurityTrails first saw these values (YYYY-MM-DD)",
+        "hostname": "The hostname watched",
+        "record_type": "The record type watched, such as A or MX"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The domain or hostname to watch, such as www.example.com.",
+          "display_name": "Hostname",
+          "name": "hostname",
+          "required": true
+        },
+        {
+          "arg_index": 1,
+          "description": "Which DNS records to watch. Leave blank for A records (IPv4 addresses).",
+          "display_name": "Record type",
+          "name": "record_type",
+          "required": false
+        }
+      ]
+    },
+    "securitytrails_new_asset_trigger": {
+      "description": "Runs once for each hostname or IP address added to an Attack Surface Intelligence project. Checks hourly.",
+      "display_name": "New asset in a project",
+      "id": "securitytrails_new_asset_trigger",
+      "output": {
+        "added_to_project_at": "When it was added to the project (ISO 8601)",
+        "apex_domain": "Its apex domain",
+        "asset": "Everything SecurityTrails says about the asset",
+        "asset_id": "The asset: a hostname or an IP address",
+        "exposure_score": "Its risk score, 0 to 100",
+        "project_id": "The project watched",
+        "type": "host or ip"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The Attack Surface Intelligence project to watch.",
+          "display_name": "Project",
+          "name": "project_id",
+          "required": true
+        },
+        {
+          "arg_index": 1,
+          "description": "Only hostnames or only IP addresses. Leave blank for both.",
+          "display_name": "Asset type",
+          "name": "asset_type",
+          "required": false
+        }
+      ]
+    },
+    "securitytrails_new_associated_domain_trigger": {
+      "description": "Runs once for each new domain SecurityTrails links to a domain's owner (the same WHOIS contacts). Reads the first 100. Checks hourly.",
+      "display_name": "New associated domain",
+      "id": "securitytrails_new_associated_domain_trigger",
+      "output": {
+        "company": "The company it belongs to, if known",
+        "host_provider": "Who hosts it",
+        "hostname": "The domain found",
+        "mail_provider": "Who handles its email",
+        "record": "Everything SecurityTrails says about the domain"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The domain to watch, such as example.com.",
+          "display_name": "Domain",
+          "name": "hostname",
+          "required": true
+        }
+      ]
+    },
+    "securitytrails_new_domain_matching_search_trigger": {
+      "description": "Runs once for each domain that starts matching a SecurityTrails search, such as lookalike domains with your brand's name. Reads the first 100 matches. Checks hourly.",
+      "display_name": "New domain matching a search",
+      "id": "securitytrails_new_domain_matching_search_trigger",
+      "output": {
+        "company": "The company it belongs to, if known",
+        "host_provider": "Who hosts it",
+        "hostname": "The domain found",
+        "mail_provider": "Who handles its email",
+        "record": "Everything SecurityTrails says about the domain"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "A SecurityTrails search, such as whois_email = 'dns@example.com' or keyword = 'example'.",
+          "display_name": "Search",
+          "name": "query",
+          "required": true
+        }
+      ]
+    },
+    "securitytrails_new_exposure_trigger": {
+      "description": "Runs once for each new kind of exposure (such as a CVE) found on an Attack Surface Intelligence project's assets. Checks hourly.",
+      "display_name": "New exposure in a project",
+      "id": "securitytrails_new_exposure_trigger",
+      "output": {
+        "asset_count": "How many of the project's assets have it",
+        "cves": "The CVEs it is about, separated by commas",
+        "description": "What it is",
+        "exposure": "Everything SecurityTrails says about the exposure",
+        "exposure_id": "The exposure's ID, for 'Get exposure assets'",
+        "name": "Its name",
+        "project_id": "The project watched",
+        "severity": "critical, moderate or informational"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The Attack Surface Intelligence project to watch.",
+          "display_name": "Project",
+          "name": "project_id",
+          "required": true
+        },
+        {
+          "arg_index": 1,
+          "description": "Only exposures of this severity or higher. Leave blank for every severity.",
+          "display_name": "At least",
+          "name": "severity_min",
+          "required": false
+        }
+      ]
+    },
+    "securitytrails_new_ip_matching_search_trigger": {
+      "description": "Runs once for each IP address that starts matching a SecurityTrails IP search, such as hosts on your network with a port open. Reads the first 100 matches. Checks hourly.",
+      "display_name": "New IP matching a search",
+      "id": "securitytrails_new_ip_matching_search_trigger",
+      "output": {
+        "ip": "The IP address found",
+        "ports": "Its open ports, separated by commas",
+        "ptr": "Its reverse DNS name",
+        "record": "Everything SecurityTrails says about the IP"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "A SecurityTrails IP search, such as ptr_part = 'example.com' or ports.port = 3389.",
+          "display_name": "Search",
+          "name": "query",
+          "required": true
+        }
+      ]
+    },
+    "securitytrails_new_ssl_certificate_trigger": {
+      "description": "Runs once for each new valid SSL certificate issued for a domain, and gives you its names, issuer and dates. Checks hourly.",
+      "display_name": "New SSL certificate",
+      "id": "securitytrails_new_ssl_certificate_trigger",
+      "output": {
+        "certificate": "Everything SecurityTrails says about the certificate",
+        "domain": "The domain watched",
+        "issuer": "Who issued it, such as Let's Encrypt",
+        "names": "The names the certificate covers, separated by commas",
+        "not_after": "When it expires (seconds since 1970)",
+        "not_before": "When it becomes valid (seconds since 1970)",
+        "serial_number": "Its serial number",
+        "sha256": "Its SHA-256 fingerprint"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The domain to watch, such as example.com.",
+          "display_name": "Domain",
+          "name": "hostname",
+          "required": true
+        },
+        {
+          "arg_index": 1,
+          "description": "Also watch certificates of the domain's subdomains.",
+          "display_name": "Include subdomains",
+          "name": "include_subdomains",
+          "required": false
+        }
+      ]
+    },
+    "securitytrails_new_subdomain_trigger": {
+      "description": "Runs once for each new subdomain SecurityTrails finds for a domain, such as a forgotten staging site. Subdomains already known when the workflow is turned on don't start it. Checks hourly.",
+      "display_name": "New subdomain",
+      "id": "securitytrails_new_subdomain_trigger",
+      "output": {
+        "domain": "The domain watched",
+        "hostname": "The new subdomain's full name, such as api.example.com",
+        "subdomain": "The part before the domain, such as api"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The domain to watch, such as example.com.",
+          "display_name": "Domain",
+          "name": "hostname",
+          "required": true
+        }
+      ]
+    },
+    "securitytrails_whois_changed_trigger": {
+      "description": "Runs each time a domain's registrar, expiry date, status or name servers change, such as when it is renewed or transferred. Checks hourly.",
+      "display_name": "WHOIS registration changed",
+      "id": "securitytrails_whois_changed_trigger",
+      "output": {
+        "created": "When it was registered (ISO 8601)",
+        "domain": "The domain watched",
+        "expires": "When its registration expires now (ISO 8601)",
+        "name_servers": "Its name servers now, separated by commas",
+        "registrar": "Its registrar now",
+        "status": "Its registry status codes now",
+        "whois": "Everything 'Get WHOIS' says about the domain"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The domain to watch, such as example.com.",
+          "display_name": "Domain",
+          "name": "hostname",
+          "required": true
+        }
+      ]
+    }
+  }
 }

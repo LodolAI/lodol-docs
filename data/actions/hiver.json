@@ -1,34 +1,35 @@
 {
   "actions": {
     "add_note": {
-      "description": "Add an internal note to a conversation, optionally mentioning teammates.",
+      "description": "Add an internal note to a conversation, which only teammates see, optionally mentioning teammates.",
       "display_name": "Add note",
-      "display_str_template": "Add note.",
+      "display_str_template": "Add a note to Hiver conversation {conversation_id}.",
       "handler": "actions.add_note",
       "id": "hiver_add_note",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "data": {
-            "author": {
-              "email": "author@example.com",
-              "id": "540349"
-            },
-            "content": "cc @arvind for review",
-            "conversation_id": "573741352",
-            "created_at": "2026-07-21T14:24:22.000000Z",
-            "id": "35042650",
-            "mentions": [
-              "arvind@example.com"
-            ]
-          }
-        }
+        "note": {
+          "attachments": [],
+          "author": {
+            "email": "author@example.com",
+            "id": "540349"
+          },
+          "content": "cc @phoebe for review",
+          "conversation_id": "538706170",
+          "created_at": "2026-07-21T14:24:22.000000Z",
+          "id": "35042650",
+          "mentions": [
+            "phoebe@example.com"
+          ],
+          "parent_note_id": null
+        },
+        "note_id": "35042650"
       },
       "name": "add_note",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox. Pick one, or give its ID from an earlier step.",
           "display_name": "Inbox",
           "dynamic_source": "inboxes",
           "dynamic_source_allows_custom": true,
@@ -37,21 +38,14 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "The conversation's Hiver ID, or its Gmail thread ID.",
+          "description": "The conversation's Hiver ID (from a trigger or 'List conversations'), or its Gmail thread ID.",
           "display_name": "Conversation",
           "name": "conversation_id",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Only when the conversation is a Gmail thread ID from one teammate's own mailbox: that teammate's email.",
-          "display_name": "Gmail thread owner",
-          "name": "user_email",
-          "required": false,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "The note. To mention a teammate, write their email where the mention goes and add it to Mentions.",
+          "description": "The note. To mention a teammate, write their email address where the mention goes and add them to Mentions.",
           "display_name": "Note",
           "multiline": true,
           "name": "content",
@@ -59,22 +53,21 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Emails of teammates to mention.",
+          "description": "Teammates to mention and notify.",
           "display_name": "Mentions",
-          "item_by_item": true,
+          "dynamic_source": "teammates",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "inbox_id"
+          ],
+          "multi_select": true,
           "name": "mentions",
           "required": false,
-          "schema": {
-            "description": "Emails of teammates to mention.",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Turn on to notify every inbox member.",
+          "default": false,
+          "description": "Turn on to notify every teammate in the inbox.",
           "display_name": "Notify everyone",
           "name": "notify_all",
           "required": false,
@@ -86,61 +79,107 @@
           "name": "parent_note_id",
           "required": false,
           "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only when the conversation is a Gmail thread ID from one teammate's own mailbox: that teammate's email address.",
+          "display_name": "Gmail thread owner",
+          "name": "user_email",
+          "required": false,
+          "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/hiver/add-note",
-      "result_str_template": "Add note completed.",
+      "result_str_template": "Note added.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Hiver.",
+          "note": {
+            "additionalProperties": true,
+            "description": "The note",
             "properties": {
-              "data": {
-                "description": "The note.",
-                "properties": {
-                  "author": {
-                    "description": "Who wrote it.",
-                    "properties": {
-                      "email": {
-                        "description": "Their email.",
-                        "type": "string"
-                      },
-                      "id": {
-                        "description": "Their ID.",
-                        "type": "string"
-                      }
+              "attachments": {
+                "description": "Its attachments",
+                "items": {
+                  "additionalProperties": true,
+                  "properties": {
+                    "file_name": {
+                      "description": "Its file name",
+                      "nullable": true,
+                      "type": "string"
                     },
-                    "type": "object"
+                    "file_type": {
+                      "description": "Its file type",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "The attachment's ID",
+                      "nullable": true,
+                      "type": "string"
+                    }
                   },
-                  "content": {
-                    "description": "The note, with mentions shown as @names.",
-                    "type": "string"
-                  },
-                  "conversation_id": {
-                    "description": "The conversation's ID.",
-                    "type": "string"
-                  },
-                  "created_at": {
-                    "description": "When it was written.",
+                  "type": "object"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "author": {
+                "additionalProperties": true,
+                "description": "Who wrote it",
+                "nullable": true,
+                "properties": {
+                  "email": {
+                    "description": "Their email address",
+                    "nullable": true,
                     "type": "string"
                   },
                   "id": {
-                    "description": "The note's ID.",
+                    "description": "Their user ID",
+                    "nullable": true,
                     "type": "string"
-                  },
-                  "mentions": {
-                    "description": "Emails of those mentioned.",
-                    "items": {
-                      "description": "An email.",
-                      "type": "string"
-                    },
-                    "type": "array"
                   }
                 },
                 "type": "object"
+              },
+              "content": {
+                "description": "The note, with mentions shown as @names",
+                "nullable": true,
+                "type": "string"
+              },
+              "conversation_id": {
+                "description": "The conversation's ID",
+                "nullable": true,
+                "type": "string"
+              },
+              "created_at": {
+                "description": "When it was written (UTC)",
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "description": "The note's ID",
+                "nullable": true,
+                "type": "string"
+              },
+              "mentions": {
+                "description": "Emails of the teammates mentioned",
+                "items": {
+                  "description": "One value",
+                  "type": "string"
+                },
+                "nullable": true,
+                "type": "array"
+              },
+              "parent_note_id": {
+                "description": "The note it replies to; empty for a top-level note",
+                "nullable": true,
+                "type": "string"
               }
             },
             "type": "object"
+          },
+          "note_id": {
+            "description": "The new note's ID, for replying to it",
+            "type": "string"
           }
         },
         "type": "object"
@@ -150,26 +189,22 @@
       ]
     },
     "create_shared_draft": {
-      "description": "Start a reply to a conversation's message as a shared draft teammates can edit and send.",
+      "description": "Start a reply to a conversation as a shared draft, which teammates can edit and send from Hiver. Nothing is sent.",
       "display_name": "Create shared draft",
-      "display_str_template": "Create shared draft.",
+      "display_str_template": "Create a shared draft in Hiver inbox {inbox_id}.",
       "handler": "actions.create_shared_draft",
       "id": "hiver_create_shared_draft",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "data": {
-            "id": 1234,
-            "reply_to_message_id": 123456,
-            "shared_draft_id": 123
-          }
-        }
+        "conversation_id": "538706170",
+        "reply_to_message_id": "834466048",
+        "shared_draft_id": "123"
       },
       "name": "create_shared_draft",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox. Pick one, or give its ID from an earlier step.",
           "display_name": "Inbox",
           "dynamic_source": "inboxes",
           "dynamic_source_allows_custom": true,
@@ -178,7 +213,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "The draft reply.",
+          "description": "The reply's text.",
           "display_name": "Draft",
           "multiline": true,
           "name": "body_text",
@@ -186,64 +221,59 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Reply to the sender only, or to everyone. Sender only when empty.",
-          "display_name": "Reply to",
-          "name": "reply_type",
-          "options": [
-            {
-              "label": "Sender",
-              "value": "reply"
-            },
-            {
-              "label": "Everyone",
-              "value": "reply_all"
-            }
-          ],
+          "description": "The conversation to reply to: the draft answers its newest message. Leave blank to give a message ID instead.",
+          "display_name": "Conversation",
+          "name": "conversation_id",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "The Hiver ID of the message to reply to, from Get conversation. Give this or the Gmail message ID.",
+          "description": "To reply to another message: its Hiver message ID, from 'Get conversation'.",
           "display_name": "Hiver message ID",
           "name": "hiver_message_id",
           "required": false,
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "The shared mailbox's Gmail ID of the message to reply to. Give this or the Hiver message ID.",
+          "description": "Or the message's Gmail ID, as the shared mailbox sees it.",
           "display_name": "Gmail message ID",
           "name": "gmail_message_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Who the reply goes to. The sender only when blank.",
+          "display_name": "Reply to",
+          "name": "reply_type",
+          "options": [
+            {
+              "label": "Reply to the sender",
+              "value": "reply"
+            },
+            {
+              "label": "Reply to everyone",
+              "value": "reply_all"
+            }
+          ],
           "required": false,
           "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/hiver/create-shared-draft",
-      "result_str_template": "Create shared draft completed.",
+      "result_str_template": "Shared draft created.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Hiver.",
-            "properties": {
-              "data": {
-                "description": "The draft.",
-                "properties": {
-                  "id": {
-                    "description": "The conversation's ID.",
-                    "type": "integer"
-                  },
-                  "reply_to_message_id": {
-                    "description": "The Hiver ID of the message it replies to.",
-                    "type": "integer"
-                  },
-                  "shared_draft_id": {
-                    "description": "The draft's ID.",
-                    "type": "integer"
-                  }
-                },
-                "type": "object"
-              }
-            },
-            "type": "object"
+          "conversation_id": {
+            "description": "The conversation's ID",
+            "type": "string"
+          },
+          "reply_to_message_id": {
+            "description": "The Hiver ID of the message it replies to",
+            "type": "string"
+          },
+          "shared_draft_id": {
+            "description": "The draft's ID",
+            "type": "string"
           }
         },
         "type": "object"
@@ -253,29 +283,28 @@
       ]
     },
     "create_tag": {
-      "description": "Add a tag to a shared inbox.",
+      "description": "Add a tag to a shared inbox, to sort its conversations with.",
       "display_name": "Create tag",
-      "display_str_template": "Create tag.",
+      "display_str_template": "Create tag {name} in Hiver inbox {inbox_id}.",
       "handler": "actions.create_tag",
       "id": "hiver_create_tag",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "data": {
-            "background_hexcode": "#f2f4f5",
-            "color_hexcode": "#64b5f6",
-            "description": "Sales pipeline conversations",
-            "name": "Property 123",
-            "smid": 284967,
-            "tag_id": 784268
-          }
-        }
+        "tag": {
+          "background_hexcode": "#f2f4f5",
+          "color_hexcode": "#64b5f6",
+          "description": "Sales pipeline conversations",
+          "name": "Property 123",
+          "smid": 101,
+          "tag_id": 784268
+        },
+        "tag_id": "784268"
       },
       "name": "create_tag",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox. Pick one, or give its ID from an earlier step.",
           "display_name": "Inbox",
           "dynamic_source": "inboxes",
           "dynamic_source_allows_custom": true,
@@ -291,7 +320,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Its colour as a hex code, such as #64b5f6.",
+          "description": "The tag's colour as a hex code, such as #64b5f6. Hiver picks one when blank.",
           "display_name": "Colour",
           "name": "color_hexcode",
           "required": false,
@@ -306,44 +335,49 @@
         }
       ],
       "path": "/actions/library/hiver/create-tag",
-      "result_str_template": "Create tag completed.",
+      "result_str_template": "Tag created.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Hiver.",
+          "tag": {
+            "additionalProperties": true,
+            "description": "The new tag",
             "properties": {
-              "data": {
-                "description": "The new tag.",
-                "properties": {
-                  "background_hexcode": {
-                    "description": "Its background colour.",
-                    "type": "string"
-                  },
-                  "color_hexcode": {
-                    "description": "Its colour.",
-                    "type": "string"
-                  },
-                  "description": {
-                    "description": "Its description.",
-                    "type": "string"
-                  },
-                  "name": {
-                    "description": "Its name.",
-                    "type": "string"
-                  },
-                  "smid": {
-                    "description": "The ID of the shared inbox it belongs to.",
-                    "type": "integer"
-                  },
-                  "tag_id": {
-                    "description": "The tag's ID.",
-                    "type": "integer"
-                  }
-                },
-                "type": "object"
+              "background_hexcode": {
+                "description": "Its background colour",
+                "nullable": true,
+                "type": "string"
+              },
+              "color_hexcode": {
+                "description": "Its colour",
+                "nullable": true,
+                "type": "string"
+              },
+              "description": {
+                "description": "What the tag is for",
+                "nullable": true,
+                "type": "string"
+              },
+              "name": {
+                "description": "The tag's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "smid": {
+                "description": "The ID of the inbox it belongs to",
+                "nullable": true,
+                "type": "number"
+              },
+              "tag_id": {
+                "description": "The tag's ID",
+                "nullable": true,
+                "type": "number"
               }
             },
             "type": "object"
+          },
+          "tag_id": {
+            "description": "The new tag's ID, for adding it to conversations",
+            "type": "string"
           }
         },
         "type": "object"
@@ -355,34 +389,28 @@
     "find_inbox_user": {
       "description": "Find a teammate in a shared inbox by their exact email address.",
       "display_name": "Find inbox user",
-      "display_str_template": "Find inbox user.",
+      "display_str_template": "Find {email} in Hiver inbox {inbox_id}.",
       "handler": "actions.find_inbox_user",
       "id": "hiver_find_inbox_user",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "data": {
-            "pagination": {
-              "next_page": "Gygskjhgkjythjjhkgjhgsdf="
-            },
-            "results": [
-              {
-                "email": "p.buffay@example.com",
-                "first_name": "Phoebe",
-                "id": "456342",
-                "is_joined": true,
-                "last_name": "Buffay",
-                "phone_number": "+19876543444"
-              }
-            ]
+        "found": true,
+        "users": [
+          {
+            "email": "phoebe@example.com",
+            "first_name": "Phoebe",
+            "id": "456342",
+            "is_joined": true,
+            "last_name": "Buffay",
+            "phone_number": "+19876543444"
           }
-        }
+        ]
       },
       "name": "find_inbox_user",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox. Pick one, or give its ID from an earlier step.",
           "display_name": "Inbox",
           "dynamic_source": "inboxes",
           "dynamic_source_allows_custom": true,
@@ -391,7 +419,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Their exact email address.",
+          "description": "The teammate's exact email address.",
           "display_name": "Email",
           "name": "email",
           "required": true,
@@ -399,64 +427,52 @@
         }
       ],
       "path": "/actions/library/hiver/find-inbox-user",
-      "result_str_template": "Find inbox user completed.",
+      "result_str_template": "Search done.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Hiver.",
-            "properties": {
-              "data": {
-                "description": "The results.",
-                "properties": {
-                  "pagination": {
-                    "description": "Paging.",
-                    "properties": {
-                      "next_page": {
-                        "description": "The value to read the next page with; empty on the last page.",
-                        "type": "string"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "results": {
-                    "description": "The matching teammates.",
-                    "items": {
-                      "description": "An entry from the response.",
-                      "properties": {
-                        "email": {
-                          "description": "Their email address.",
-                          "type": "string"
-                        },
-                        "first_name": {
-                          "description": "Their first name.",
-                          "type": "string"
-                        },
-                        "id": {
-                          "description": "The user's ID.",
-                          "type": "string"
-                        },
-                        "is_joined": {
-                          "description": "Whether they have joined the inbox.",
-                          "type": "boolean"
-                        },
-                        "last_name": {
-                          "description": "Their last name.",
-                          "type": "string"
-                        },
-                        "phone_number": {
-                          "description": "Their phone number.",
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
+          "found": {
+            "description": "True if anything matched",
+            "type": "boolean"
+          },
+          "users": {
+            "description": "The teammates with that email",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "email": {
+                  "description": "Their email address",
+                  "nullable": true,
+                  "type": "string"
                 },
-                "type": "object"
-              }
+                "first_name": {
+                  "description": "Their first name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The teammate's user ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "is_joined": {
+                  "description": "True once they have joined the inbox",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "last_name": {
+                  "description": "Their last name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "phone_number": {
+                  "description": "Their phone number",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
           }
         },
         "type": "object"
@@ -468,33 +484,27 @@
     "find_tag": {
       "description": "Find a shared inbox's tags by name.",
       "display_name": "Find tag",
-      "display_str_template": "Find tag.",
+      "display_str_template": "Find tag {name} in Hiver inbox {inbox_id}.",
       "handler": "actions.find_tag",
       "id": "hiver_find_tag",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "data": {
-            "pagination": {
-              "next_page": "Gygskjhgkjythjjhkgjhgsdf="
-            },
-            "results": [
-              {
-                "color_code": "#ce93d8",
-                "created_at": 1708945347,
-                "id": "56789",
-                "name": "Priority",
-                "type": "user"
-              }
-            ]
+        "found": true,
+        "tags": [
+          {
+            "color_code": "#ce93d8",
+            "created_at": 1708945347,
+            "id": "56789",
+            "name": "Priority",
+            "type": "user"
           }
-        }
+        ]
       },
       "name": "find_tag",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox. Pick one, or give its ID from an earlier step.",
           "display_name": "Inbox",
           "dynamic_source": "inboxes",
           "dynamic_source_allows_custom": true,
@@ -503,7 +513,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "The tag's name.",
+          "description": "The tag's name, such as Priority.",
           "display_name": "Name",
           "name": "name",
           "required": true,
@@ -511,60 +521,47 @@
         }
       ],
       "path": "/actions/library/hiver/find-tag",
-      "result_str_template": "Find tag completed.",
+      "result_str_template": "Search done.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Hiver.",
-            "properties": {
-              "data": {
-                "description": "The results.",
-                "properties": {
-                  "pagination": {
-                    "description": "Paging.",
-                    "properties": {
-                      "next_page": {
-                        "description": "The value to read the next page with; empty on the last page.",
-                        "type": "string"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "results": {
-                    "description": "The matching tags.",
-                    "items": {
-                      "description": "An entry from the response.",
-                      "properties": {
-                        "color_code": {
-                          "description": "Its colour.",
-                          "type": "string"
-                        },
-                        "created_at": {
-                          "description": "When it was created, as a Unix timestamp.",
-                          "type": "integer"
-                        },
-                        "id": {
-                          "description": "The tag's ID.",
-                          "type": "string"
-                        },
-                        "name": {
-                          "description": "Its name.",
-                          "type": "string"
-                        },
-                        "type": {
-                          "description": "Its type.",
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
+          "found": {
+            "description": "True if anything matched",
+            "type": "boolean"
+          },
+          "tags": {
+            "description": "The tags with that name",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "color_code": {
+                  "description": "Its colour, such as #ce93d8",
+                  "nullable": true,
+                  "type": "string"
                 },
-                "type": "object"
-              }
+                "created_at": {
+                  "description": "When it was created, in Unix seconds",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "id": {
+                  "description": "The tag's ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The tag's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "type": {
+                  "description": "Its type, such as user",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
           }
         },
         "type": "object"
@@ -574,43 +571,39 @@
       ]
     },
     "get_conversation": {
-      "description": "Get a conversation's status, assignee, tags and message IDs.",
+      "description": "Get a conversation's status, assignee, tags, links and the IDs of its messages.",
       "display_name": "Get conversation",
-      "display_str_template": "Get conversation.",
+      "display_str_template": "Get Hiver conversation {conversation_id}.",
       "handler": "actions.get_conversation",
       "id": "hiver_get_conversation",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "data": [
+        "conversation": {
+          "assignee": {
+            "assignee_id": 1028399,
+            "assignee_type": "user"
+          },
+          "gmail_thread_id": "19cfee91188070f8",
+          "id": "538706170",
+          "message_ids": [
             {
-              "assignee": {
-                "assignee_id": 1028399,
-                "assignee_type": "user"
-              },
-              "gmail_thread_id": "19cfee91188070f8",
-              "id": "538706170",
-              "message_ids": [
-                {
-                  "gmail_message_id": "19cfee91188070f8",
-                  "hiver_message_id": 834466048
-                }
-              ],
-              "private_permalink": "https://v2.hiverhq.com/permalinks/pvt/201c00fa",
-              "public_permalink": "https://v2.hiverhq.com/permalinks/pub/42a83f80581842e683c0f827",
-              "status": "open",
-              "tag_ids": [
-                "56789"
-              ]
+              "gmail_message_id": "19cfee91188070f8",
+              "hiver_message_id": 834466048
             }
+          ],
+          "private_permalink": "https://v2.hiverhq.com/permalinks/pvt/201c00fa",
+          "public_permalink": "https://v2.hiverhq.com/permalinks/pub/42a83f80581842e6",
+          "status": "open",
+          "tag_ids": [
+            "56789"
           ]
         }
       },
       "name": "get_conversation",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox. Pick one, or give its ID from an earlier step.",
           "display_name": "Inbox",
           "dynamic_source": "inboxes",
           "dynamic_source_allows_custom": true,
@@ -619,14 +612,14 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "The conversation's Hiver ID, or its Gmail thread ID.",
+          "description": "The conversation's Hiver ID (from a trigger or 'List conversations'), or its Gmail thread ID.",
           "display_name": "Conversation",
           "name": "conversation_id",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Only when the conversation is a Gmail thread ID from one teammate's own mailbox: that teammate's email.",
+          "description": "Only when the conversation is a Gmail thread ID from one teammate's own mailbox: that teammate's email address.",
           "display_name": "Gmail thread owner",
           "name": "user_email",
           "required": false,
@@ -634,80 +627,84 @@
         }
       ],
       "path": "/actions/library/hiver/get-conversation",
-      "result_str_template": "Get conversation completed.",
+      "result_str_template": "Conversation retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Hiver.",
+          "conversation": {
+            "additionalProperties": true,
+            "description": "The conversation",
             "properties": {
-              "data": {
-                "description": "The conversation.",
+              "assignee": {
+                "additionalProperties": true,
+                "description": "Who it is assigned to",
+                "nullable": true,
+                "properties": {
+                  "assignee_id": {
+                    "description": "The assignee's user ID",
+                    "nullable": true,
+                    "type": "number"
+                  },
+                  "assignee_type": {
+                    "description": "What it is assigned to, such as user",
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "gmail_thread_id": {
+                "description": "Its Gmail thread ID, as the shared mailbox sees it",
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "description": "The conversation's Hiver ID",
+                "nullable": true,
+                "type": "string"
+              },
+              "message_ids": {
+                "description": "Its messages' IDs, for Create shared draft",
                 "items": {
-                  "description": "An entry from the response.",
+                  "additionalProperties": true,
                   "properties": {
-                    "assignee": {
-                      "description": "Who it is assigned to.",
-                      "properties": {
-                        "assignee_id": {
-                          "description": "The assignee's ID.",
-                          "type": "integer"
-                        },
-                        "assignee_type": {
-                          "description": "What it is assigned to, such as user.",
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "gmail_thread_id": {
-                      "description": "Its Gmail thread ID, as the shared mailbox sees it.",
+                    "gmail_message_id": {
+                      "description": "The message's Gmail ID, as the shared mailbox sees it",
+                      "nullable": true,
                       "type": "string"
                     },
-                    "id": {
-                      "description": "The conversation's Hiver ID.",
-                      "type": "string"
-                    },
-                    "message_ids": {
-                      "description": "Its messages' IDs.",
-                      "items": {
-                        "description": "An entry from the response.",
-                        "properties": {
-                          "gmail_message_id": {
-                            "description": "The message's Gmail ID, as the shared mailbox sees it.",
-                            "type": "string"
-                          },
-                          "hiver_message_id": {
-                            "description": "The message's Hiver ID.",
-                            "type": "integer"
-                          }
-                        },
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
-                    "private_permalink": {
-                      "description": "A link for teammates.",
-                      "type": "string"
-                    },
-                    "public_permalink": {
-                      "description": "A shareable link.",
-                      "type": "string"
-                    },
-                    "status": {
-                      "description": "Its status, such as open.",
-                      "type": "string"
-                    },
-                    "tag_ids": {
-                      "description": "The IDs of its tags.",
-                      "items": {
-                        "description": "A tag ID.",
-                        "type": "string"
-                      },
-                      "type": "array"
+                    "hiver_message_id": {
+                      "description": "The message's Hiver ID",
+                      "nullable": true,
+                      "type": "number"
                     }
                   },
                   "type": "object"
                 },
+                "nullable": true,
+                "type": "array"
+              },
+              "private_permalink": {
+                "description": "A link to it for teammates",
+                "nullable": true,
+                "type": "string"
+              },
+              "public_permalink": {
+                "description": "A link to it anyone can open",
+                "nullable": true,
+                "type": "string"
+              },
+              "status": {
+                "description": "Its status: open, pending or closed",
+                "nullable": true,
+                "type": "string"
+              },
+              "tag_ids": {
+                "description": "The IDs of its tags",
+                "items": {
+                  "description": "One value",
+                  "type": "string"
+                },
+                "nullable": true,
                 "type": "array"
               }
             },
@@ -721,35 +718,33 @@
       ]
     },
     "get_inbox": {
-      "description": "Get a shared inbox's details.",
+      "description": "Get a shared inbox: its name, email address, channel and the mailbox emails come in through.",
       "display_name": "Get inbox",
-      "display_str_template": "Get inbox {inbox_id}.",
+      "display_str_template": "Get Hiver inbox {inbox_id}.",
       "handler": "actions.get_inbox",
       "id": "hiver_get_inbox",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "data": {
-            "channel_type": "email",
-            "created_at": 1709036168,
-            "display_name": "Customer Support",
-            "email": "info@example.com",
-            "id": "101",
-            "inbox_type": "user",
-            "is_authorised": true,
-            "source_user": {
-              "email": "source@example.com",
-              "id": "12323"
-            },
-            "updated_at": 1709036168
-          }
+        "inbox": {
+          "channel_type": "email",
+          "created_at": 1709036168,
+          "display_name": "Customer Support",
+          "email": "support@example.com",
+          "id": "101",
+          "inbox_type": "user",
+          "is_authorised": true,
+          "source_user": {
+            "email": "support@example.com",
+            "id": "12323"
+          },
+          "updated_at": 1709036168
         }
       },
       "name": "get_inbox",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox. Pick one, or give its ID from an earlier step.",
           "display_name": "Inbox",
           "dynamic_source": "inboxes",
           "dynamic_source_allows_custom": true,
@@ -759,63 +754,70 @@
         }
       ],
       "path": "/actions/library/hiver/get-inbox",
-      "result_str_template": "Get inbox completed.",
+      "result_str_template": "Inbox retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Hiver.",
+          "inbox": {
+            "additionalProperties": true,
+            "description": "The inbox",
             "properties": {
-              "data": {
-                "description": "Data.",
+              "channel_type": {
+                "description": "Its channel: email, chat, whatsapp or voice",
+                "nullable": true,
+                "type": "string"
+              },
+              "created_at": {
+                "description": "When it was created, in Unix seconds",
+                "nullable": true,
+                "type": "number"
+              },
+              "display_name": {
+                "description": "The inbox's name",
+                "nullable": true,
+                "type": "string"
+              },
+              "email": {
+                "description": "The inbox's email address",
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "description": "The inbox's ID",
+                "nullable": true,
+                "type": "string"
+              },
+              "inbox_type": {
+                "description": "How its mailbox is connected: user or group",
+                "nullable": true,
+                "type": "string"
+              },
+              "is_authorised": {
+                "description": "True while Hiver can reach the mailbox; false when access must be given again",
+                "nullable": true,
+                "type": "boolean"
+              },
+              "source_user": {
+                "additionalProperties": true,
+                "description": "The mailbox emails come in through",
+                "nullable": true,
                 "properties": {
-                  "channel_type": {
-                    "description": "Its channel, such as email.",
-                    "type": "string"
-                  },
-                  "created_at": {
-                    "description": "When it was created, as a Unix timestamp.",
-                    "type": "integer"
-                  },
-                  "display_name": {
-                    "description": "Its name.",
-                    "type": "string"
-                  },
                   "email": {
-                    "description": "Its email address.",
+                    "description": "Their email address",
+                    "nullable": true,
                     "type": "string"
                   },
                   "id": {
-                    "description": "The inbox's ID.",
+                    "description": "Their user ID",
+                    "nullable": true,
                     "type": "string"
-                  },
-                  "inbox_type": {
-                    "description": "How it is connected.",
-                    "type": "string"
-                  },
-                  "is_authorised": {
-                    "description": "Whether Hiver can still reach the mailbox. When off, access needs to be given again.",
-                    "type": "boolean"
-                  },
-                  "source_user": {
-                    "description": "The mailbox emails come in through.",
-                    "properties": {
-                      "email": {
-                        "description": "Its email address.",
-                        "type": "string"
-                      },
-                      "id": {
-                        "description": "Its user ID.",
-                        "type": "string"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "updated_at": {
-                    "description": "When it was last changed, as a Unix timestamp.",
-                    "type": "integer"
                   }
                 },
                 "type": "object"
+              },
+              "updated_at": {
+                "description": "When it last changed, in Unix seconds",
+                "nullable": true,
+                "type": "number"
               }
             },
             "type": "object"
@@ -828,42 +830,36 @@
       ]
     },
     "list_conversations": {
-      "description": "List one page of the conversations in a shared inbox.",
+      "description": "List the conversations in a shared inbox, with each one's status, assignee, tags and links. Gets one page.",
       "display_name": "List conversations",
-      "display_str_template": "List conversations.",
+      "display_str_template": "List the conversations in Hiver inbox {inbox_id}.",
       "handler": "actions.list_conversations",
       "id": "hiver_list_conversations",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "data": {
-            "pagination": {
-              "next_page": "Gygskjhgkjythjjhkgjhgsdf="
+        "conversations": [
+          {
+            "assignee": {
+              "assignee_id": 1028399,
+              "assignee_type": "user"
             },
-            "results": [
-              {
-                "assignee": {
-                  "assignee_id": 1028399,
-                  "assignee_type": "user"
-                },
-                "gmail_thread_id": "19cfee91188070f8",
-                "id": 538706170,
-                "private_permalink": "https://v2.hiverhq.com/permalinks/pvt/201c00fa",
-                "public_permalink": "https://v2.hiverhq.com/permalinks/pub/42a83f80581842e683c0f827",
-                "status": "open",
-                "tag_ids": [
-                  "56789"
-                ]
-              }
+            "gmail_thread_id": "19cfee91188070f8",
+            "id": 538706170,
+            "private_permalink": "https://v2.hiverhq.com/permalinks/pvt/201c00fa",
+            "public_permalink": "https://v2.hiverhq.com/permalinks/pub/42a83f80581842e6",
+            "status": "open",
+            "tag_ids": [
+              "56789"
             ]
           }
-        }
+        ],
+        "next_page": "eyJjdXJzb3IiOiAiMTAwIn0="
       },
       "name": "list_conversations",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox. Pick one, or give its ID from an earlier step.",
           "display_name": "Inbox",
           "dynamic_source": "inboxes",
           "dynamic_source_allows_custom": true,
@@ -872,7 +868,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "How many a page holds, from 10 to 100. Hiver uses 10 when empty.",
+          "description": "How many to return, from 10 to 100. Hiver returns 10 when blank.",
           "display_name": "Page size",
           "maximum": 100,
           "minimum": 10,
@@ -881,7 +877,7 @@
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "The next_page value from the page before, to read the page after it.",
+          "description": "The 'next_page' of an earlier page, to get the page after it.",
           "display_name": "Next page",
           "name": "next_page",
           "required": false,
@@ -889,82 +885,74 @@
         }
       ],
       "path": "/actions/library/hiver/list-conversations",
-      "result_str_template": "List conversations completed.",
+      "result_str_template": "Conversations retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Hiver.",
-            "properties": {
-              "data": {
-                "description": "The results.",
-                "properties": {
-                  "pagination": {
-                    "description": "Paging.",
-                    "properties": {
-                      "next_page": {
-                        "description": "The value to read the next page with; empty on the last page.",
-                        "type": "string"
-                      }
+          "conversations": {
+            "description": "The conversations",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "assignee": {
+                  "additionalProperties": true,
+                  "description": "Who it is assigned to",
+                  "nullable": true,
+                  "properties": {
+                    "assignee_id": {
+                      "description": "The assignee's user ID",
+                      "nullable": true,
+                      "type": "number"
                     },
-                    "type": "object"
+                    "assignee_type": {
+                      "description": "What it is assigned to, such as user",
+                      "nullable": true,
+                      "type": "string"
+                    }
                   },
-                  "results": {
-                    "description": "The conversations.",
-                    "items": {
-                      "description": "An entry from the response.",
-                      "properties": {
-                        "assignee": {
-                          "description": "Who it is assigned to.",
-                          "properties": {
-                            "assignee_id": {
-                              "description": "The assignee's ID.",
-                              "type": "integer"
-                            },
-                            "assignee_type": {
-                              "description": "What it is assigned to, such as user.",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "gmail_thread_id": {
-                          "description": "Its Gmail thread ID, as the shared mailbox sees it.",
-                          "type": "string"
-                        },
-                        "id": {
-                          "description": "The conversation's Hiver ID.",
-                          "type": "integer"
-                        },
-                        "private_permalink": {
-                          "description": "A link for teammates.",
-                          "type": "string"
-                        },
-                        "public_permalink": {
-                          "description": "A shareable link.",
-                          "type": "string"
-                        },
-                        "status": {
-                          "description": "Its status, such as open.",
-                          "type": "string"
-                        },
-                        "tag_ids": {
-                          "description": "The IDs of its tags.",
-                          "items": {
-                            "description": "A tag ID.",
-                            "type": "string"
-                          },
-                          "type": "array"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
+                  "type": "object"
                 },
-                "type": "object"
-              }
+                "gmail_thread_id": {
+                  "description": "Its Gmail thread ID, as the shared mailbox sees it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The conversation's Hiver ID",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "private_permalink": {
+                  "description": "A link to it for teammates",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "public_permalink": {
+                  "description": "A link to it anyone can open",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "status": {
+                  "description": "Its status: open, pending or closed",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "tag_ids": {
+                  "description": "The IDs of its tags",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
+              },
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
+          },
+          "next_page": {
+            "description": "Give this as 'Next page' to get the next page; empty on the last",
+            "type": "string"
           }
         },
         "type": "object"
@@ -974,36 +962,30 @@
       ]
     },
     "list_inbox_users": {
-      "description": "List one page of the teammates in a shared inbox.",
+      "description": "List the teammates in a shared inbox, with their email addresses. Gets one page.",
       "display_name": "List inbox users",
-      "display_str_template": "List inbox users.",
+      "display_str_template": "List the teammates in Hiver inbox {inbox_id}.",
       "handler": "actions.list_inbox_users",
       "id": "hiver_list_inbox_users",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "data": {
-            "pagination": {
-              "next_page": "Gygskjhgkjythjjhkgjhgsdf="
-            },
-            "results": [
-              {
-                "email": "p.buffay@example.com",
-                "first_name": "Phoebe",
-                "id": "456342",
-                "is_joined": true,
-                "last_name": "Buffay",
-                "phone_number": "+19876543444"
-              }
-            ]
+        "next_page": "eyJjdXJzb3IiOiAiMTAwIn0=",
+        "users": [
+          {
+            "email": "phoebe@example.com",
+            "first_name": "Phoebe",
+            "id": "456342",
+            "is_joined": true,
+            "last_name": "Buffay",
+            "phone_number": "+19876543444"
           }
-        }
+        ]
       },
       "name": "list_inbox_users",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox. Pick one, or give its ID from an earlier step.",
           "display_name": "Inbox",
           "dynamic_source": "inboxes",
           "dynamic_source_allows_custom": true,
@@ -1012,7 +994,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "How many a page holds, from 10 to 100. Hiver uses 10 when empty.",
+          "description": "How many to return, from 10 to 100. Hiver returns 10 when blank.",
           "display_name": "Page size",
           "maximum": 100,
           "minimum": 10,
@@ -1021,7 +1003,7 @@
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "The next_page value from the page before, to read the page after it.",
+          "description": "The 'next_page' of an earlier page, to get the page after it.",
           "display_name": "Next page",
           "name": "next_page",
           "required": false,
@@ -1029,64 +1011,52 @@
         }
       ],
       "path": "/actions/library/hiver/list-inbox-users",
-      "result_str_template": "List inbox users completed.",
+      "result_str_template": "Teammates retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Hiver.",
-            "properties": {
-              "data": {
-                "description": "The results.",
-                "properties": {
-                  "pagination": {
-                    "description": "Paging.",
-                    "properties": {
-                      "next_page": {
-                        "description": "The value to read the next page with; empty on the last page.",
-                        "type": "string"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "results": {
-                    "description": "The teammates.",
-                    "items": {
-                      "description": "An entry from the response.",
-                      "properties": {
-                        "email": {
-                          "description": "Their email address.",
-                          "type": "string"
-                        },
-                        "first_name": {
-                          "description": "Their first name.",
-                          "type": "string"
-                        },
-                        "id": {
-                          "description": "The user's ID.",
-                          "type": "string"
-                        },
-                        "is_joined": {
-                          "description": "Whether they have joined the inbox.",
-                          "type": "boolean"
-                        },
-                        "last_name": {
-                          "description": "Their last name.",
-                          "type": "string"
-                        },
-                        "phone_number": {
-                          "description": "Their phone number.",
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
+          "next_page": {
+            "description": "Give this as 'Next page' to get the next page; empty on the last",
+            "type": "string"
+          },
+          "users": {
+            "description": "The teammates",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "email": {
+                  "description": "Their email address",
+                  "nullable": true,
+                  "type": "string"
                 },
-                "type": "object"
-              }
+                "first_name": {
+                  "description": "Their first name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The teammate's user ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "is_joined": {
+                  "description": "True once they have joined the inbox",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "last_name": {
+                  "description": "Their last name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "phone_number": {
+                  "description": "Their phone number",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
           }
         },
         "type": "object"
@@ -1096,42 +1066,36 @@
       ]
     },
     "list_inboxes": {
-      "description": "List one page of your Hiver shared inboxes.",
+      "description": "List your Hiver shared inboxes, with each one's email address and whether Hiver can still reach its mailbox. Gets one page.",
       "display_name": "List inboxes",
-      "display_str_template": "List inboxes.",
+      "display_str_template": "List Hiver inboxes.",
       "handler": "actions.list_inboxes",
       "id": "hiver_list_inboxes",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "data": {
-            "pagination": {
-              "next_page": "Gygskjhgkjythjjhkgjhgsdf="
+        "inboxes": [
+          {
+            "channel_type": "email",
+            "created_at": 1709036168,
+            "display_name": "Customer Support",
+            "email": "support@example.com",
+            "id": "101",
+            "inbox_type": "user",
+            "is_authorised": true,
+            "source_user": {
+              "email": "support@example.com",
+              "id": "12323"
             },
-            "results": [
-              {
-                "channel_type": "email",
-                "created_at": 1709036168,
-                "display_name": "Customer Support",
-                "email": "info@example.com",
-                "id": "101",
-                "inbox_type": "user",
-                "is_authorised": true,
-                "source_user": {
-                  "email": "source@example.com",
-                  "id": "12323"
-                },
-                "updated_at": 1709036168
-              }
-            ]
+            "updated_at": 1709036168
           }
-        }
+        ],
+        "next_page": ""
       },
       "name": "list_inboxes",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "How many a page holds, from 10 to 100. Hiver uses 10 when empty.",
+          "description": "How many to return, from 10 to 100. Hiver returns 10 when blank.",
           "display_name": "Page size",
           "maximum": 100,
           "minimum": 10,
@@ -1140,7 +1104,7 @@
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "The next_page value from the page before, to read the page after it.",
+          "description": "The 'next_page' of an earlier page, to get the page after it.",
           "display_name": "Next page",
           "name": "next_page",
           "required": false,
@@ -1148,86 +1112,80 @@
         }
       ],
       "path": "/actions/library/hiver/list-inboxes",
-      "result_str_template": "List inboxes completed.",
+      "result_str_template": "Inboxes retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Hiver.",
-            "properties": {
-              "data": {
-                "description": "The results.",
-                "properties": {
-                  "pagination": {
-                    "description": "Paging.",
-                    "properties": {
-                      "next_page": {
-                        "description": "The value to read the next page with; empty on the last page.",
-                        "type": "string"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "results": {
-                    "description": "The inboxes.",
-                    "items": {
-                      "description": "An entry from the response.",
-                      "properties": {
-                        "channel_type": {
-                          "description": "Its channel, such as email.",
-                          "type": "string"
-                        },
-                        "created_at": {
-                          "description": "When it was created, as a Unix timestamp.",
-                          "type": "integer"
-                        },
-                        "display_name": {
-                          "description": "Its name.",
-                          "type": "string"
-                        },
-                        "email": {
-                          "description": "Its email address.",
-                          "type": "string"
-                        },
-                        "id": {
-                          "description": "The inbox's ID.",
-                          "type": "string"
-                        },
-                        "inbox_type": {
-                          "description": "How it is connected.",
-                          "type": "string"
-                        },
-                        "is_authorised": {
-                          "description": "Whether Hiver can still reach the mailbox. When off, access needs to be given again.",
-                          "type": "boolean"
-                        },
-                        "source_user": {
-                          "description": "The mailbox emails come in through.",
-                          "properties": {
-                            "email": {
-                              "description": "Its email address.",
-                              "type": "string"
-                            },
-                            "id": {
-                              "description": "Its user ID.",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "updated_at": {
-                          "description": "When it was last changed, as a Unix timestamp.",
-                          "type": "integer"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
+          "inboxes": {
+            "description": "The inboxes",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "channel_type": {
+                  "description": "Its channel: email, chat, whatsapp or voice",
+                  "nullable": true,
+                  "type": "string"
                 },
-                "type": "object"
-              }
+                "created_at": {
+                  "description": "When it was created, in Unix seconds",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "display_name": {
+                  "description": "The inbox's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "email": {
+                  "description": "The inbox's email address",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The inbox's ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "inbox_type": {
+                  "description": "How its mailbox is connected: user or group",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "is_authorised": {
+                  "description": "True while Hiver can reach the mailbox; false when access must be given again",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "source_user": {
+                  "additionalProperties": true,
+                  "description": "The mailbox emails come in through",
+                  "nullable": true,
+                  "properties": {
+                    "email": {
+                      "description": "Their email address",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "Their user ID",
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "updated_at": {
+                  "description": "When it last changed, in Unix seconds",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
+          },
+          "next_page": {
+            "description": "Give this as 'Next page' to get the next page; empty on the last",
+            "type": "string"
           }
         },
         "type": "object"
@@ -1237,35 +1195,29 @@
       ]
     },
     "list_tags": {
-      "description": "List one page of a shared inbox's tags.",
+      "description": "List a shared inbox's tags. Gets one page.",
       "display_name": "List tags",
-      "display_str_template": "List tags.",
+      "display_str_template": "List the tags of Hiver inbox {inbox_id}.",
       "handler": "actions.list_tags",
       "id": "hiver_list_tags",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "data": {
-            "pagination": {
-              "next_page": "Gygskjhgkjythjjhkgjhgsdf="
-            },
-            "results": [
-              {
-                "color_code": "#ce93d8",
-                "created_at": 1708945347,
-                "id": "56789",
-                "name": "Priority",
-                "type": "user"
-              }
-            ]
+        "next_page": "",
+        "tags": [
+          {
+            "color_code": "#ce93d8",
+            "created_at": 1708945347,
+            "id": "56789",
+            "name": "Priority",
+            "type": "user"
           }
-        }
+        ]
       },
       "name": "list_tags",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox. Pick one, or give its ID from an earlier step.",
           "display_name": "Inbox",
           "dynamic_source": "inboxes",
           "dynamic_source_allows_custom": true,
@@ -1274,7 +1226,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "How many a page holds, from 10 to 100. Hiver uses 10 when empty.",
+          "description": "How many to return, from 10 to 100. Hiver returns 10 when blank.",
           "display_name": "Page size",
           "maximum": 100,
           "minimum": 10,
@@ -1283,7 +1235,7 @@
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "The next_page value from the page before, to read the page after it.",
+          "description": "The 'next_page' of an earlier page, to get the page after it.",
           "display_name": "Next page",
           "name": "next_page",
           "required": false,
@@ -1291,60 +1243,47 @@
         }
       ],
       "path": "/actions/library/hiver/list-tags",
-      "result_str_template": "List tags completed.",
+      "result_str_template": "Tags retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Hiver.",
-            "properties": {
-              "data": {
-                "description": "The results.",
-                "properties": {
-                  "pagination": {
-                    "description": "Paging.",
-                    "properties": {
-                      "next_page": {
-                        "description": "The value to read the next page with; empty on the last page.",
-                        "type": "string"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "results": {
-                    "description": "The tags.",
-                    "items": {
-                      "description": "An entry from the response.",
-                      "properties": {
-                        "color_code": {
-                          "description": "Its colour.",
-                          "type": "string"
-                        },
-                        "created_at": {
-                          "description": "When it was created, as a Unix timestamp.",
-                          "type": "integer"
-                        },
-                        "id": {
-                          "description": "The tag's ID.",
-                          "type": "string"
-                        },
-                        "name": {
-                          "description": "Its name.",
-                          "type": "string"
-                        },
-                        "type": {
-                          "description": "Its type.",
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
+          "next_page": {
+            "description": "Give this as 'Next page' to get the next page; empty on the last",
+            "type": "string"
+          },
+          "tags": {
+            "description": "The tags",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "color_code": {
+                  "description": "Its colour, such as #ce93d8",
+                  "nullable": true,
+                  "type": "string"
                 },
-                "type": "object"
-              }
+                "created_at": {
+                  "description": "When it was created, in Unix seconds",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "id": {
+                  "description": "The tag's ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The tag's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "type": {
+                  "description": "Its type, such as user",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
           }
         },
         "type": "object"
@@ -1354,20 +1293,27 @@
       ]
     },
     "update_conversation": {
-      "description": "Change a conversation's status or assignee.",
+      "description": "Change a conversation's status, assign it to a teammate, or add and remove tags. Fields left blank stay as they are.",
       "display_name": "Update conversation",
-      "display_str_template": "Update conversation.",
+      "display_str_template": "Update Hiver conversation {conversation_id}.",
       "handler": "actions.update_conversation",
       "id": "hiver_update_conversation",
       "method": "POST",
       "mock_response": {
-        "data": {}
+        "assignee_email": "phoebe@example.com",
+        "conversation_id": "538706170",
+        "status": "closed",
+        "tags_applied": [
+          "56789"
+        ],
+        "tags_removed": [],
+        "updated": true
       },
       "name": "update_conversation",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox. Pick one, or give its ID from an earlier step.",
           "display_name": "Inbox",
           "dynamic_source": "inboxes",
           "dynamic_source_allows_custom": true,
@@ -1376,17 +1322,10 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "The conversation's Hiver ID, or its Gmail thread ID.",
+          "description": "The conversation's Hiver ID (from a trigger or 'List conversations'), or its Gmail thread ID.",
           "display_name": "Conversation",
           "name": "conversation_id",
           "required": true,
-          "type": "ParameterType.STRING"
-        },
-        {
-          "description": "Only when the conversation is a Gmail thread ID from one teammate's own mailbox: that teammate's email.",
-          "display_name": "Gmail thread owner",
-          "name": "user_email",
-          "required": false,
           "type": "ParameterType.STRING"
         },
         {
@@ -1411,20 +1350,86 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "The email address of the teammate to assign it to.",
+          "description": "The teammate to assign it to. Pick one, or give their email.",
           "display_name": "Assignee",
+          "dynamic_source": "teammates",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "inbox_id"
+          ],
           "name": "assignee_email",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Tags of the inbox to add to the conversation.",
+          "display_name": "Tags to add",
+          "dynamic_source": "tags",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "inbox_id"
+          ],
+          "multi_select": true,
+          "name": "tags_to_apply",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Tags of the inbox to take off the conversation.",
+          "display_name": "Tags to remove",
+          "dynamic_source": "tags",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "inbox_id"
+          ],
+          "multi_select": true,
+          "name": "tags_to_remove",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Only when the conversation is a Gmail thread ID from one teammate's own mailbox: that teammate's email address.",
+          "display_name": "Gmail thread owner",
+          "name": "user_email",
           "required": false,
           "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/hiver/update-conversation",
-      "result_str_template": "Update conversation completed.",
+      "result_str_template": "Conversation updated.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "Empty: Hiver answers with no content.",
-            "type": "object"
+          "assignee_email": {
+            "description": "The teammate assigned; empty if unchanged",
+            "type": "string"
+          },
+          "conversation_id": {
+            "description": "The conversation's ID",
+            "type": "string"
+          },
+          "status": {
+            "description": "The status set; empty if unchanged",
+            "type": "string"
+          },
+          "tags_applied": {
+            "description": "The IDs of the tags added",
+            "items": {
+              "description": "One value",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tags_removed": {
+            "description": "The IDs of the tags removed",
+            "items": {
+              "description": "One value",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updated": {
+            "description": "True once Hiver accepted it",
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -1438,22 +1443,167 @@
     "Help Desk",
     "Email"
   ],
-  "description": "Work with your Hiver shared inboxes: read and update conversations, add notes and shared drafts, and manage tags.",
+  "description": "Work with your Hiver shared inboxes in Gmail: read conversations, change their status, assignee and tags, add notes and shared drafts, and start workflows when a conversation arrives, changes or is tagged.",
   "display_name": "Hiver",
   "id": "hiver",
   "logo": "https://www.lodol.com/app-icons/hiver-icon.svg",
   "triggers": {
-    "hiver_new_conversation_trigger": {
-      "description": "Runs for each new conversation in Hiver. Ones already there when the workflow is turned on don't start it. It can watch up to 4,000. How often it checks follows your workspace plan.",
-      "display_name": "New conversation",
-      "id": "hiver_new_conversation_trigger",
+    "hiver_conversation_assigned_trigger": {
+      "description": "Runs each time a conversation in a Hiver shared inbox is assigned or reassigned, or only when it is assigned to the teammate you pick.",
+      "display_name": "Conversation assigned",
+      "id": "hiver_conversation_assigned_trigger",
       "output": {
-        "record": "object with the fields id, assignee.assignee_type, assignee.assignee_id, status, tag_ids, gmail_thread_id, private_permalink, public_permalink"
+        "assignee_id": "The user ID of the teammate it is assigned to; empty if none",
+        "assignee_type": "What it is assigned to, such as user",
+        "conversation": "Everything Hiver says about the conversation",
+        "conversation_id": "The conversation's Hiver ID, for the conversation actions",
+        "gmail_thread_id": "Its Gmail thread ID, as the shared mailbox sees it",
+        "inbox_id": "The ID of the inbox it is in",
+        "private_permalink": "A link to it for teammates",
+        "public_permalink": "A link to it anyone can open",
+        "status": "Its status: open, pending or closed",
+        "tag_ids": "The IDs of its tags"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox to watch.",
+          "display_name": "Inbox",
+          "name": "inbox_id",
+          "required": true
+        },
+        {
+          "arg_index": 1,
+          "description": "Only conversations assigned to this teammate. Leave blank for anyone.",
+          "display_name": "Teammate",
+          "name": "assignee_id",
+          "required": false
+        }
+      ]
+    },
+    "hiver_conversation_status_changed_trigger": {
+      "description": "Runs each time a conversation in a Hiver shared inbox becomes open, pending or closed, or only the status you pick (say, Closed). A new conversation counts too.",
+      "display_name": "Conversation status changed",
+      "id": "hiver_conversation_status_changed_trigger",
+      "output": {
+        "assignee_id": "The user ID of the teammate it is assigned to; empty if none",
+        "assignee_type": "What it is assigned to, such as user",
+        "conversation": "Everything Hiver says about the conversation",
+        "conversation_id": "The conversation's Hiver ID, for the conversation actions",
+        "gmail_thread_id": "Its Gmail thread ID, as the shared mailbox sees it",
+        "inbox_id": "The ID of the inbox it is in",
+        "private_permalink": "A link to it for teammates",
+        "public_permalink": "A link to it anyone can open",
+        "status": "Its status: open, pending or closed",
+        "tag_ids": "The IDs of its tags"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The shared inbox to watch.",
+          "display_name": "Inbox",
+          "name": "inbox_id",
+          "required": true
+        },
+        {
+          "arg_index": 1,
+          "description": "Only when a conversation becomes this status: open, pending or closed. Leave blank for every status.",
+          "display_name": "Status",
+          "name": "status",
+          "required": false
+        }
+      ]
+    },
+    "hiver_conversation_tagged_trigger": {
+      "description": "Runs each time a tag you pick is added to a conversation in a Hiver shared inbox.",
+      "display_name": "Conversation tagged",
+      "id": "hiver_conversation_tagged_trigger",
+      "output": {
+        "assignee_id": "The user ID of the teammate it is assigned to; empty if none",
+        "assignee_type": "What it is assigned to, such as user",
+        "conversation": "Everything Hiver says about the conversation",
+        "conversation_id": "The conversation's Hiver ID, for the conversation actions",
+        "gmail_thread_id": "Its Gmail thread ID, as the shared mailbox sees it",
+        "inbox_id": "The ID of the inbox it is in",
+        "private_permalink": "A link to it for teammates",
+        "public_permalink": "A link to it anyone can open",
+        "status": "Its status: open, pending or closed",
+        "tag_ids": "The IDs of its tags"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The shared inbox to watch.",
+          "display_name": "Inbox",
+          "name": "inbox_id",
+          "required": true
+        },
+        {
+          "arg_index": 1,
+          "description": "The tag to watch for.",
+          "display_name": "Tag",
+          "name": "tag_id",
+          "required": true
+        }
+      ]
+    },
+    "hiver_new_conversation_trigger": {
+      "description": "Runs once for each new conversation in a Hiver shared inbox, and gives you its status, assignee, tags and links. Conversations already there when the workflow is turned on don't start it.",
+      "display_name": "New conversation",
+      "id": "hiver_new_conversation_trigger",
+      "output": {
+        "assignee_id": "The user ID of the teammate it is assigned to; empty if none",
+        "assignee_type": "What it is assigned to, such as user",
+        "conversation": "Everything Hiver says about the conversation",
+        "conversation_id": "The conversation's Hiver ID, for the conversation actions",
+        "gmail_thread_id": "Its Gmail thread ID, as the shared mailbox sees it",
+        "inbox_id": "The ID of the inbox it is in",
+        "private_permalink": "A link to it for teammates",
+        "public_permalink": "A link to it anyone can open",
+        "status": "Its status: open, pending or closed",
+        "tag_ids": "The IDs of its tags"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The shared inbox to watch.",
+          "display_name": "Inbox",
+          "name": "inbox_id",
+          "required": true
+        }
+      ]
+    },
+    "hiver_new_inbox_trigger": {
+      "description": "Runs once for each shared inbox added to your Hiver account, and gives you its name and email address.",
+      "display_name": "New inbox",
+      "id": "hiver_new_inbox_trigger",
+      "output": {
+        "channel_type": "Its channel, such as email",
+        "created_at": "When it was created, in Unix seconds",
+        "display_name": "The inbox's name",
+        "email": "Its email address",
+        "inbox": "Everything Hiver says about the inbox",
+        "inbox_id": "The inbox's ID, for the other Hiver steps"
+      },
+      "parameters": []
+    },
+    "hiver_new_inbox_user_trigger": {
+      "description": "Runs once for each teammate added to a Hiver shared inbox, and gives you their name and email address.",
+      "display_name": "New teammate in an inbox",
+      "id": "hiver_new_inbox_user_trigger",
+      "output": {
+        "email": "Their email address, for assigning conversations",
+        "first_name": "Their first name",
+        "inbox_id": "The ID of the inbox they were added to",
+        "is_joined": "True once they have joined the inbox",
+        "last_name": "Their last name",
+        "user": "Everything Hiver says about the teammate",
+        "user_id": "The teammate's user ID"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The shared inbox to watch.",
           "display_name": "Inbox",
           "name": "inbox_id",
           "required": true
@@ -1461,16 +1611,25 @@
       ]
     },
     "hiver_new_or_updated_conversation_trigger": {
-      "description": "Runs for each conversation added or changed in Hiver. Ones already there when the workflow is turned on start it only when they change. It can watch up to 4,000. How often it checks follows your workspace plan.",
+      "description": "Runs for each new conversation in a Hiver shared inbox, and again each time a conversation's status, assignee or tags change.",
       "display_name": "New or updated conversation",
       "id": "hiver_new_or_updated_conversation_trigger",
       "output": {
-        "record": "object with the fields id, assignee.assignee_type, assignee.assignee_id, status, tag_ids, gmail_thread_id, private_permalink, public_permalink"
+        "assignee_id": "The user ID of the teammate it is assigned to; empty if none",
+        "assignee_type": "What it is assigned to, such as user",
+        "conversation": "Everything Hiver says about the conversation",
+        "conversation_id": "The conversation's Hiver ID, for the conversation actions",
+        "gmail_thread_id": "Its Gmail thread ID, as the shared mailbox sees it",
+        "inbox_id": "The ID of the inbox it is in",
+        "private_permalink": "A link to it for teammates",
+        "public_permalink": "A link to it anyone can open",
+        "status": "Its status: open, pending or closed",
+        "tag_ids": "The IDs of its tags"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox to watch.",
           "display_name": "Inbox",
           "name": "inbox_id",
           "required": true
@@ -1478,16 +1637,22 @@
       ]
     },
     "hiver_new_tag_trigger": {
-      "description": "Runs for each new tag in Hiver. Ones already there when the workflow is turned on don't start it. It can watch up to 4,000. How often it checks follows your workspace plan.",
+      "description": "Runs once for each tag added to a Hiver shared inbox, and gives you its name and colour.",
       "display_name": "New tag",
       "id": "hiver_new_tag_trigger",
       "output": {
-        "record": "object with the fields id, name, color_code, type, created_at"
+        "color_code": "Its colour, such as #ce93d8",
+        "created_at": "When it was created, in Unix seconds",
+        "inbox_id": "The ID of the inbox it belongs to",
+        "name": "The tag's name",
+        "tag": "Everything Hiver says about the tag",
+        "tag_id": "The tag's ID",
+        "type": "Its type, such as user"
       },
       "parameters": [
         {
           "arg_index": 0,
-          "description": "The shared inbox. Pick one, or use an ID from List inboxes.",
+          "description": "The shared inbox to watch.",
           "display_name": "Inbox",
           "name": "inbox_id",
           "required": true
