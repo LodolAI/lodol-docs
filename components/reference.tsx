@@ -5,14 +5,29 @@ import { ChevronRight } from 'lucide-react';
 // pages: a list of fields (an action's inputs or outputs, an endpoint's
 // parameters), and an example tucked away until it's wanted.
 
-/** Text with `code` spans, shown with the spans as code. */
+/**
+ * A `code` span, or a Markdown link to a web or email address. Links
+ * relative to an app's own docs site are reduced to their words before a
+ * page is written (scripts/render-actions-docs.py), so any left lead out.
+ */
+const SPAN_OR_LINK =
+  /(`+)([\s\S]*?[^`])\1(?!`)|(?<![!\\])\[([^\]\n]*)\]\(((?:https?:|mailto:)[^()\s]*)(?:\s+"[^"\n]*")?\)/gi;
+
+/** Text with `code` spans and [links](https://…), shown as code and links. */
 function WithCode({ text }: { text: string }) {
   const parts: ReactNode[] = [];
-  const span = /(`+)([\s\S]*?[^`])\1(?!`)/g;
   let last = 0;
-  for (const match of text.matchAll(span)) {
+  for (const match of text.matchAll(SPAN_OR_LINK)) {
     if (match.index > last) parts.push(text.slice(last, match.index));
-    parts.push(<code key={match.index}>{match[2].trim() || match[2]}</code>);
+    if (match[1]) {
+      parts.push(<code key={match.index}>{match[2].trim() || match[2]}</code>);
+    } else {
+      parts.push(
+        <a key={match.index} href={match[4]}>
+          <WithCode text={match[3] || match[4]} />
+        </a>,
+      );
+    }
     last = match.index + match[0].length;
   }
   if (last < text.length) parts.push(text.slice(last));
@@ -31,7 +46,11 @@ export function Fields({ title, description, children }: FieldsProps) {
   return (
     <section aria-label={title} className="not-prose lf">
       <h3 className="lf-title">{title}</h3>
-      {description && <p className="lf-note">{description}</p>}
+      {description && (
+        <p className="lf-note">
+          <WithCode text={description} />
+        </p>
+      )}
       {!empty && (
         <dl className="lf-list">{children}</dl>
       )}
@@ -47,7 +66,7 @@ interface FieldProps {
   id: string;
   type?: string;
   required?: boolean;
-  /** What the field is for; `code` spans are shown as code. */
+  /** What the field is for; `code` spans and links are shown as such. */
   description?: string;
   /** Choices, range and default, with values written as `code`. */
   facts?: string;

@@ -631,7 +631,7 @@ def _input_info(param: dict, siblings: dict[str, dict] | None = None) -> FieldIn
         name=_one_line(param.get("display_name")) or name,
         type=_type_label(param.get("type", "ParameterType.STRING")),
         required=bool(param.get("required")),
-        description=_one_line(param.get("description")),
+        description=_without_relative_links(_one_line(param.get("description"))),
         facts=" ".join(
             f for f in (_shown_when(param, siblings or {}), _parameter_facts(param)) if f
         ),
@@ -642,7 +642,7 @@ def _output_info(key: str, schema: dict) -> FieldInfo:
     return FieldInfo(
         id=key,
         type=_type_label(schema.get("type")),
-        description=_one_line(schema.get("description")),
+        description=_without_relative_links(_one_line(schema.get("description"))),
     )
 
 
@@ -652,7 +652,7 @@ def _filter_info(param: dict) -> FieldInfo:
     return FieldInfo(
         id=_one_line(param.get("name")),
         required=bool(param.get("required")),
-        description=_one_line(param.get("description")),
+        description=_without_relative_links(_one_line(param.get("description"))),
     )
 
 
@@ -663,7 +663,7 @@ def _event_info(key: str, value: Any) -> FieldInfo:
     if isinstance(value, str) and value.strip().lower() in TYPE_LABELS:
         info.type = _type_label(value.strip().lower())
     elif isinstance(value, str) and value.strip():
-        info.description = _one_line(value)
+        info.description = _without_relative_links(_one_line(value))
     return info
 
 
@@ -756,7 +756,7 @@ def generate_action_section(
     returns = action.get("returns", {})
     returns = returns if isinstance(returns, dict) else {}
     summary = returns.get("description")
-    summary = _one_line(summary) if isinstance(summary, str) else ""
+    summary = _without_relative_links(_one_line(summary)) if isinstance(summary, str) else ""
     no_output = mock is None and returns.get("type") == "null"
     props = returns.get("properties") if returns.get("type") == "object" else None
     outputs = [

@@ -52,6 +52,33 @@ describe('Field', () => {
     );
   });
 
+  it('shows links to web addresses in its description as links', () => {
+    const { container } = render(
+      <dl>
+        <Field
+          id="phone"
+          description="An [E.164](https://en.wikipedia.org/wiki/E.164 &quot;E.164&quot;) number, or see [`docs`](https://example.com/docs)."
+        />
+      </dl>,
+    );
+    const links = [...container.querySelectorAll('dd a')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      'https://en.wikipedia.org/wiki/E.164',
+      'https://example.com/docs',
+    ]);
+    expect(links[1].querySelector('code')).toHaveTextContent('docs');
+    expect(container.querySelector('dd')).toHaveTextContent('An E.164 number, or see docs.');
+  });
+
+  it('leaves link syntax inside code, images and escapes as text', () => {
+    const { container } = render(
+      <dl>
+        <Field id="x" description="Write `[a](https://b.com)`, ![](https://c.com/i.png) or \[d](https://e.com)." />
+      </dl>,
+    );
+    expect(container.querySelector('dd a')).toBeNull();
+  });
+
   it('keeps a value that holds a backtick whole', () => {
     const { container } = render(
       <dl>
