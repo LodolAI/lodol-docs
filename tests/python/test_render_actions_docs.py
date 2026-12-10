@@ -359,6 +359,34 @@ class RelativeLinkTests(unittest.TestCase):
     def test_none_returns_empty(self):
         self.assertEqual(ren._without_relative_links(None), "")
 
+    def test_field_descriptions_and_the_outputs_summary_lose_them_too(self):
+        action = {
+            "display_name": "Create profile",
+            "parameters": [
+                {
+                    "name": "redaction_level",
+                    "type": "ParameterType.NUMBER",
+                    "description": "See the [Redaction guide](/docs/messaging/redaction) "
+                    "and [E.164](https://en.wikipedia.org/wiki/E.164).",
+                }
+            ],
+            "returns": {
+                "type": "object",
+                "description": "A [profile](/api-reference/profiles).",
+                "properties": {
+                    "id": {"type": "string", "description": "Its [id](#operation/get)."}
+                },
+            },
+        }
+        for markdown in (False, True):
+            out = ren.generate_action_section("create_profile", action, markdown=markdown)
+            self.assertNotIn("](/", out)
+            self.assertNotIn("](#", out)
+            self.assertIn("See the Redaction guide", out)
+            self.assertIn("[E.164](https://en.wikipedia.org/wiki/E.164)", out)
+            self.assertIn("A profile.", out)
+            self.assertIn("Its id.", out)
+
 
 class YamlQuoteTests(unittest.TestCase):
     def test_basic_quote(self):
