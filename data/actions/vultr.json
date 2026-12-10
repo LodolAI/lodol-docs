@@ -1,112 +1,1464 @@
 {
   "actions": {
-    "list_instances": {
-      "description": "List cloud servers with their labels, IPv4 addresses, regions, and power states.",
-      "display_name": "List compute instances",
-      "display_str_template": "List compute instances.",
-      "handler": "actions.list_instances",
-      "id": "vultr_list_instances",
+    "attach_block_storage": {
+      "description": "Attach a volume to an instance in the same region.",
+      "display_name": "Attach block storage",
+      "display_str_template": "Attach volume {block_id} to {instance_id}.",
+      "handler": "actions.attach_block_storage",
+      "id": "vultr_attach_block_storage",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "instances": [
-            {
-              "id": "d69c4479-ca5d-4a74-9b26-abc297c8229e",
-              "label": "worker",
-              "main_ip": "192.0.2.10",
-              "power_status": "running",
-              "region": "ewr"
-            }
-          ],
-          "meta": {
-            "links": {
-              "next": "",
-              "prev": ""
-            },
-            "total": 1
-          }
-        }
+        "attached": true,
+        "block_id": "c0bd5d28-5e06-4d61-a5b3-6f0b29d5e2a4",
+        "instance_id": "cb676a46-66fd-4dfb-b839-443f2e6c0b60"
       },
-      "name": "list_instances",
-      "output_formatter": "documented_provider._format_output",
+      "name": "attach_block_storage",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Next cursor from the previous page, if any.",
-          "display_name": "Next page cursor",
-          "name": "cursor",
+          "description": "The volume. Pick one, or give its ID from an earlier step.",
+          "display_name": "Block storage",
+          "dynamic_source": "blocks",
+          "dynamic_source_allows_custom": true,
+          "name": "block_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The instance to attach it to. Pick one, or give its ID.",
+          "display_name": "Instance",
+          "dynamic_source": "instances",
+          "dynamic_source_allows_custom": true,
+          "name": "instance_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "On (the default) attaches it while the instance runs; off restarts the instance to attach it.",
+          "display_name": "Without restarting",
+          "name": "live",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        }
+      ],
+      "path": "/actions/library/vultr/attach-block-storage",
+      "result_str_template": "Volume attached.",
+      "returns": {
+        "properties": {
+          "attached": {
+            "description": "True once Vultr took the attach",
+            "type": "boolean"
+          },
+          "block_id": {
+            "description": "The volume's ID",
+            "type": "string"
+          },
+          "instance_id": {
+            "description": "The instance's ID",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "create_block_storage": {
+      "description": "Create a block storage volume to attach to an instance in the same region. It is billed from now.",
+      "display_name": "Create block storage",
+      "display_str_template": "Create a {size_gb} GB Vultr volume in {region}.",
+      "handler": "actions.create_block_storage",
+      "id": "vultr_create_block_storage",
+      "method": "POST",
+      "mock_response": {
+        "attached_to_instance": "",
+        "attached_to_instance_label": "",
+        "block_type": "high_perf",
+        "cost": 5,
+        "date_created": "2026-12-01T09:10:00+00:00",
+        "id": "c0bd5d28-5e06-4d61-a5b3-6f0b29d5e2a4",
+        "label": "data-1",
+        "mount_id": "ewr-example112233",
+        "region": "ewr",
+        "size_gb": 50,
+        "status": "active"
+      },
+      "name": "create_block_storage",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "Where to create it. Pick one, or give its ID, such as ewr.",
+          "display_name": "Region",
+          "dynamic_source": "regions",
+          "dynamic_source_allows_custom": true,
+          "name": "region",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "From 10 to 10,000 GB for high performance, 40 to 40,000 GB for storage optimized.",
+          "display_name": "Size (GB)",
+          "maximum": 40000,
+          "minimum": 10,
+          "name": "size_gb",
+          "required": true,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "A name for it.",
+          "display_name": "Label",
+          "name": "label",
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Maximum instances per page.",
-          "display_name": "Results per page",
-          "maximum": 100,
-          "minimum": 1,
-          "name": "per_page",
+          "default": "high_perf",
+          "description": "High performance (NVMe) or storage optimized (HDD).",
+          "display_name": "Kind",
+          "name": "block_type",
+          "options": [
+            {
+              "label": "High performance (NVMe, 10 to 10,000 GB)",
+              "value": "high_perf"
+            },
+            {
+              "label": "Storage optimized (HDD, 40 to 40,000 GB)",
+              "value": "storage_opt"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/create-block-storage",
+      "result_str_template": "Volume created.",
+      "returns": {
+        "additionalProperties": true,
+        "description": "The new volume",
+        "properties": {
+          "attached_to_instance": {
+            "description": "The instance it is attached to, or empty",
+            "nullable": true,
+            "type": "string"
+          },
+          "attached_to_instance_label": {
+            "description": "That instance's name",
+            "nullable": true,
+            "type": "string"
+          },
+          "block_type": {
+            "description": "high_perf or storage_opt",
+            "nullable": true,
+            "type": "string"
+          },
+          "cost": {
+            "description": "Price a month, in US dollars",
+            "nullable": true,
+            "type": "number"
+          },
+          "date_created": {
+            "description": "When it was created",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "description": "The volume's ID, used in the other block storage actions",
+            "nullable": true,
+            "type": "string"
+          },
+          "label": {
+            "description": "Its name",
+            "nullable": true,
+            "type": "string"
+          },
+          "mount_id": {
+            "description": "The ID to mount it by inside the instance",
+            "nullable": true,
+            "type": "string"
+          },
+          "region": {
+            "description": "The region's ID",
+            "nullable": true,
+            "type": "string"
+          },
+          "size_gb": {
+            "description": "Its size in GB",
+            "nullable": true,
+            "type": "integer"
+          },
+          "status": {
+            "description": "Its status, such as active",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "create_domain": {
+      "description": "Add a domain to Vultr DNS. Point the domain's name servers at ns1.vultr.com and ns2.vultr.com at your registrar for it to take effect.",
+      "display_name": "Create domain",
+      "display_str_template": "Add {domain} to Vultr DNS.",
+      "handler": "actions.create_domain",
+      "id": "vultr_create_domain",
+      "method": "POST",
+      "mock_response": {
+        "date_created": "2026-12-01T09:20:00+00:00",
+        "dns_sec": "disabled",
+        "domain": "example.com"
+      },
+      "name": "create_domain",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com.",
+          "display_name": "Domain",
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "An IP address to point the domain and www at. Blank for an empty zone.",
+          "display_name": "Default IP address",
+          "name": "ip",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Whether to sign the zone.",
+          "display_name": "DNSSEC",
+          "name": "dns_sec",
+          "options": [
+            {
+              "label": "On",
+              "value": "enabled"
+            },
+            {
+              "label": "Off",
+              "value": "disabled"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/create-domain",
+      "result_str_template": "Domain created.",
+      "returns": {
+        "additionalProperties": true,
+        "description": "The new domain",
+        "properties": {
+          "date_created": {
+            "description": "When it was added",
+            "nullable": true,
+            "type": "string"
+          },
+          "dns_sec": {
+            "description": "enabled or disabled",
+            "nullable": true,
+            "type": "string"
+          },
+          "domain": {
+            "description": "The domain name, used in the record actions",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "create_domain_record": {
+      "description": "Add a DNS record to a domain, such as an A record pointing www at a server.",
+      "display_name": "Create domain record",
+      "display_str_template": "Add a {record_type} record to {domain}.",
+      "handler": "actions.create_domain_record",
+      "id": "vultr_create_domain_record",
+      "method": "POST",
+      "mock_response": {
+        "data": "192.0.2.123",
+        "id": "3b4f5f40-2b3c-4d8f-9a87-7a0c4d6b1e92",
+        "name": "www",
+        "priority": 0,
+        "ttl": 300,
+        "type": "A"
+      },
+      "name": "create_domain_record",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give it from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "domains",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The kind of record.",
+          "display_name": "Record type",
+          "name": "record_type",
+          "options": [
+            {
+              "label": "A (IPv4 address)",
+              "value": "A"
+            },
+            {
+              "label": "AAAA (IPv6 address)",
+              "value": "AAAA"
+            },
+            {
+              "label": "CNAME (alias)",
+              "value": "CNAME"
+            },
+            {
+              "label": "MX (mail server)",
+              "value": "MX"
+            },
+            {
+              "label": "TXT (text)",
+              "value": "TXT"
+            },
+            {
+              "label": "NS (name server)",
+              "value": "NS"
+            },
+            {
+              "label": "SRV (service)",
+              "value": "SRV"
+            },
+            {
+              "label": "CAA (certificate authority)",
+              "value": "CAA"
+            },
+            {
+              "label": "SSHFP (SSH fingerprint)",
+              "value": "SSHFP"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The host name, such as www, or blank for the domain itself.",
+          "display_name": "Name",
+          "name": "name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "What it points to: an IP address for A and AAAA, a host name for CNAME, MX and NS, or the text for TXT.",
+          "display_name": "Value",
+          "name": "data",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How long resolvers may cache the record. Vultr's default (5 minutes) if blank.",
+          "display_name": "Time to live",
+          "name": "ttl",
+          "options": [
+            {
+              "label": "5 minutes",
+              "value": "300"
+            },
+            {
+              "label": "10 minutes",
+              "value": "600"
+            },
+            {
+              "label": "30 minutes",
+              "value": "1800"
+            },
+            {
+              "label": "1 hour",
+              "value": "3600"
+            },
+            {
+              "label": "2 hours",
+              "value": "7200"
+            },
+            {
+              "label": "4 hours",
+              "value": "14400"
+            },
+            {
+              "label": "12 hours",
+              "value": "43200"
+            },
+            {
+              "label": "1 day",
+              "value": "86400"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "For MX and SRV records: lower numbers are tried first.",
+          "display_name": "Priority",
+          "maximum": 65535,
+          "minimum": 0,
+          "name": "priority",
           "required": false,
           "type": "ParameterType.NUMBER"
         }
       ],
-      "path": "/actions/library/vultr/list-instances",
-      "result_str_template": "List compute instances completed.",
+      "path": "/actions/library/vultr/create-domain-record",
+      "result_str_template": "Record created.",
       "returns": {
+        "additionalProperties": true,
+        "description": "The new record",
         "properties": {
           "data": {
-            "description": "The response from Vultr.",
-            "properties": {
-              "instances": {
-                "description": "Instances.",
-                "items": {
-                  "description": "An entry from the response.",
-                  "properties": {
-                    "id": {
-                      "description": "ID.",
-                      "type": "string"
-                    },
-                    "label": {
-                      "description": "Label.",
-                      "type": "string"
-                    },
-                    "main_ip": {
-                      "description": "Main IP.",
-                      "type": "string"
-                    },
-                    "power_status": {
-                      "description": "Power status.",
-                      "type": "string"
-                    },
-                    "region": {
-                      "description": "Region.",
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
+            "description": "What it points to or says",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "description": "The record's ID, used to change or delete it",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "description": "The host name, such as www; empty for the domain itself",
+            "nullable": true,
+            "type": "string"
+          },
+          "priority": {
+            "description": "For MX and SRV: lower is tried first",
+            "nullable": true,
+            "type": "integer"
+          },
+          "ttl": {
+            "description": "How long resolvers may cache it, in seconds",
+            "nullable": true,
+            "type": "integer"
+          },
+          "type": {
+            "description": "A, AAAA, CNAME, MX, TXT, NS, SRV, CAA or SSHFP",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "create_instance": {
+      "description": "Deploy a new cloud server from an operating system or a snapshot. It is billed from now; it takes a minute or two to be ready.",
+      "display_name": "Create instance",
+      "display_str_template": "Create a Vultr {plan} instance in {region}.",
+      "handler": "actions.create_instance",
+      "id": "vultr_create_instance",
+      "method": "POST",
+      "mock_response": {
+        "allowed_bandwidth": 1000,
+        "date_created": "2026-12-01T09:00:00+00:00",
+        "default_password": "v5{Fkvb#2ycPGwHs",
+        "disk": 25,
+        "features": [
+          "auto_backups"
+        ],
+        "firewall_group_id": "",
+        "hostname": "web-1",
+        "id": "cb676a46-66fd-4dfb-b839-443f2e6c0b60",
+        "internal_ip": "",
+        "kvm": "",
+        "label": "web-1",
+        "main_ip": "0.0.0.0",
+        "os": "Ubuntu 22.04 LTS x64",
+        "os_id": 1743,
+        "plan": "vc2-1c-1gb",
+        "power_status": "running",
+        "ram": 1024,
+        "region": "ewr",
+        "server_status": "none",
+        "snapshot_id": "",
+        "status": "pending",
+        "tags": [
+          "production"
+        ],
+        "v6_main_ip": "",
+        "vcpu_count": 1
+      },
+      "name": "create_instance",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "Where to create it. Pick one, or give its ID, such as ewr.",
+          "display_name": "Region",
+          "dynamic_source": "regions",
+          "dynamic_source_allows_custom": true,
+          "name": "region",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The server size. Pick one, or give its ID, such as vc2-1c-1gb.",
+          "display_name": "Plan",
+          "dynamic_source": "plans",
+          "dynamic_source_allows_custom": true,
+          "name": "plan",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The operating system to install. Give this or a snapshot.",
+          "display_name": "Operating system",
+          "dynamic_source": "os",
+          "dynamic_source_allows_custom": true,
+          "name": "os_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "A snapshot to restore instead of installing an operating system.",
+          "display_name": "Snapshot",
+          "dynamic_source": "snapshots",
+          "dynamic_source_allows_custom": true,
+          "name": "snapshot_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "A name for it in the Vultr Console.",
+          "display_name": "Label",
+          "name": "label",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The server's host name, such as web-1.",
+          "display_name": "Host name",
+          "name": "hostname",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Tags to put on it.",
+          "display_name": "Tags",
+          "name": "tags",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "SSH keys saved in Vultr to install for signing in.",
+          "display_name": "SSH keys",
+          "dynamic_source": "ssh_keys",
+          "dynamic_source_allows_custom": true,
+          "multi_select": true,
+          "name": "sshkey_id",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "A startup script saved in Vultr to run when it first boots.",
+          "display_name": "Startup script",
+          "dynamic_source": "startup_scripts",
+          "dynamic_source_allows_custom": true,
+          "name": "script_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The firewall group to put it in.",
+          "display_name": "Firewall group",
+          "dynamic_source": "firewall_groups",
+          "dynamic_source_allows_custom": true,
+          "name": "firewall_group_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Turn on to give it an IPv6 address too.",
+          "display_name": "IPv6",
+          "name": "enable_ipv6",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "description": "Whether Vultr backs it up automatically, for an extra charge.",
+          "display_name": "Automatic backups",
+          "name": "backups",
+          "options": [
+            {
+              "label": "On (extra charge)",
+              "value": "enabled"
+            },
+            {
+              "label": "Off",
+              "value": "disabled"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "A cloud-config or script for cloud-init to run at first boot, as plain text.",
+          "display_name": "Cloud-init user data",
+          "multiline": true,
+          "name": "user_data",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Turn on to have Vultr email you when it is ready.",
+          "display_name": "Email when ready",
+          "name": "activation_email",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        }
+      ],
+      "path": "/actions/library/vultr/create-instance",
+      "result_str_template": "Instance created.",
+      "returns": {
+        "additionalProperties": true,
+        "description": "The new instance, with its root password",
+        "properties": {
+          "allowed_bandwidth": {
+            "description": "Monthly transfer in GB",
+            "nullable": true,
+            "type": "integer"
+          },
+          "date_created": {
+            "description": "When it was created",
+            "nullable": true,
+            "type": "string"
+          },
+          "default_password": {
+            "description": "The root password; Vultr gives it only when the instance is created",
+            "nullable": true,
+            "type": "string"
+          },
+          "disk": {
+            "description": "Disk in GB",
+            "nullable": true,
+            "type": "integer"
+          },
+          "features": {
+            "description": "What is turned on, such as ipv6 or auto_backups",
+            "items": {
+              "description": "One value",
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "firewall_group_id": {
+            "description": "The firewall group it is in, if any",
+            "nullable": true,
+            "type": "string"
+          },
+          "hostname": {
+            "description": "Its host name",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "description": "The instance's ID, used in the other actions",
+            "nullable": true,
+            "type": "string"
+          },
+          "internal_ip": {
+            "description": "Its private address, if it has one",
+            "nullable": true,
+            "type": "string"
+          },
+          "kvm": {
+            "description": "A link to its web console",
+            "nullable": true,
+            "type": "string"
+          },
+          "label": {
+            "description": "Its name",
+            "nullable": true,
+            "type": "string"
+          },
+          "main_ip": {
+            "description": "Its public IPv4 address (0.0.0.0 until it is set up)",
+            "nullable": true,
+            "type": "string"
+          },
+          "os": {
+            "description": "The operating system's name",
+            "nullable": true,
+            "type": "string"
+          },
+          "os_id": {
+            "description": "The operating system's ID",
+            "nullable": true,
+            "type": "integer"
+          },
+          "plan": {
+            "description": "The plan's ID",
+            "nullable": true,
+            "type": "string"
+          },
+          "power_status": {
+            "description": "running or stopped",
+            "nullable": true,
+            "type": "string"
+          },
+          "ram": {
+            "description": "Memory in MB",
+            "nullable": true,
+            "type": "integer"
+          },
+          "region": {
+            "description": "The region's ID",
+            "nullable": true,
+            "type": "string"
+          },
+          "server_status": {
+            "description": "none, locked, installingbooting or ok",
+            "nullable": true,
+            "type": "string"
+          },
+          "snapshot_id": {
+            "description": "The snapshot it was restored from, if any",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "description": "active, pending, suspended or resizing",
+            "nullable": true,
+            "type": "string"
+          },
+          "tags": {
+            "description": "Its tags",
+            "items": {
+              "description": "One value",
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "v6_main_ip": {
+            "description": "Its public IPv6 address, if IPv6 is on",
+            "nullable": true,
+            "type": "string"
+          },
+          "vcpu_count": {
+            "description": "How many virtual CPUs",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "delete_block_storage": {
+      "description": "Delete a detached volume and its data. This can't be undone.",
+      "display_name": "Delete block storage",
+      "display_str_template": "Delete volume {block_id}.",
+      "handler": "actions.delete_block_storage",
+      "id": "vultr_delete_block_storage",
+      "method": "POST",
+      "mock_response": {
+        "block_id": "c0bd5d28-5e06-4d61-a5b3-6f0b29d5e2a4",
+        "deleted": true
+      },
+      "name": "delete_block_storage",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The volume. Pick one, or give its ID from an earlier step.",
+          "display_name": "Block storage",
+          "dynamic_source": "blocks",
+          "dynamic_source_allows_custom": true,
+          "name": "block_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/delete-block-storage",
+      "result_str_template": "Volume deleted.",
+      "returns": {
+        "properties": {
+          "block_id": {
+            "description": "The volume's ID",
+            "type": "string"
+          },
+          "deleted": {
+            "description": "True once Vultr took the delete",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "delete_domain": {
+      "description": "Remove a domain and all its records from Vultr DNS.",
+      "display_name": "Delete domain",
+      "display_str_template": "Delete {domain} from Vultr DNS.",
+      "handler": "actions.delete_domain",
+      "id": "vultr_delete_domain",
+      "method": "POST",
+      "mock_response": {
+        "deleted": true,
+        "domain": "example.com"
+      },
+      "name": "delete_domain",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give it from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "domains",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/delete-domain",
+      "result_str_template": "Domain deleted.",
+      "returns": {
+        "properties": {
+          "deleted": {
+            "description": "True once Vultr took the delete",
+            "type": "boolean"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "delete_domain_record": {
+      "description": "Delete a DNS record from a domain.",
+      "display_name": "Delete domain record",
+      "display_str_template": "Delete record {record_id} of {domain}.",
+      "handler": "actions.delete_domain_record",
+      "id": "vultr_delete_domain_record",
+      "method": "POST",
+      "mock_response": {
+        "deleted": true,
+        "domain": "example.com",
+        "record_id": "3b4f5f40-2b3c-4d8f-9a87-7a0c4d6b1e92"
+      },
+      "name": "delete_domain_record",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give it from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "domains",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The record. Pick one once the domain is chosen, or give its ID from an earlier step.",
+          "display_name": "Record",
+          "dynamic_source": "domain_records",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "record_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/delete-domain-record",
+      "result_str_template": "Record deleted.",
+      "returns": {
+        "properties": {
+          "deleted": {
+            "description": "True once Vultr took the delete",
+            "type": "boolean"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "record_id": {
+            "description": "The record's ID",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "delete_instance": {
+      "description": "Delete a cloud server and everything on its disk. This can't be undone.",
+      "display_name": "Delete instance",
+      "display_str_template": "Delete Vultr instance {instance_id}.",
+      "handler": "actions.delete_instance",
+      "id": "vultr_delete_instance",
+      "method": "POST",
+      "mock_response": {
+        "deleted": true,
+        "instance_id": "cb676a46-66fd-4dfb-b839-443f2e6c0b60"
+      },
+      "name": "delete_instance",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The instance. Pick one, or give its ID from an earlier step.",
+          "display_name": "Instance",
+          "dynamic_source": "instances",
+          "dynamic_source_allows_custom": true,
+          "name": "instance_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/delete-instance",
+      "result_str_template": "Instance deleted.",
+      "returns": {
+        "properties": {
+          "deleted": {
+            "description": "True once Vultr took the delete",
+            "type": "boolean"
+          },
+          "instance_id": {
+            "description": "The instance's ID",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "detach_block_storage": {
+      "description": "Detach a volume from its instance. Unmount it inside the server first.",
+      "display_name": "Detach block storage",
+      "display_str_template": "Detach volume {block_id}.",
+      "handler": "actions.detach_block_storage",
+      "id": "vultr_detach_block_storage",
+      "method": "POST",
+      "mock_response": {
+        "block_id": "c0bd5d28-5e06-4d61-a5b3-6f0b29d5e2a4",
+        "detached": true
+      },
+      "name": "detach_block_storage",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The volume. Pick one, or give its ID from an earlier step.",
+          "display_name": "Block storage",
+          "dynamic_source": "blocks",
+          "dynamic_source_allows_custom": true,
+          "name": "block_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "On (the default) detaches it while the instance runs; off restarts the instance to detach it.",
+          "display_name": "Without restarting",
+          "name": "live",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        }
+      ],
+      "path": "/actions/library/vultr/detach-block-storage",
+      "result_str_template": "Volume detached.",
+      "returns": {
+        "properties": {
+          "block_id": {
+            "description": "The volume's ID",
+            "type": "string"
+          },
+          "detached": {
+            "description": "True once Vultr took the detach",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "get_account": {
+      "description": "Get your Vultr account's balance, charges so far this month and last payment.",
+      "display_name": "Get account",
+      "display_str_template": "Get the Vultr account.",
+      "handler": "actions.get_account",
+      "id": "vultr_get_account",
+      "method": "POST",
+      "mock_response": {
+        "acls": [
+          "manage_users",
+          "subscriptions",
+          "billing",
+          "provisioning",
+          "dns"
+        ],
+        "balance": -100.55,
+        "email": "admin@example.com",
+        "last_payment_amount": -25.0,
+        "last_payment_date": "2026-11-01T01:56:20+00:00",
+        "name": "Example Account",
+        "pending_charges": 60.25
+      },
+      "name": "get_account",
+      "output_formatter": "_fields",
+      "parameters": [],
+      "path": "/actions/library/vultr/get-account",
+      "result_str_template": "Account retrieved.",
+      "returns": {
+        "additionalProperties": true,
+        "description": "The account",
+        "properties": {
+          "acls": {
+            "description": "What the key's user may do, such as subscriptions or dns",
+            "items": {
+              "description": "One value",
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "balance": {
+            "description": "The balance in US dollars; negative means credit",
+            "nullable": true,
+            "type": "number"
+          },
+          "email": {
+            "description": "The account's email address",
+            "nullable": true,
+            "type": "string"
+          },
+          "last_payment_amount": {
+            "description": "The last payment, in US dollars",
+            "nullable": true,
+            "type": "number"
+          },
+          "last_payment_date": {
+            "description": "When the last payment was made",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "description": "The account's name",
+            "nullable": true,
+            "type": "string"
+          },
+          "pending_charges": {
+            "description": "Charges so far this month, in US dollars",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_instance": {
+      "description": "Get a cloud server's status, IP addresses, plan and operating system.",
+      "display_name": "Get instance",
+      "display_str_template": "Get Vultr instance {instance_id}.",
+      "handler": "actions.get_instance",
+      "id": "vultr_get_instance",
+      "method": "POST",
+      "mock_response": {
+        "allowed_bandwidth": 1000,
+        "date_created": "2026-12-01T09:00:00+00:00",
+        "default_password": "",
+        "disk": 25,
+        "features": [
+          "auto_backups"
+        ],
+        "firewall_group_id": "",
+        "hostname": "web-1",
+        "id": "cb676a46-66fd-4dfb-b839-443f2e6c0b60",
+        "internal_ip": "",
+        "kvm": "https://console.vultr.com/subs/vps/novnc/api.php?data=00example11223344",
+        "label": "web-1",
+        "main_ip": "192.0.2.123",
+        "os": "Ubuntu 22.04 LTS x64",
+        "os_id": 1743,
+        "plan": "vc2-1c-1gb",
+        "power_status": "running",
+        "ram": 1024,
+        "region": "ewr",
+        "server_status": "ok",
+        "snapshot_id": "",
+        "status": "active",
+        "tags": [
+          "production"
+        ],
+        "v6_main_ip": "",
+        "vcpu_count": 1
+      },
+      "name": "get_instance",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The instance. Pick one, or give its ID from an earlier step.",
+          "display_name": "Instance",
+          "dynamic_source": "instances",
+          "dynamic_source_allows_custom": true,
+          "name": "instance_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/get-instance",
+      "result_str_template": "Instance retrieved.",
+      "returns": {
+        "additionalProperties": true,
+        "description": "The instance",
+        "properties": {
+          "allowed_bandwidth": {
+            "description": "Monthly transfer in GB",
+            "nullable": true,
+            "type": "integer"
+          },
+          "date_created": {
+            "description": "When it was created",
+            "nullable": true,
+            "type": "string"
+          },
+          "default_password": {
+            "description": "The root password; Vultr gives it only when the instance is created",
+            "nullable": true,
+            "type": "string"
+          },
+          "disk": {
+            "description": "Disk in GB",
+            "nullable": true,
+            "type": "integer"
+          },
+          "features": {
+            "description": "What is turned on, such as ipv6 or auto_backups",
+            "items": {
+              "description": "One value",
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "firewall_group_id": {
+            "description": "The firewall group it is in, if any",
+            "nullable": true,
+            "type": "string"
+          },
+          "hostname": {
+            "description": "Its host name",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "description": "The instance's ID, used in the other actions",
+            "nullable": true,
+            "type": "string"
+          },
+          "internal_ip": {
+            "description": "Its private address, if it has one",
+            "nullable": true,
+            "type": "string"
+          },
+          "kvm": {
+            "description": "A link to its web console",
+            "nullable": true,
+            "type": "string"
+          },
+          "label": {
+            "description": "Its name",
+            "nullable": true,
+            "type": "string"
+          },
+          "main_ip": {
+            "description": "Its public IPv4 address (0.0.0.0 until it is set up)",
+            "nullable": true,
+            "type": "string"
+          },
+          "os": {
+            "description": "The operating system's name",
+            "nullable": true,
+            "type": "string"
+          },
+          "os_id": {
+            "description": "The operating system's ID",
+            "nullable": true,
+            "type": "integer"
+          },
+          "plan": {
+            "description": "The plan's ID",
+            "nullable": true,
+            "type": "string"
+          },
+          "power_status": {
+            "description": "running or stopped",
+            "nullable": true,
+            "type": "string"
+          },
+          "ram": {
+            "description": "Memory in MB",
+            "nullable": true,
+            "type": "integer"
+          },
+          "region": {
+            "description": "The region's ID",
+            "nullable": true,
+            "type": "string"
+          },
+          "server_status": {
+            "description": "none, locked, installingbooting or ok",
+            "nullable": true,
+            "type": "string"
+          },
+          "snapshot_id": {
+            "description": "The snapshot it was restored from, if any",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "description": "active, pending, suspended or resizing",
+            "nullable": true,
+            "type": "string"
+          },
+          "tags": {
+            "description": "Its tags",
+            "items": {
+              "description": "One value",
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "v6_main_ip": {
+            "description": "Its public IPv6 address, if IPv6 is on",
+            "nullable": true,
+            "type": "string"
+          },
+          "vcpu_count": {
+            "description": "How many virtual CPUs",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "halt_instance": {
+      "description": "Stop (halt) a cloud server, like pulling its power. A stopped server is still billed.",
+      "display_name": "Stop instance",
+      "display_str_template": "Stop Vultr instance {instance_id}.",
+      "handler": "actions.halt_instance",
+      "id": "vultr_halt_instance",
+      "method": "POST",
+      "mock_response": {
+        "halted": true,
+        "instance_id": "cb676a46-66fd-4dfb-b839-443f2e6c0b60"
+      },
+      "name": "halt_instance",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The instance. Pick one, or give its ID from an earlier step.",
+          "display_name": "Instance",
+          "dynamic_source": "instances",
+          "dynamic_source_allows_custom": true,
+          "name": "instance_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/halt-instance",
+      "result_str_template": "Instance stopping.",
+      "returns": {
+        "properties": {
+          "halted": {
+            "description": "True once Vultr took the stop",
+            "type": "boolean"
+          },
+          "instance_id": {
+            "description": "The instance's ID",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "list_block_storage": {
+      "description": "List your block storage volumes with their size, region and the instance each is attached to.",
+      "display_name": "List block storage",
+      "display_str_template": "List Vultr block storage.",
+      "handler": "actions.list_block_storage",
+      "id": "vultr_list_block_storage",
+      "method": "POST",
+      "mock_response": {
+        "blocks": [
+          {
+            "attached_to_instance": "",
+            "attached_to_instance_label": "",
+            "block_type": "high_perf",
+            "cost": 5,
+            "date_created": "2026-12-01T09:10:00+00:00",
+            "id": "c0bd5d28-5e06-4d61-a5b3-6f0b29d5e2a4",
+            "label": "data-1",
+            "mount_id": "ewr-example112233",
+            "region": "ewr",
+            "size_gb": 50,
+            "status": "active"
+          }
+        ],
+        "meta": {
+          "links": {
+            "next": "",
+            "prev": ""
+          },
+          "total": 1
+        }
+      },
+      "name": "list_block_storage",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "Only volumes attached to this instance. All if blank.",
+          "display_name": "Instance",
+          "dynamic_source": "instances",
+          "dynamic_source_allows_custom": true,
+          "name": "instance_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many to get, from 1 to 500. Vultr's default is 100.",
+          "display_name": "Per page",
+          "maximum": 500,
+          "minimum": 1,
+          "name": "per_page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "To get the next page, give meta.links.next from the page before. The first page if blank.",
+          "display_name": "Cursor",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/list-block-storage",
+      "result_str_template": "Volumes retrieved.",
+      "returns": {
+        "properties": {
+          "blocks": {
+            "description": "The volumes",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "attached_to_instance": {
+                  "description": "The instance it is attached to, or empty",
+                  "nullable": true,
+                  "type": "string"
                 },
-                "type": "array"
+                "attached_to_instance_label": {
+                  "description": "That instance's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "block_type": {
+                  "description": "high_perf or storage_opt",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "cost": {
+                  "description": "Price a month, in US dollars",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "date_created": {
+                  "description": "When it was created",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The volume's ID, used in the other block storage actions",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "label": {
+                  "description": "Its name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "mount_id": {
+                  "description": "The ID to mount it by inside the instance",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "region": {
+                  "description": "The region's ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "size_gb": {
+                  "description": "Its size in GB",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "status": {
+                  "description": "Its status, such as active",
+                  "nullable": true,
+                  "type": "string"
+                }
               },
-              "meta": {
-                "description": "Meta.",
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "description": "Paging: how many there are, and the cursor of the next page",
+            "properties": {
+              "links": {
+                "description": "Cursors for the pages either side",
                 "properties": {
-                  "links": {
-                    "description": "Links.",
-                    "properties": {
-                      "next": {
-                        "description": "Next.",
-                        "type": "string"
-                      },
-                      "prev": {
-                        "description": "Prev.",
-                        "type": "string"
-                      }
-                    },
-                    "type": "object"
+                  "next": {
+                    "description": "Give this as Cursor to get the next page; empty on the last page",
+                    "type": "string"
                   },
-                  "total": {
-                    "description": "Total.",
-                    "type": "integer"
+                  "prev": {
+                    "description": "Give this as Cursor to get the page before",
+                    "type": "string"
                   }
                 },
                 "type": "object"
+              },
+              "total": {
+                "description": "How many there are in all",
+                "type": "integer"
               }
             },
             "type": "object"
@@ -118,103 +1470,280 @@
         "read"
       ]
     },
-    "list_regions": {
-      "description": "List regions where Vultr offers cloud resources.",
-      "display_name": "List cloud regions",
-      "display_str_template": "List cloud regions.",
-      "handler": "actions.list_regions",
-      "id": "vultr_list_regions",
+    "list_domain_records": {
+      "description": "List a domain's DNS records, optionally of one type or name.",
+      "display_name": "List domain records",
+      "display_str_template": "List records of {domain}.",
+      "handler": "actions.list_domain_records",
+      "id": "vultr_list_domain_records",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "meta": {
-            "links": {
-              "next": "",
-              "prev": ""
-            },
-            "total": 1
+        "meta": {
+          "links": {
+            "next": "",
+            "prev": ""
           },
-          "regions": [
-            {
-              "city": "New Jersey",
-              "country": "US",
-              "id": "ewr"
-            }
-          ]
-        }
+          "total": 1
+        },
+        "records": [
+          {
+            "data": "192.0.2.123",
+            "id": "3b4f5f40-2b3c-4d8f-9a87-7a0c4d6b1e92",
+            "name": "www",
+            "priority": 0,
+            "ttl": 300,
+            "type": "A"
+          }
+        ]
       },
-      "name": "list_regions",
-      "output_formatter": "documented_provider._format_output",
+      "name": "list_domain_records",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Next cursor from the previous page, if any.",
-          "display_name": "Next page cursor",
-          "name": "cursor",
+          "description": "The domain, such as example.com. Pick one, or give it from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "domains",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only records of this type. Every type if blank.",
+          "display_name": "Record type",
+          "name": "record_type",
+          "options": [
+            {
+              "label": "A (IPv4 address)",
+              "value": "A"
+            },
+            {
+              "label": "AAAA (IPv6 address)",
+              "value": "AAAA"
+            },
+            {
+              "label": "CNAME (alias)",
+              "value": "CNAME"
+            },
+            {
+              "label": "MX (mail server)",
+              "value": "MX"
+            },
+            {
+              "label": "TXT (text)",
+              "value": "TXT"
+            },
+            {
+              "label": "NS (name server)",
+              "value": "NS"
+            },
+            {
+              "label": "SRV (service)",
+              "value": "SRV"
+            },
+            {
+              "label": "CAA (certificate authority)",
+              "value": "CAA"
+            },
+            {
+              "label": "SSHFP (SSH fingerprint)",
+              "value": "SSHFP"
+            }
+          ],
           "required": false,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Maximum regions per page.",
-          "display_name": "Results per page",
-          "maximum": 100,
+          "description": "Only records with this name, such as www.",
+          "display_name": "Name",
+          "name": "name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many to get, from 1 to 500. Vultr's default is 100.",
+          "display_name": "Per page",
+          "maximum": 500,
           "minimum": 1,
           "name": "per_page",
           "required": false,
           "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "To get the next page, give meta.links.next from the page before. The first page if blank.",
+          "display_name": "Cursor",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
         }
       ],
-      "path": "/actions/library/vultr/list-regions",
-      "result_str_template": "List cloud regions completed.",
+      "path": "/actions/library/vultr/list-domain-records",
+      "result_str_template": "Records retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Vultr.",
+          "meta": {
+            "description": "Paging: how many there are, and the cursor of the next page",
             "properties": {
-              "meta": {
-                "description": "Meta.",
+              "links": {
+                "description": "Cursors for the pages either side",
                 "properties": {
-                  "links": {
-                    "description": "Links.",
-                    "properties": {
-                      "next": {
-                        "description": "Next.",
-                        "type": "string"
-                      },
-                      "prev": {
-                        "description": "Prev.",
-                        "type": "string"
-                      }
-                    },
-                    "type": "object"
+                  "next": {
+                    "description": "Give this as Cursor to get the next page; empty on the last page",
+                    "type": "string"
                   },
-                  "total": {
-                    "description": "Total.",
-                    "type": "integer"
+                  "prev": {
+                    "description": "Give this as Cursor to get the page before",
+                    "type": "string"
                   }
                 },
                 "type": "object"
               },
-              "regions": {
-                "description": "Regions.",
-                "items": {
-                  "description": "An entry from the response.",
-                  "properties": {
-                    "city": {
-                      "description": "City.",
-                      "type": "string"
-                    },
-                    "country": {
-                      "description": "Country.",
-                      "type": "string"
-                    },
-                    "id": {
-                      "description": "ID.",
-                      "type": "string"
-                    }
-                  },
-                  "type": "object"
+              "total": {
+                "description": "How many there are in all",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "records": {
+            "description": "The records",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "data": {
+                  "description": "What it points to or says",
+                  "nullable": true,
+                  "type": "string"
                 },
-                "type": "array"
+                "id": {
+                  "description": "The record's ID, used to change or delete it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The host name, such as www; empty for the domain itself",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "priority": {
+                  "description": "For MX and SRV: lower is tried first",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "ttl": {
+                  "description": "How long resolvers may cache it, in seconds",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "type": {
+                  "description": "A, AAAA, CNAME, MX, TXT, NS, SRV, CAA or SSHFP",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_domains": {
+      "description": "List the domains whose DNS Vultr hosts.",
+      "display_name": "List domains",
+      "display_str_template": "List Vultr DNS domains.",
+      "handler": "actions.list_domains",
+      "id": "vultr_list_domains",
+      "method": "POST",
+      "mock_response": {
+        "domains": [
+          {
+            "date_created": "2026-12-01T09:20:00+00:00",
+            "dns_sec": "disabled",
+            "domain": "example.com"
+          }
+        ],
+        "meta": {
+          "links": {
+            "next": "",
+            "prev": ""
+          },
+          "total": 1
+        }
+      },
+      "name": "list_domains",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "How many to get, from 1 to 500. Vultr's default is 100.",
+          "display_name": "Per page",
+          "maximum": 500,
+          "minimum": 1,
+          "name": "per_page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "To get the next page, give meta.links.next from the page before. The first page if blank.",
+          "display_name": "Cursor",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/list-domains",
+      "result_str_template": "Domains retrieved.",
+      "returns": {
+        "properties": {
+          "domains": {
+            "description": "The domains",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "date_created": {
+                  "description": "When it was added",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "dns_sec": {
+                  "description": "enabled or disabled",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "domain": {
+                  "description": "The domain name, used in the record actions",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "description": "Paging: how many there are, and the cursor of the next page",
+            "properties": {
+              "links": {
+                "description": "Cursors for the pages either side",
+                "properties": {
+                  "next": {
+                    "description": "Give this as Cursor to get the next page; empty on the last page",
+                    "type": "string"
+                  },
+                  "prev": {
+                    "description": "Give this as Cursor to get the page before",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "total": {
+                "description": "How many there are in all",
+                "type": "integer"
               }
             },
             "type": "object"
@@ -225,14 +1754,1738 @@
       "scopes": [
         "read"
       ]
+    },
+    "list_instances": {
+      "description": "List your cloud servers with their labels, IP addresses, regions and power states, optionally filtered.",
+      "display_name": "List compute instances",
+      "display_str_template": "List Vultr instances.",
+      "handler": "actions.list_instances",
+      "id": "vultr_list_instances",
+      "method": "POST",
+      "mock_response": {
+        "instances": [
+          {
+            "allowed_bandwidth": 1000,
+            "date_created": "2026-12-01T09:00:00+00:00",
+            "default_password": "",
+            "disk": 25,
+            "features": [
+              "auto_backups"
+            ],
+            "firewall_group_id": "",
+            "hostname": "web-1",
+            "id": "cb676a46-66fd-4dfb-b839-443f2e6c0b60",
+            "internal_ip": "",
+            "kvm": "https://console.vultr.com/subs/vps/novnc/api.php?data=00example11223344",
+            "label": "web-1",
+            "main_ip": "192.0.2.123",
+            "os": "Ubuntu 22.04 LTS x64",
+            "os_id": 1743,
+            "plan": "vc2-1c-1gb",
+            "power_status": "running",
+            "ram": 1024,
+            "region": "ewr",
+            "server_status": "ok",
+            "snapshot_id": "",
+            "status": "active",
+            "tags": [
+              "production"
+            ],
+            "v6_main_ip": "",
+            "vcpu_count": 1
+          }
+        ],
+        "meta": {
+          "links": {
+            "next": "",
+            "prev": ""
+          },
+          "total": 1
+        }
+      },
+      "name": "list_instances",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "Only the instance with exactly this label.",
+          "display_name": "Label",
+          "name": "label",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only instances in this region. Every region if blank.",
+          "display_name": "Region",
+          "dynamic_source": "regions",
+          "dynamic_source_allows_custom": true,
+          "name": "region",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only instances with this tag.",
+          "display_name": "Tag",
+          "name": "tag",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only the instance with this IPv4 address.",
+          "display_name": "IP address",
+          "name": "main_ip",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only instances with this host name.",
+          "display_name": "Host name",
+          "name": "hostname",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many to get, from 1 to 500. Vultr's default is 100.",
+          "display_name": "Per page",
+          "maximum": 500,
+          "minimum": 1,
+          "name": "per_page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "To get the next page, give meta.links.next from the page before. The first page if blank.",
+          "display_name": "Cursor",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/list-instances",
+      "result_str_template": "Instances retrieved.",
+      "returns": {
+        "properties": {
+          "instances": {
+            "description": "The instances",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "allowed_bandwidth": {
+                  "description": "Monthly transfer in GB",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "date_created": {
+                  "description": "When it was created",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "default_password": {
+                  "description": "The root password; Vultr gives it only when the instance is created",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "disk": {
+                  "description": "Disk in GB",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "features": {
+                  "description": "What is turned on, such as ipv6 or auto_backups",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "firewall_group_id": {
+                  "description": "The firewall group it is in, if any",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "hostname": {
+                  "description": "Its host name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The instance's ID, used in the other actions",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "internal_ip": {
+                  "description": "Its private address, if it has one",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "kvm": {
+                  "description": "A link to its web console",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "label": {
+                  "description": "Its name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "main_ip": {
+                  "description": "Its public IPv4 address (0.0.0.0 until it is set up)",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "os": {
+                  "description": "The operating system's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "os_id": {
+                  "description": "The operating system's ID",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "plan": {
+                  "description": "The plan's ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "power_status": {
+                  "description": "running or stopped",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ram": {
+                  "description": "Memory in MB",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "region": {
+                  "description": "The region's ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "server_status": {
+                  "description": "none, locked, installingbooting or ok",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "snapshot_id": {
+                  "description": "The snapshot it was restored from, if any",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "status": {
+                  "description": "active, pending, suspended or resizing",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "tags": {
+                  "description": "Its tags",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "v6_main_ip": {
+                  "description": "Its public IPv6 address, if IPv6 is on",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "vcpu_count": {
+                  "description": "How many virtual CPUs",
+                  "nullable": true,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "description": "Paging: how many there are, and the cursor of the next page",
+            "properties": {
+              "links": {
+                "description": "Cursors for the pages either side",
+                "properties": {
+                  "next": {
+                    "description": "Give this as Cursor to get the next page; empty on the last page",
+                    "type": "string"
+                  },
+                  "prev": {
+                    "description": "Give this as Cursor to get the page before",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "total": {
+                "description": "How many there are in all",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_kubernetes_clusters": {
+      "description": "List your Vultr Kubernetes Engine clusters with their version, status and node pools.",
+      "display_name": "List Kubernetes clusters",
+      "display_str_template": "List Vultr Kubernetes clusters.",
+      "handler": "actions.list_kubernetes_clusters",
+      "id": "vultr_list_kubernetes_clusters",
+      "method": "POST",
+      "mock_response": {
+        "meta": {
+          "links": {
+            "next": "",
+            "prev": ""
+          },
+          "total": 1
+        },
+        "vke_clusters": [
+          {
+            "date_created": "2026-11-02T12:12:43+00:00",
+            "endpoint": "c907e832-3080-48a6-a54d-7379e645c0b7.vultr-k8s.com",
+            "ha_controlplanes": false,
+            "id": "c907e832-3080-48a6-a54d-7379e645c0b7",
+            "ip": "192.0.2.155",
+            "label": "my-vke",
+            "node_pools": [
+              {
+                "id": "74de1914-63ea-4a78-9da5-b7220063c701",
+                "label": "nodepool",
+                "node_quantity": 2,
+                "plan": "vc2-1c-2gb",
+                "status": "active"
+              }
+            ],
+            "region": "ewr",
+            "status": "active",
+            "version": "v1.31.2+1"
+          }
+        ]
+      },
+      "name": "list_kubernetes_clusters",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "How many to get, from 1 to 500. Vultr's default is 100.",
+          "display_name": "Per page",
+          "maximum": 500,
+          "minimum": 1,
+          "name": "per_page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "To get the next page, give meta.links.next from the page before. The first page if blank.",
+          "display_name": "Cursor",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/list-kubernetes-clusters",
+      "result_str_template": "Clusters retrieved.",
+      "returns": {
+        "properties": {
+          "meta": {
+            "description": "Paging: how many there are, and the cursor of the next page",
+            "properties": {
+              "links": {
+                "description": "Cursors for the pages either side",
+                "properties": {
+                  "next": {
+                    "description": "Give this as Cursor to get the next page; empty on the last page",
+                    "type": "string"
+                  },
+                  "prev": {
+                    "description": "Give this as Cursor to get the page before",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "total": {
+                "description": "How many there are in all",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "vke_clusters": {
+            "description": "The clusters",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "date_created": {
+                  "description": "When it was created",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "endpoint": {
+                  "description": "The control plane's address",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ha_controlplanes": {
+                  "description": "Whether its control plane is highly available",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "id": {
+                  "description": "The cluster's ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ip": {
+                  "description": "The control plane's IP address",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "label": {
+                  "description": "Its name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "node_pools": {
+                  "description": "Its node pools and their nodes",
+                  "items": {
+                    "additionalProperties": true,
+                    "description": "A node pool",
+                    "type": "object"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "region": {
+                  "description": "The region's ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "status": {
+                  "description": "Its status, such as active or pending",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "version": {
+                  "description": "The Kubernetes version, such as v1.31.2+1",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_logs": {
+      "description": "List what was done in your account and how it went, such as servers created or failed requests, over up to 30 days.",
+      "display_name": "List account logs",
+      "display_str_template": "List Vultr account logs.",
+      "handler": "actions.list_logs",
+      "id": "vultr_list_logs",
+      "method": "POST",
+      "mock_response": {
+        "logs": [
+          {
+            "log_level": "info",
+            "message": "Success",
+            "metadata": {
+              "http_status_code": 202,
+              "ip_address": "203.0.113.7",
+              "method": "POST",
+              "request_path": "/v2/instances",
+              "user_id": "8a2f0a9e-1d1e-4e44-9a0b-2b7c9f6f3c11",
+              "username": "admin@example.com"
+            },
+            "resource_id": "cb676a46-66fd-4dfb-b839-443f2e6c0b60",
+            "resource_type": "instances",
+            "timestamp": "2026-12-01T16:45:06+00:00"
+          }
+        ],
+        "meta": {
+          "continue_time": "",
+          "returned_count": 1,
+          "total_count": 1,
+          "unreturned_count": 0
+        }
+      },
+      "name": "list_logs",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The start of the period. The last day if both are blank.",
+          "display_name": "From",
+          "name": "start_time",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "description": "The end of the period, at most 30 days after From. Now if blank.",
+          "display_name": "To",
+          "name": "end_time",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "description": "Only entries of this level. Every level if blank.",
+          "display_name": "Level",
+          "name": "log_level",
+          "options": [
+            {
+              "label": "Critical",
+              "value": "critical"
+            },
+            {
+              "label": "Error",
+              "value": "error"
+            },
+            {
+              "label": "Warning",
+              "value": "warning"
+            },
+            {
+              "label": "Info",
+              "value": "info"
+            },
+            {
+              "label": "Debug",
+              "value": "debug"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only entries about this kind of thing, such as instances or kubernetes.",
+          "display_name": "About",
+          "name": "resource_type",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only entries about this one thing, such as an instance's ID.",
+          "display_name": "Thing's ID",
+          "name": "resource_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/list-logs",
+      "result_str_template": "Logs retrieved.",
+      "returns": {
+        "properties": {
+          "logs": {
+            "description": "The entries, up to 5,000",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "log_level": {
+                  "description": "info, debug, warning, error or critical",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "message": {
+                  "description": "What happened",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "metadata": {
+                  "additionalProperties": true,
+                  "description": "Who made the request, from where, and what it asked",
+                  "nullable": true,
+                  "type": "object"
+                },
+                "resource_id": {
+                  "description": "The ID of the thing the request was about",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "resource_type": {
+                  "description": "What kind of thing, such as instances",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "timestamp": {
+                  "description": "When it happened (UTC)",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "meta": {
+            "description": "How many entries there were",
+            "properties": {
+              "continue_time": {
+                "description": "Give this as From to read the rest",
+                "type": "string"
+              },
+              "returned_count": {
+                "description": "How many are listed",
+                "type": "integer"
+              },
+              "total_count": {
+                "description": "How many there were in the period",
+                "type": "integer"
+              },
+              "unreturned_count": {
+                "description": "How many more there were than 5,000",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_plans": {
+      "description": "List the server plans you can deploy, with their CPUs, memory, disk, price and regions.",
+      "display_name": "List plans",
+      "display_str_template": "List Vultr plans.",
+      "handler": "actions.list_plans",
+      "id": "vultr_list_plans",
+      "method": "POST",
+      "mock_response": {
+        "meta": {
+          "links": {
+            "next": "",
+            "prev": ""
+          },
+          "total": 1
+        },
+        "plans": [
+          {
+            "bandwidth": 1024,
+            "disk": 25,
+            "disk_count": 1,
+            "hourly_cost": 0.007,
+            "id": "vc2-1c-1gb",
+            "locations": [
+              "ewr",
+              "ord",
+              "ams"
+            ],
+            "monthly_cost": 5,
+            "ram": 1024,
+            "type": "vc2",
+            "vcpu_count": 1
+          }
+        ]
+      },
+      "name": "list_plans",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "Only plans of this kind. Every kind if blank.",
+          "display_name": "Kind",
+          "name": "plan_type",
+          "options": [
+            {
+              "label": "All plans",
+              "value": "all"
+            },
+            {
+              "label": "Cloud Compute",
+              "value": "vc2"
+            },
+            {
+              "label": "High Frequency Compute",
+              "value": "vhf"
+            },
+            {
+              "label": "High Performance",
+              "value": "vhp"
+            },
+            {
+              "label": "Dedicated Cloud",
+              "value": "vdc"
+            },
+            {
+              "label": "Optimized Cloud (all kinds)",
+              "value": "voc"
+            },
+            {
+              "label": "General Purpose Optimized Cloud",
+              "value": "voc-g"
+            },
+            {
+              "label": "CPU Optimized Cloud",
+              "value": "voc-c"
+            },
+            {
+              "label": "Memory Optimized Cloud",
+              "value": "voc-m"
+            },
+            {
+              "label": "Storage Optimized Cloud",
+              "value": "voc-s"
+            },
+            {
+              "label": "Cloud GPU",
+              "value": "vcg"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only plans that can run this operating system.",
+          "display_name": "Operating system",
+          "name": "os_type",
+          "options": [
+            {
+              "label": "Plans that can run Windows",
+              "value": "windows"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many to get, from 1 to 500. Vultr's default is 100.",
+          "display_name": "Per page",
+          "maximum": 500,
+          "minimum": 1,
+          "name": "per_page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "To get the next page, give meta.links.next from the page before. The first page if blank.",
+          "display_name": "Cursor",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/list-plans",
+      "result_str_template": "Plans retrieved.",
+      "returns": {
+        "properties": {
+          "meta": {
+            "description": "Paging: how many there are, and the cursor of the next page",
+            "properties": {
+              "links": {
+                "description": "Cursors for the pages either side",
+                "properties": {
+                  "next": {
+                    "description": "Give this as Cursor to get the next page; empty on the last page",
+                    "type": "string"
+                  },
+                  "prev": {
+                    "description": "Give this as Cursor to get the page before",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "total": {
+                "description": "How many there are in all",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "plans": {
+            "description": "The plans",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "bandwidth": {
+                  "description": "Monthly transfer in GB",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "disk": {
+                  "description": "Disk in GB",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "disk_count": {
+                  "description": "How many disks",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "hourly_cost": {
+                  "description": "Price an hour, in US dollars",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "id": {
+                  "description": "The plan's ID, such as vc2-1c-1gb, used when creating",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "locations": {
+                  "description": "The regions it is offered in",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "monthly_cost": {
+                  "description": "Price a month, in US dollars",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "ram": {
+                  "description": "Memory in MB",
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "type": {
+                  "description": "The kind, such as vc2 or vhf",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "vcpu_count": {
+                  "description": "How many virtual CPUs",
+                  "nullable": true,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_regions": {
+      "description": "List the regions where Vultr offers cloud resources, with what each offers.",
+      "display_name": "List cloud regions",
+      "display_str_template": "List Vultr regions.",
+      "handler": "actions.list_regions",
+      "id": "vultr_list_regions",
+      "method": "POST",
+      "mock_response": {
+        "meta": {
+          "links": {
+            "next": "",
+            "prev": ""
+          },
+          "total": 1
+        },
+        "regions": [
+          {
+            "city": "New Jersey",
+            "connectivity": [
+              "public_ip",
+              "nat_gateway"
+            ],
+            "continent": "North America",
+            "country": "US",
+            "id": "ewr",
+            "options": [
+              "ddos_protection",
+              "block_storage_high_perf",
+              "kubernetes"
+            ]
+          }
+        ]
+      },
+      "name": "list_regions",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "How many to get, from 1 to 500. Vultr's default is 100.",
+          "display_name": "Per page",
+          "maximum": 500,
+          "minimum": 1,
+          "name": "per_page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "To get the next page, give meta.links.next from the page before. The first page if blank.",
+          "display_name": "Cursor",
+          "name": "cursor",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/list-regions",
+      "result_str_template": "Regions retrieved.",
+      "returns": {
+        "properties": {
+          "meta": {
+            "description": "Paging: how many there are, and the cursor of the next page",
+            "properties": {
+              "links": {
+                "description": "Cursors for the pages either side",
+                "properties": {
+                  "next": {
+                    "description": "Give this as Cursor to get the next page; empty on the last page",
+                    "type": "string"
+                  },
+                  "prev": {
+                    "description": "Give this as Cursor to get the page before",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "total": {
+                "description": "How many there are in all",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "regions": {
+            "description": "The regions",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "city": {
+                  "description": "The city",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "connectivity": {
+                  "description": "How it connects, such as public_ip",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                },
+                "continent": {
+                  "description": "The continent",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "country": {
+                  "description": "The country code, such as US",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The region's ID, such as ewr, used when creating things",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "options": {
+                  "description": "What it offers, such as block_storage_high_perf",
+                  "items": {
+                    "description": "One value",
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "reboot_instance": {
+      "description": "Restart a cloud server.",
+      "display_name": "Reboot instance",
+      "display_str_template": "Reboot Vultr instance {instance_id}.",
+      "handler": "actions.reboot_instance",
+      "id": "vultr_reboot_instance",
+      "method": "POST",
+      "mock_response": {
+        "instance_id": "cb676a46-66fd-4dfb-b839-443f2e6c0b60",
+        "rebooted": true
+      },
+      "name": "reboot_instance",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The instance. Pick one, or give its ID from an earlier step.",
+          "display_name": "Instance",
+          "dynamic_source": "instances",
+          "dynamic_source_allows_custom": true,
+          "name": "instance_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/reboot-instance",
+      "result_str_template": "Instance rebooting.",
+      "returns": {
+        "properties": {
+          "instance_id": {
+            "description": "The instance's ID",
+            "type": "string"
+          },
+          "rebooted": {
+            "description": "True once Vultr took the reboot",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "start_instance": {
+      "description": "Start a stopped cloud server.",
+      "display_name": "Start instance",
+      "display_str_template": "Start Vultr instance {instance_id}.",
+      "handler": "actions.start_instance",
+      "id": "vultr_start_instance",
+      "method": "POST",
+      "mock_response": {
+        "instance_id": "cb676a46-66fd-4dfb-b839-443f2e6c0b60",
+        "started": true
+      },
+      "name": "start_instance",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The instance. Pick one, or give its ID from an earlier step.",
+          "display_name": "Instance",
+          "dynamic_source": "instances",
+          "dynamic_source_allows_custom": true,
+          "name": "instance_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/vultr/start-instance",
+      "result_str_template": "Instance starting.",
+      "returns": {
+        "properties": {
+          "instance_id": {
+            "description": "The instance's ID",
+            "type": "string"
+          },
+          "started": {
+            "description": "True once Vultr took the start",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "update_domain_record": {
+      "description": "Change a DNS record, such as pointing it at a new IP address. Fields left blank stay as they are.",
+      "display_name": "Update domain record",
+      "display_str_template": "Update record {record_id} of {domain}.",
+      "handler": "actions.update_domain_record",
+      "id": "vultr_update_domain_record",
+      "method": "POST",
+      "mock_response": {
+        "data": "192.0.2.124",
+        "id": "3b4f5f40-2b3c-4d8f-9a87-7a0c4d6b1e92",
+        "name": "www",
+        "priority": 0,
+        "ttl": 300,
+        "type": "A"
+      },
+      "name": "update_domain_record",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give it from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "domains",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The record. Pick one once the domain is chosen, or give its ID from an earlier step.",
+          "display_name": "Record",
+          "dynamic_source": "domain_records",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "record_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "A new host name, such as www.",
+          "display_name": "Name",
+          "name": "name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "What it should point to or say.",
+          "display_name": "Value",
+          "name": "data",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How long resolvers may cache the record. Vultr's default (5 minutes) if blank.",
+          "display_name": "Time to live",
+          "name": "ttl",
+          "options": [
+            {
+              "label": "5 minutes",
+              "value": "300"
+            },
+            {
+              "label": "10 minutes",
+              "value": "600"
+            },
+            {
+              "label": "30 minutes",
+              "value": "1800"
+            },
+            {
+              "label": "1 hour",
+              "value": "3600"
+            },
+            {
+              "label": "2 hours",
+              "value": "7200"
+            },
+            {
+              "label": "4 hours",
+              "value": "14400"
+            },
+            {
+              "label": "12 hours",
+              "value": "43200"
+            },
+            {
+              "label": "1 day",
+              "value": "86400"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "For MX and SRV records: lower numbers are tried first.",
+          "display_name": "Priority",
+          "maximum": 65535,
+          "minimum": 0,
+          "name": "priority",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/vultr/update-domain-record",
+      "result_str_template": "Record updated.",
+      "returns": {
+        "additionalProperties": true,
+        "description": "The record as it is now",
+        "properties": {
+          "data": {
+            "description": "What it points to or says",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "description": "The record's ID, used to change or delete it",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "description": "The host name, such as www; empty for the domain itself",
+            "nullable": true,
+            "type": "string"
+          },
+          "priority": {
+            "description": "For MX and SRV: lower is tried first",
+            "nullable": true,
+            "type": "integer"
+          },
+          "ttl": {
+            "description": "How long resolvers may cache it, in seconds",
+            "nullable": true,
+            "type": "integer"
+          },
+          "type": {
+            "description": "A, AAAA, CNAME, MX, TXT, NS, SRV, CAA or SSHFP",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "update_instance": {
+      "description": "Rename, retag, upgrade or change the firewall group of a cloud server. Fields left blank stay as they are.",
+      "display_name": "Update instance",
+      "display_str_template": "Update Vultr instance {instance_id}.",
+      "handler": "actions.update_instance",
+      "id": "vultr_update_instance",
+      "method": "POST",
+      "mock_response": {
+        "allowed_bandwidth": 1000,
+        "date_created": "2026-12-01T09:00:00+00:00",
+        "default_password": "",
+        "disk": 25,
+        "features": [
+          "auto_backups"
+        ],
+        "firewall_group_id": "",
+        "hostname": "web-1",
+        "id": "cb676a46-66fd-4dfb-b839-443f2e6c0b60",
+        "internal_ip": "",
+        "kvm": "https://console.vultr.com/subs/vps/novnc/api.php?data=00example11223344",
+        "label": "web-1",
+        "main_ip": "192.0.2.123",
+        "os": "Ubuntu 22.04 LTS x64",
+        "os_id": 1743,
+        "plan": "vc2-1c-1gb",
+        "power_status": "running",
+        "ram": 1024,
+        "region": "ewr",
+        "server_status": "ok",
+        "snapshot_id": "",
+        "status": "active",
+        "tags": [
+          "production"
+        ],
+        "v6_main_ip": "",
+        "vcpu_count": 1
+      },
+      "name": "update_instance",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The instance. Pick one, or give its ID from an earlier step.",
+          "display_name": "Instance",
+          "dynamic_source": "instances",
+          "dynamic_source_allows_custom": true,
+          "name": "instance_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "A new name for it.",
+          "display_name": "Label",
+          "name": "label",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The tags it should have. These replace all of its tags.",
+          "display_name": "Tags",
+          "name": "tags",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "A larger plan to upgrade to. Vultr can't move to a smaller one.",
+          "display_name": "Plan",
+          "dynamic_source": "plans",
+          "dynamic_source_allows_custom": true,
+          "name": "plan",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The firewall group to put it in.",
+          "display_name": "Firewall group",
+          "dynamic_source": "firewall_groups",
+          "dynamic_source_allows_custom": true,
+          "name": "firewall_group_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Whether Vultr backs it up automatically, for an extra charge.",
+          "display_name": "Automatic backups",
+          "name": "backups",
+          "options": [
+            {
+              "label": "On (extra charge)",
+              "value": "enabled"
+            },
+            {
+              "label": "Off",
+              "value": "disabled"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Turn on to give it an IPv6 address too.",
+          "display_name": "IPv6",
+          "name": "enable_ipv6",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        }
+      ],
+      "path": "/actions/library/vultr/update-instance",
+      "result_str_template": "Instance updated.",
+      "returns": {
+        "additionalProperties": true,
+        "description": "The instance as it is now",
+        "properties": {
+          "allowed_bandwidth": {
+            "description": "Monthly transfer in GB",
+            "nullable": true,
+            "type": "integer"
+          },
+          "date_created": {
+            "description": "When it was created",
+            "nullable": true,
+            "type": "string"
+          },
+          "default_password": {
+            "description": "The root password; Vultr gives it only when the instance is created",
+            "nullable": true,
+            "type": "string"
+          },
+          "disk": {
+            "description": "Disk in GB",
+            "nullable": true,
+            "type": "integer"
+          },
+          "features": {
+            "description": "What is turned on, such as ipv6 or auto_backups",
+            "items": {
+              "description": "One value",
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "firewall_group_id": {
+            "description": "The firewall group it is in, if any",
+            "nullable": true,
+            "type": "string"
+          },
+          "hostname": {
+            "description": "Its host name",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "description": "The instance's ID, used in the other actions",
+            "nullable": true,
+            "type": "string"
+          },
+          "internal_ip": {
+            "description": "Its private address, if it has one",
+            "nullable": true,
+            "type": "string"
+          },
+          "kvm": {
+            "description": "A link to its web console",
+            "nullable": true,
+            "type": "string"
+          },
+          "label": {
+            "description": "Its name",
+            "nullable": true,
+            "type": "string"
+          },
+          "main_ip": {
+            "description": "Its public IPv4 address (0.0.0.0 until it is set up)",
+            "nullable": true,
+            "type": "string"
+          },
+          "os": {
+            "description": "The operating system's name",
+            "nullable": true,
+            "type": "string"
+          },
+          "os_id": {
+            "description": "The operating system's ID",
+            "nullable": true,
+            "type": "integer"
+          },
+          "plan": {
+            "description": "The plan's ID",
+            "nullable": true,
+            "type": "string"
+          },
+          "power_status": {
+            "description": "running or stopped",
+            "nullable": true,
+            "type": "string"
+          },
+          "ram": {
+            "description": "Memory in MB",
+            "nullable": true,
+            "type": "integer"
+          },
+          "region": {
+            "description": "The region's ID",
+            "nullable": true,
+            "type": "string"
+          },
+          "server_status": {
+            "description": "none, locked, installingbooting or ok",
+            "nullable": true,
+            "type": "string"
+          },
+          "snapshot_id": {
+            "description": "The snapshot it was restored from, if any",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "description": "active, pending, suspended or resizing",
+            "nullable": true,
+            "type": "string"
+          },
+          "tags": {
+            "description": "Its tags",
+            "items": {
+              "description": "One value",
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "v6_main_ip": {
+            "description": "Its public IPv6 address, if IPv6 is on",
+            "nullable": true,
+            "type": "string"
+          },
+          "vcpu_count": {
+            "description": "How many virtual CPUs",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
     }
   },
   "categories": [
     "Cloud Computing"
   ],
-  "description": "Inventory Vultr compute instances and see where cloud resources are available.",
+  "description": "Run your Vultr cloud: create, start, stop and delete servers, manage block storage and DNS records, and start workflows when a server is ready or stops, a volume is attached or a new invoice arrives.",
   "display_name": "Vultr",
   "id": "vultr",
   "logo": "https://www.lodol.com/app-icons/vultr-icon.png",
-  "triggers": {}
+  "triggers": {
+    "vultr_block_storage_attached_trigger": {
+      "description": "Runs each time a block storage volume is attached to an instance.",
+      "display_name": "Block storage attached",
+      "id": "vultr_block_storage_attached_trigger",
+      "output": {
+        "attached_to_instance": "The instance it is attached to, if any",
+        "attached_to_instance_label": "That instance's name",
+        "block": "Everything Vultr says about the volume",
+        "block_id": "The volume's ID, for the block storage actions",
+        "block_type": "high_perf or storage_opt",
+        "date_created": "When it was created",
+        "label": "The volume's name",
+        "region": "The region's ID",
+        "size_gb": "Its size in GB"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "Only this instance. Leave blank for every instance.",
+          "display_name": "Instance",
+          "name": "instance_id",
+          "required": false
+        }
+      ]
+    },
+    "vultr_instance_ready_trigger": {
+      "description": "Runs once for each new instance when Vultr has finished setting it up, with its IP address.",
+      "display_name": "Instance ready",
+      "id": "vultr_instance_ready_trigger",
+      "output": {
+        "date_created": "When it was created",
+        "hostname": "Its host name",
+        "instance": "Everything Vultr says about the instance",
+        "instance_id": "The instance's ID, for the instance actions",
+        "label": "The instance's name",
+        "main_ip": "Its public IPv4 address",
+        "os": "The operating system's name",
+        "plan": "The plan's ID, such as vc2-1c-1gb",
+        "power_status": "running or stopped",
+        "region": "The region's ID, such as ewr",
+        "server_status": "none, locked, installingbooting or ok",
+        "status": "active, pending, suspended or resizing"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "Only in this region. Leave blank for every region.",
+          "display_name": "Region",
+          "name": "region",
+          "required": false
+        }
+      ]
+    },
+    "vultr_instance_started_trigger": {
+      "description": "Runs each time an instance starts running, including a new one.",
+      "display_name": "Instance started",
+      "id": "vultr_instance_started_trigger",
+      "output": {
+        "date_created": "When it was created",
+        "hostname": "Its host name",
+        "instance": "Everything Vultr says about the instance",
+        "instance_id": "The instance's ID, for the instance actions",
+        "label": "The instance's name",
+        "main_ip": "Its public IPv4 address",
+        "os": "The operating system's name",
+        "plan": "The plan's ID, such as vc2-1c-1gb",
+        "power_status": "running or stopped",
+        "region": "The region's ID, such as ewr",
+        "server_status": "none, locked, installingbooting or ok",
+        "status": "active, pending, suspended or resizing"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "Only this instance. Leave blank for every instance.",
+          "display_name": "Instance",
+          "name": "instance_id",
+          "required": false
+        }
+      ]
+    },
+    "vultr_instance_stopped_trigger": {
+      "description": "Runs each time an instance is stopped (halted).",
+      "display_name": "Instance stopped",
+      "id": "vultr_instance_stopped_trigger",
+      "output": {
+        "date_created": "When it was created",
+        "hostname": "Its host name",
+        "instance": "Everything Vultr says about the instance",
+        "instance_id": "The instance's ID, for the instance actions",
+        "label": "The instance's name",
+        "main_ip": "Its public IPv4 address",
+        "os": "The operating system's name",
+        "plan": "The plan's ID, such as vc2-1c-1gb",
+        "power_status": "running or stopped",
+        "region": "The region's ID, such as ewr",
+        "server_status": "none, locked, installingbooting or ok",
+        "status": "active, pending, suspended or resizing"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "Only this instance. Leave blank for every instance.",
+          "display_name": "Instance",
+          "name": "instance_id",
+          "required": false
+        }
+      ]
+    },
+    "vultr_new_block_storage_trigger": {
+      "description": "Runs once for each block storage volume created on your account.",
+      "display_name": "New block storage",
+      "id": "vultr_new_block_storage_trigger",
+      "output": {
+        "attached_to_instance": "The instance it is attached to, if any",
+        "attached_to_instance_label": "That instance's name",
+        "block": "Everything Vultr says about the volume",
+        "block_id": "The volume's ID, for the block storage actions",
+        "block_type": "high_perf or storage_opt",
+        "date_created": "When it was created",
+        "label": "The volume's name",
+        "region": "The region's ID",
+        "size_gb": "Its size in GB"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "Only in this region. Leave blank for every region.",
+          "display_name": "Region",
+          "name": "region",
+          "required": false
+        }
+      ]
+    },
+    "vultr_new_domain_record_trigger": {
+      "description": "Runs once for each record added to one of your Vultr DNS domains.",
+      "display_name": "New DNS record",
+      "id": "vultr_new_domain_record_trigger",
+      "output": {
+        "data": "What it points to or says",
+        "domain": "The domain it is in",
+        "name": "The host name, such as www",
+        "record": "Everything Vultr says about the record",
+        "record_id": "The record's ID, for changing or deleting it",
+        "ttl": "How long resolvers may cache it, in seconds",
+        "type": "A, AAAA, CNAME, MX, TXT and so on"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The domain whose records to watch.",
+          "display_name": "Domain",
+          "name": "domain",
+          "required": true
+        }
+      ]
+    },
+    "vultr_new_domain_trigger": {
+      "description": "Runs once for each domain added to Vultr DNS.",
+      "display_name": "New domain",
+      "id": "vultr_new_domain_trigger",
+      "output": {
+        "date_created": "When it was added",
+        "dns_sec": "enabled or disabled",
+        "domain": "The domain name, for the record actions",
+        "domain_record": "Everything Vultr says about the domain"
+      },
+      "parameters": []
+    },
+    "vultr_new_instance_trigger": {
+      "description": "Runs once for each cloud server created on your Vultr account, with its plan and region.",
+      "display_name": "New instance",
+      "id": "vultr_new_instance_trigger",
+      "output": {
+        "date_created": "When it was created",
+        "hostname": "Its host name",
+        "instance": "Everything Vultr says about the instance",
+        "instance_id": "The instance's ID, for the instance actions",
+        "label": "The instance's name",
+        "main_ip": "Its public IPv4 address",
+        "os": "The operating system's name",
+        "plan": "The plan's ID, such as vc2-1c-1gb",
+        "power_status": "running or stopped",
+        "region": "The region's ID, such as ewr",
+        "server_status": "none, locked, installingbooting or ok",
+        "status": "active, pending, suspended or resizing"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "Only in this region. Leave blank for every region.",
+          "display_name": "Region",
+          "name": "region",
+          "required": false
+        }
+      ]
+    },
+    "vultr_new_invoice_trigger": {
+      "description": "Runs once for each new invoice on your account, with its amount. Needs a user with billing access.",
+      "display_name": "New invoice",
+      "id": "vultr_new_invoice_trigger",
+      "output": {
+        "amount": "The amount, in US dollars",
+        "balance": "The account balance after it, in US dollars",
+        "date": "When it was issued",
+        "description": "Its description, such as Invoice #123456",
+        "invoice": "Everything Vultr says about the invoice",
+        "invoice_id": "The invoice's ID"
+      },
+      "parameters": []
+    },
+    "vultr_new_kubernetes_cluster_trigger": {
+      "description": "Runs once for each Vultr Kubernetes Engine cluster created on your account.",
+      "display_name": "New Kubernetes cluster",
+      "id": "vultr_new_kubernetes_cluster_trigger",
+      "output": {
+        "cluster": "Everything Vultr says about the cluster",
+        "cluster_id": "The cluster's ID",
+        "date_created": "When it was created",
+        "label": "The cluster's name",
+        "region": "The region's ID",
+        "status": "Its status, such as pending or active",
+        "version": "The Kubernetes version"
+      },
+      "parameters": []
+    },
+    "vultr_new_log_entry_trigger": {
+      "description": "Runs once for each new entry in your account's log, such as an error, optionally only of one level or about one kind of thing.",
+      "display_name": "New log entry",
+      "id": "vultr_new_log_entry_trigger",
+      "output": {
+        "ip_address": "The address the request came from",
+        "log": "Everything Vultr says about the entry",
+        "log_level": "info, debug, warning, error or critical",
+        "message": "What happened",
+        "resource_id": "The ID of the thing it was about",
+        "resource_type": "What kind of thing it was about, such as instances",
+        "timestamp": "When it happened (UTC)",
+        "username": "The user who made the request"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "Only entries of this level, such as error. Leave blank for all.",
+          "display_name": "Level",
+          "name": "log_level",
+          "required": false
+        },
+        {
+          "arg_index": 1,
+          "description": "Only entries about this kind of thing, such as instances or kubernetes. Leave blank for everything.",
+          "display_name": "About",
+          "name": "resource_type",
+          "required": false
+        }
+      ]
+    },
+    "vultr_new_snapshot_trigger": {
+      "description": "Runs once for each snapshot taken of an instance on your account.",
+      "display_name": "New snapshot",
+      "id": "vultr_new_snapshot_trigger",
+      "output": {
+        "date_created": "When it was taken",
+        "description": "Its description",
+        "size": "Its size in bytes",
+        "snapshot": "Everything Vultr says about the snapshot",
+        "snapshot_id": "The snapshot's ID, to create an instance from it",
+        "status": "pending, complete or deleted"
+      },
+      "parameters": []
+    },
+    "vultr_snapshot_completed_trigger": {
+      "description": "Runs once for each snapshot when it has finished and can be restored.",
+      "display_name": "Snapshot completed",
+      "id": "vultr_snapshot_completed_trigger",
+      "output": {
+        "date_created": "When it was taken",
+        "description": "Its description",
+        "size": "Its size in bytes",
+        "snapshot": "Everything Vultr says about the snapshot",
+        "snapshot_id": "The snapshot's ID, to create an instance from it",
+        "status": "pending, complete or deleted"
+      },
+      "parameters": []
+    }
+  }
 }

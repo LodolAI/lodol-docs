@@ -1,56 +1,128 @@
 {
   "actions": {
-    "get_link_index_metrics": {
-      "description": "Read the backlink and referring-domain counts for a target.",
-      "display_name": "Get link index metrics",
-      "display_str_template": "Get link index metrics.",
-      "handler": "actions.get_link_index_metrics",
-      "id": "majestic_get_link_index_metrics",
+    "delete_download": {
+      "description": "Delete backlinks downloads from Majestic, stopping any still being prepared.",
+      "display_name": "Delete download",
+      "display_str_template": "Delete Majestic downloads.",
+      "handler": "actions.delete_download",
+      "id": "majestic_delete_download",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "Code": "OK",
-          "DataTables": {
-            "Results": {
-              "Data": [
-                {
-                  "CitationFlow": 34,
-                  "ExtBackLinks": 250,
-                  "Item": "example.com",
-                  "ItemNum": 0,
-                  "RefDomains": 30,
-                  "ResultCode": "OK",
-                  "TrustFlow": 28
-                }
-              ],
-              "Headers": {}
-            }
-          },
-          "ErrorMessage": "",
-          "FullError": ""
-        }
+        "results": [
+          {
+            "Description": "API Job: DownloadBackLinks (BEF3E03616DBC8F4EAF3CD7770B82CAB)",
+            "DownloadJobID": "BEF3E03616DBC8F4EAF3CD7770B82CAB",
+            "Result": "Deleted successfully."
+          }
+        ],
+        "total": 1
       },
-      "name": "get_link_index_metrics",
-      "output_formatter": "documented_provider._format_output",
+      "name": "delete_download",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Enter a domain or the full URL to analyze. A domain returns site-wide metrics.",
-          "display_name": "Domain or URL",
-          "name": "target",
+          "description": "The downloads to delete. Pick them, or give job IDs.",
+          "display_name": "Downloads",
+          "dynamic_source": "downloads",
+          "dynamic_source_allows_custom": true,
+          "name": "job_ids",
           "required": true,
-          "type": "ParameterType.STRING"
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/library/majestic/delete-download",
+      "result_str_template": "Downloads deleted.",
+      "returns": {
+        "properties": {
+          "results": {
+            "description": "What happened to each",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "Description": {
+                  "description": "What the download was",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "DownloadJobID": {
+                  "description": "The download's job ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Result": {
+                  "description": "What happened, such as Deleted successfully.",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many were returned",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "get_backlink_history": {
+      "description": "Get how many links and referring domains up to 5 sites gained in each month (Historic index) or day (Fresh index). Uses 500 analysis units.",
+      "display_name": "Get backlink history",
+      "display_str_template": "Get Majestic backlink history.",
+      "handler": "actions.get_backlink_history",
+      "id": "majestic_get_backlink_history",
+      "method": "POST",
+      "mock_response": {
+        "items": [
+          {
+            "item": "majestic.com",
+            "item_type": "RootDomain",
+            "periods": [
+              {
+                "Deleted": 10572,
+                "ImageLink": 1012,
+                "NoFollow": 1837,
+                "RefDomains": 2047,
+                "TextLink": 17051,
+                "TotalLinks": 18020,
+                "period": "Nov 2026"
+              }
+            ]
+          }
+        ]
+      },
+      "name": "get_backlink_history",
+      "output_formatter": "_history",
+      "parameters": [
+        {
+          "description": "Up to 5 domains, subdomains or URLs to compare, one per item.",
+          "display_name": "Domains or URLs",
+          "name": "targets",
+          "required": true,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Select the link index to use.",
-          "display_name": "Link index",
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
           "name": "index",
           "options": [
             {
-              "label": "Fresh",
+              "label": "Fresh (crawled in the last 120 days)",
               "value": "fresh"
             },
             {
-              "label": "Historic",
+              "label": "Historic (every link since 2006)",
               "value": "historic"
             }
           ],
@@ -58,79 +130,619 @@
           "type": "ParameterType.STRING"
         }
       ],
-      "path": "/actions/library/majestic/get-link-index-metrics",
-      "result_str_template": "Get link index metrics completed.",
+      "path": "/actions/library/majestic/get-backlink-history",
+      "result_str_template": "History retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Majestic.",
-            "properties": {
-              "Code": {
-                "description": "Code.",
-                "type": "string"
-              },
-              "DataTables": {
-                "description": "DataTables.",
-                "properties": {
-                  "Results": {
-                    "description": "Results.",
+          "items": {
+            "description": "Each site's history",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "item": {
+                  "description": "The domain, subdomain or URL",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "item_type": {
+                  "description": "RootDomain, SubDomain or URL",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "periods": {
+                  "description": "One record per month or day",
+                  "items": {
+                    "additionalProperties": true,
                     "properties": {
-                      "Data": {
-                        "description": "Data.",
-                        "items": {
-                          "description": "An entry from the response.",
-                          "properties": {
-                            "CitationFlow": {
-                              "description": "CitationFlow.",
-                              "type": "integer"
-                            },
-                            "ExtBackLinks": {
-                              "description": "ExtBackLinks.",
-                              "type": "integer"
-                            },
-                            "Item": {
-                              "description": "Item.",
-                              "type": "string"
-                            },
-                            "ItemNum": {
-                              "description": "ItemNum.",
-                              "type": "integer"
-                            },
-                            "RefDomains": {
-                              "description": "RefDomains.",
-                              "type": "integer"
-                            },
-                            "ResultCode": {
-                              "description": "ResultCode.",
-                              "type": "string"
-                            },
-                            "TrustFlow": {
-                              "description": "TrustFlow.",
-                              "type": "integer"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
+                      "Deleted": {
+                        "description": "Links found then that are now gone",
+                        "nullable": true,
+                        "type": "number"
                       },
-                      "Headers": {
-                        "description": "Headers.",
-                        "properties": {},
-                        "type": "object"
+                      "ImageLink": {
+                        "description": "Image links found then",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "NoFollow": {
+                        "description": "Nofollow links found then",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "RefDomains": {
+                        "description": "Referring domains found then",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "TextLink": {
+                        "description": "Text links found then",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "TotalLinks": {
+                        "description": "Links found then",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "period": {
+                        "description": "The month (Historic) or day (Fresh)",
+                        "nullable": true,
+                        "type": "string"
                       }
                     },
                     "type": "object"
-                  }
+                  },
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_bulk_link_metrics": {
+      "description": "Get Trust Flow, Citation Flow, backlink and referring domain counts for up to 100 domains or URLs at once. Uses one index item unit each.",
+      "display_name": "Get link metrics for several sites",
+      "display_str_template": "Get Majestic link metrics for several sites.",
+      "handler": "actions.get_bulk_link_metrics",
+      "id": "majestic_get_bulk_link_metrics",
+      "method": "POST",
+      "mock_response": {
+        "items": [
+          {
+            "CitationFlow": 43,
+            "CrawledFlag": "True",
+            "DownloadBacklinksAnalysisResUnitsCost": 390372,
+            "ExtBackLinks": 390371,
+            "IndexedURLs": 1,
+            "Item": "majestic.com",
+            "ItemNum": 0,
+            "ItemType": 1,
+            "LastCrawlDate": "2026-12-08",
+            "LastCrawlResult": "DownloadedSuccessfully",
+            "RedirectTo": "",
+            "RefDomains": 681,
+            "RefDomainsEDU": 3,
+            "RefDomainsGOV": 0,
+            "RefIPs": 358,
+            "RefSubNets": 323,
+            "ResultCode": "OK",
+            "Status": "Found",
+            "Title": "Majestic: Marketing Search Engine and SEO Backlink Checker",
+            "TopicalTrustFlow_Topic_0": "Computers/Internet/Web Design and Development",
+            "TopicalTrustFlow_Topic_1": "Computers/Internet",
+            "TopicalTrustFlow_Value_0": 29,
+            "TopicalTrustFlow_Value_1": 28,
+            "TrustFlow": 32,
+            "topics": [
+              {
+                "topic": "Computers/Internet/Web Design and Development",
+                "trust_flow": 29
+              },
+              {
+                "topic": "Computers/Internet",
+                "trust_flow": 28
+              }
+            ]
+          }
+        ],
+        "total": 1
+      },
+      "name": "get_bulk_link_metrics",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "Up to 100 domains, subdomains or URLs, one per item.",
+          "display_name": "Domains or URLs",
+          "name": "targets",
+          "required": true,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
+          "name": "index",
+          "options": [
+            {
+              "label": "Fresh (crawled in the last 120 days)",
+              "value": "fresh"
+            },
+            {
+              "label": "Historic (every link since 2006)",
+              "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/majestic/get-bulk-link-metrics",
+      "result_str_template": "Link metrics retrieved.",
+      "returns": {
+        "properties": {
+          "items": {
+            "description": "The link metrics of each, in order",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "CitationFlow": {
+                  "description": "Citation Flow, 0 to 100",
+                  "nullable": true,
+                  "type": "number"
                 },
-                "type": "object"
+                "CrawledFlag": {
+                  "description": "True if Majestic crawled it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "DownloadBacklinksAnalysisResUnitsCost": {
+                  "description": "Analysis units a full backlinks download would cost",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "ExtBackLinks": {
+                  "description": "External backlinks",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "IndexedURLs": {
+                  "description": "Its URLs in the index",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Item": {
+                  "description": "The domain, subdomain or URL",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ItemType": {
+                  "description": "1 root domain, 2 subdomain, 3 URL",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "LastCrawlDate": {
+                  "description": "When it was last crawled, YYYY-MM-DD",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "LastCrawlResult": {
+                  "description": "What the last crawl found",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "RedirectTo": {
+                  "description": "Where it redirects, if it does",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "RefDomains": {
+                  "description": "Referring domains",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "RefDomainsEDU": {
+                  "description": "Referring .edu domains",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "RefDomainsGOV": {
+                  "description": "Referring .gov domains",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "RefIPs": {
+                  "description": "Referring IP addresses",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "RefSubNets": {
+                  "description": "Referring subnets",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "ResultCode": {
+                  "description": "OK when Majestic could read it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Status": {
+                  "description": "Found, or MayExist when the counts are estimated",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Title": {
+                  "description": "The page title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TrustFlow": {
+                  "description": "Trust Flow, 0 to 100",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "topics": {
+                  "description": "The Topical Trust Flow topics, strongest first",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "topic": {
+                        "description": "The topic, such as Computers/Internet",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "trust_flow": {
+                        "description": "Trust Flow in that topic, 0 to 100",
+                        "nullable": true,
+                        "type": "number"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
               },
-              "ErrorMessage": {
-                "description": "ErrorMessage.",
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many were returned",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_keyword_info": {
+      "description": "Get, for up to 100 keywords, how many pages and domains use each in titles, addresses and anchor text. Uses 500 analysis units plus 50 a keyword.",
+      "display_name": "Get keyword counts",
+      "display_str_template": "Get Majestic keyword counts.",
+      "handler": "actions.get_keyword_info",
+      "id": "majestic_get_keyword_info",
+      "method": "POST",
+      "mock_response": {
+        "keywords": [
+          {
+            "BroadSearchVolume": 34,
+            "Keyword": "majestic seo",
+            "PhraseDomainsInAnchor": "4320",
+            "PhraseDomainsInTitle": "3134",
+            "PhraseSearchVolume": 33,
+            "PhraseURLsInAnchor": "839945",
+            "PhraseURLsInTitle": "59756",
+            "PhraseURLsInURL": "334216",
+            "TreatedAs": "majestic seo"
+          }
+        ],
+        "total": 1
+      },
+      "name": "get_keyword_info",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "Up to 100 keywords, one per item.",
+          "display_name": "Keywords",
+          "name": "keywords",
+          "required": true,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/library/majestic/get-keyword-info",
+      "result_str_template": "Keyword counts retrieved.",
+      "returns": {
+        "properties": {
+          "keywords": {
+            "description": "Each keyword's counts",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "BroadSearchVolume": {
+                  "description": "Search score for the words in any order",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Keyword": {
+                  "description": "The keyword",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "PhraseDomainsInAnchor": {
+                  "description": "Domains linked with it as anchor text",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "PhraseDomainsInTitle": {
+                  "description": "Domains with the phrase in a title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "PhraseSearchVolume": {
+                  "description": "Search score for the exact phrase",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "PhraseURLsInAnchor": {
+                  "description": "Pages linked with the phrase as anchor text",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "PhraseURLsInTitle": {
+                  "description": "Pages with the phrase in their title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "PhraseURLsInURL": {
+                  "description": "Pages with the phrase in their address",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TreatedAs": {
+                  "description": "How Majestic read it",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many were returned",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_link_index_metrics": {
+      "description": "Get a site's or page's Trust Flow, Citation Flow, backlink and referring domain counts and top topics. Uses one index item unit.",
+      "display_name": "Get link metrics",
+      "display_str_template": "Get Majestic link metrics for {target}.",
+      "handler": "actions.get_link_index_metrics",
+      "id": "majestic_get_link_index_metrics",
+      "method": "POST",
+      "mock_response": {
+        "metrics": {
+          "CitationFlow": 43,
+          "CrawledFlag": "True",
+          "DownloadBacklinksAnalysisResUnitsCost": 390372,
+          "ExtBackLinks": 390371,
+          "IndexedURLs": 1,
+          "Item": "majestic.com",
+          "ItemNum": 0,
+          "ItemType": 1,
+          "LastCrawlDate": "2026-12-08",
+          "LastCrawlResult": "DownloadedSuccessfully",
+          "RedirectTo": "",
+          "RefDomains": 681,
+          "RefDomainsEDU": 3,
+          "RefDomainsGOV": 0,
+          "RefIPs": 358,
+          "RefSubNets": 323,
+          "ResultCode": "OK",
+          "Status": "Found",
+          "Title": "Majestic: Marketing Search Engine and SEO Backlink Checker",
+          "TopicalTrustFlow_Topic_0": "Computers/Internet/Web Design and Development",
+          "TopicalTrustFlow_Topic_1": "Computers/Internet",
+          "TopicalTrustFlow_Value_0": 29,
+          "TopicalTrustFlow_Value_1": 28,
+          "TrustFlow": 32,
+          "topics": [
+            {
+              "topic": "Computers/Internet/Web Design and Development",
+              "trust_flow": 29
+            },
+            {
+              "topic": "Computers/Internet",
+              "trust_flow": 28
+            }
+          ]
+        }
+      },
+      "name": "get_link_index_metrics",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
+          "name": "index",
+          "options": [
+            {
+              "label": "Fresh (crawled in the last 120 days)",
+              "value": "fresh"
+            },
+            {
+              "label": "Historic (every link since 2006)",
+              "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many Topical Trust Flow topics to return: up to 30 for a domain, 20 for a subdomain, 10 for a URL. 3 if blank.",
+          "display_name": "Topics",
+          "maximum": 30,
+          "minimum": 0,
+          "more_options": true,
+          "name": "topics_count",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/majestic/get-link-index-metrics",
+      "result_str_template": "Link metrics retrieved.",
+      "returns": {
+        "properties": {
+          "metrics": {
+            "additionalProperties": true,
+            "description": "The link metrics",
+            "properties": {
+              "CitationFlow": {
+                "description": "Citation Flow, 0 to 100",
+                "nullable": true,
+                "type": "number"
+              },
+              "CrawledFlag": {
+                "description": "True if Majestic crawled it",
+                "nullable": true,
                 "type": "string"
               },
-              "FullError": {
-                "description": "FullError.",
+              "DownloadBacklinksAnalysisResUnitsCost": {
+                "description": "Analysis units a full backlinks download would cost",
+                "nullable": true,
+                "type": "number"
+              },
+              "ExtBackLinks": {
+                "description": "External backlinks",
+                "nullable": true,
+                "type": "number"
+              },
+              "IndexedURLs": {
+                "description": "Its URLs in the index",
+                "nullable": true,
+                "type": "number"
+              },
+              "Item": {
+                "description": "The domain, subdomain or URL",
+                "nullable": true,
                 "type": "string"
+              },
+              "ItemType": {
+                "description": "1 root domain, 2 subdomain, 3 URL",
+                "nullable": true,
+                "type": "number"
+              },
+              "LastCrawlDate": {
+                "description": "When it was last crawled, YYYY-MM-DD",
+                "nullable": true,
+                "type": "string"
+              },
+              "LastCrawlResult": {
+                "description": "What the last crawl found",
+                "nullable": true,
+                "type": "string"
+              },
+              "RedirectTo": {
+                "description": "Where it redirects, if it does",
+                "nullable": true,
+                "type": "string"
+              },
+              "RefDomains": {
+                "description": "Referring domains",
+                "nullable": true,
+                "type": "number"
+              },
+              "RefDomainsEDU": {
+                "description": "Referring .edu domains",
+                "nullable": true,
+                "type": "number"
+              },
+              "RefDomainsGOV": {
+                "description": "Referring .gov domains",
+                "nullable": true,
+                "type": "number"
+              },
+              "RefIPs": {
+                "description": "Referring IP addresses",
+                "nullable": true,
+                "type": "number"
+              },
+              "RefSubNets": {
+                "description": "Referring subnets",
+                "nullable": true,
+                "type": "number"
+              },
+              "ResultCode": {
+                "description": "OK when Majestic could read it",
+                "nullable": true,
+                "type": "string"
+              },
+              "Status": {
+                "description": "Found, or MayExist when the counts are estimated",
+                "nullable": true,
+                "type": "string"
+              },
+              "Title": {
+                "description": "The page title",
+                "nullable": true,
+                "type": "string"
+              },
+              "TrustFlow": {
+                "description": "Trust Flow, 0 to 100",
+                "nullable": true,
+                "type": "number"
+              },
+              "topics": {
+                "description": "The Topical Trust Flow topics, strongest first",
+                "items": {
+                  "additionalProperties": true,
+                  "properties": {
+                    "topic": {
+                      "description": "The topic, such as Computers/Internet",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "trust_flow": {
+                      "description": "Trust Flow in that topic, 0 to 100",
+                      "nullable": true,
+                      "type": "number"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
               }
             },
             "type": "object"
@@ -142,104 +754,496 @@
         "read"
       ]
     },
+    "get_link_profile": {
+      "description": "Get how a site's backlinks or referring domains spread over Trust Flow and Citation Flow, for up to 5 sites. Uses 500 analysis units.",
+      "display_name": "Get link profile",
+      "display_str_template": "Get the Majestic link profile.",
+      "handler": "actions.get_link_profile",
+      "id": "majestic_get_link_profile",
+      "method": "POST",
+      "mock_response": {
+        "items": [
+          {
+            "data_type": "Links",
+            "item": "majestic.com",
+            "item_type": "RootDomain",
+            "matrix": [
+              {
+                "citation_flow": 0,
+                "count": 32,
+                "trust_flow": 1
+              }
+            ],
+            "status": "OK",
+            "total": 28509539
+          }
+        ]
+      },
+      "name": "get_link_profile",
+      "output_formatter": "_profile",
+      "parameters": [
+        {
+          "description": "Up to 5 domains, subdomains or URLs, one per item.",
+          "display_name": "Domains or URLs",
+          "name": "targets",
+          "required": true,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Count backlinks or referring domains. Backlinks if blank.",
+          "display_name": "Count",
+          "name": "by",
+          "options": [
+            {
+              "label": "Backlinks",
+              "value": "links"
+            },
+            {
+              "label": "Referring domains",
+              "value": "domains"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
+          "name": "index",
+          "options": [
+            {
+              "label": "Fresh (crawled in the last 120 days)",
+              "value": "fresh"
+            },
+            {
+              "label": "Historic (every link since 2006)",
+              "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/majestic/get-link-profile",
+      "result_str_template": "Link profile retrieved.",
+      "returns": {
+        "properties": {
+          "items": {
+            "description": "Each site's link profile",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "data_type": {
+                  "description": "Links or referring domains",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "item": {
+                  "description": "The domain, subdomain or URL",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "item_type": {
+                  "description": "RootDomain, SubDomain or URL",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "matrix": {
+                  "description": "How many links or domains have each Citation and Trust Flow",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "citation_flow": {
+                        "description": "Citation Flow",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "count": {
+                        "description": "How many have this Citation and Trust Flow",
+                        "nullable": true,
+                        "type": "number"
+                      },
+                      "trust_flow": {
+                        "description": "Trust Flow",
+                        "nullable": true,
+                        "type": "number"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "status": {
+                  "description": "OK when Majestic could read it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "total": {
+                  "description": "How many links or domains in all",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_new_lost_backlink_calendar": {
+      "description": "Get how many backlinks a site or page gained and lost each day. Uses 500 analysis units.",
+      "display_name": "Get new and lost backlink counts",
+      "display_str_template": "Get new and lost backlink counts for {target}.",
+      "handler": "actions.get_new_lost_backlink_calendar",
+      "id": "majestic_get_new_lost_backlink_calendar",
+      "method": "POST",
+      "mock_response": {
+        "days": [
+          {
+            "date": "2026-12-08",
+            "lost_links": 9706,
+            "new_links": 54281
+          }
+        ],
+        "total_lost": 9706,
+        "total_new": 54281
+      },
+      "name": "get_new_lost_backlink_calendar",
+      "output_formatter": "_calendar",
+      "parameters": [
+        {
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
+          "name": "index",
+          "options": [
+            {
+              "label": "Fresh (crawled in the last 120 days)",
+              "value": "fresh"
+            },
+            {
+              "label": "Historic (every link since 2006)",
+              "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/majestic/get-new-lost-backlink-calendar",
+      "result_str_template": "Counts retrieved.",
+      "returns": {
+        "properties": {
+          "days": {
+            "description": "Each day's counts, oldest first",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "date": {
+                  "description": "The day, YYYY-MM-DD",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "lost_links": {
+                  "description": "Backlinks lost that day",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "new_links": {
+                  "description": "New backlinks found that day",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total_lost": {
+            "description": "Lost backlinks over all the days",
+            "type": "number"
+          },
+          "total_new": {
+            "description": "New backlinks over all the days",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_ref_domain_info": {
+      "description": "Get Trust Flow, Citation Flow, backlink counts and hosting country for up to 100 root domains, such as those 'List backlinks' returned. Uses 1,000 analysis units.",
+      "display_name": "Get referring domain metrics",
+      "display_str_template": "Get Majestic metrics for referring domains.",
+      "handler": "actions.get_ref_domain_info",
+      "id": "majestic_get_ref_domain_info",
+      "method": "POST",
+      "mock_response": {
+        "domains": [
+          {
+            "CitationFlow": 48,
+            "City": "Mountain View (CA)",
+            "CountryCode": "US",
+            "ExtBackLinks": 920000,
+            "IndexedURLs": 44100,
+            "OriginalItem": "example.org",
+            "RefDomains": 15200,
+            "RootDomain": "example.org",
+            "Status": "Found",
+            "TrustFlow": 52,
+            "topics": [
+              {
+                "topic": "Computers/Internet/Web Design and Development",
+                "trust_flow": 29
+              },
+              {
+                "topic": "Computers/Internet",
+                "trust_flow": 28
+              }
+            ]
+          }
+        ],
+        "total": 1
+      },
+      "name": "get_ref_domain_info",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "Up to 100 root domains, one per item. A subdomain counts as its root domain.",
+          "display_name": "Domains",
+          "name": "domains",
+          "required": true,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
+          "name": "index",
+          "options": [
+            {
+              "label": "Fresh (crawled in the last 120 days)",
+              "value": "fresh"
+            },
+            {
+              "label": "Historic (every link since 2006)",
+              "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/majestic/get-ref-domain-info",
+      "result_str_template": "Domain metrics retrieved.",
+      "returns": {
+        "properties": {
+          "domains": {
+            "description": "Each domain's metrics",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "CitationFlow": {
+                  "description": "Its Citation Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "City": {
+                  "description": "The city it is hosted in",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "CountryCode": {
+                  "description": "Where it is hosted",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ExtBackLinks": {
+                  "description": "Its backlinks",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "IndexedURLs": {
+                  "description": "Its URLs in the index",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "OriginalItem": {
+                  "description": "The domain as asked",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "RefDomains": {
+                  "description": "Its referring domains",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "RootDomain": {
+                  "description": "The root domain",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Status": {
+                  "description": "Found when Majestic knows it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TrustFlow": {
+                  "description": "Its Trust Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "topics": {
+                  "description": "The Topical Trust Flow topics, strongest first",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "topic": {
+                        "description": "The topic, such as Computers/Internet",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "trust_flow": {
+                        "description": "Trust Flow in that topic, 0 to 100",
+                        "nullable": true,
+                        "type": "number"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many were returned",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
     "get_subscription_usage": {
-      "description": "Read current analysis and retrieval unit allowances.",
-      "display_name": "Get Majestic subscription usage",
+      "description": "Get the analysis, retrieval and index item units left on your Majestic API plan, and when each subscription ends. Free.",
+      "display_name": "Get subscription usage",
       "display_str_template": "Get Majestic subscription usage.",
       "handler": "actions.get_subscription_usage",
       "id": "majestic_get_subscription_usage",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "Code": "OK",
-          "DataTables": {
-            "Subscriptions": {
-              "Data": [
-                {
-                  "AnalysisResUnits": 50000,
-                  "Expires": "2025-10-22",
-                  "IndexItemInfoResUnits": 15000,
-                  "RetrievalResUnits": 20000,
-                  "Starts": "2025-10-21"
-                }
-              ],
-              "Headers": {}
-            }
-          },
-          "ErrorMessage": "",
-          "FullError": ""
+        "active": true,
+        "analysis_units": 97094051,
+        "index_item_units": 504986,
+        "retrieval_units": 19462890,
+        "subscriptions": [
+          {
+            "AnalysisResUnits": 96094051,
+            "Expires": "2026-12-25 15:05:40",
+            "IndexItemInfoResUnits": 499986,
+            "RetrievalResUnits": 19262890,
+            "Starts": "2026-11-25 15:06:27"
+          }
+        ],
+        "usage": {
+          "GetTopPagesAnalysisResUnitsCost": 5000,
+          "SubscriptionIsActive": 1,
+          "TotalAnalysisResUnits": 97094051,
+          "TotalIndexItemInfoResUnits": 504986,
+          "TotalRetrievalResUnits": 19462890
         }
       },
       "name": "get_subscription_usage",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_fields",
       "parameters": [],
       "path": "/actions/library/majestic/get-subscription-usage",
-      "result_str_template": "Get Majestic subscription usage completed.",
+      "result_str_template": "Subscription usage retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Majestic.",
-            "properties": {
-              "Code": {
-                "description": "Code.",
-                "type": "string"
-              },
-              "DataTables": {
-                "description": "DataTables.",
-                "properties": {
-                  "Subscriptions": {
-                    "description": "Subscriptions.",
-                    "properties": {
-                      "Data": {
-                        "description": "Data.",
-                        "items": {
-                          "description": "An entry from the response.",
-                          "properties": {
-                            "AnalysisResUnits": {
-                              "description": "AnalysisResUnits.",
-                              "type": "integer"
-                            },
-                            "Expires": {
-                              "description": "Expires.",
-                              "type": "string"
-                            },
-                            "IndexItemInfoResUnits": {
-                              "description": "IndexItemInfoResUnits.",
-                              "type": "integer"
-                            },
-                            "RetrievalResUnits": {
-                              "description": "RetrievalResUnits.",
-                              "type": "integer"
-                            },
-                            "Starts": {
-                              "description": "Starts.",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "Headers": {
-                        "description": "Headers.",
-                        "properties": {},
-                        "type": "object"
-                      }
-                    },
-                    "type": "object"
-                  }
+          "active": {
+            "description": "True if the plan is active",
+            "type": "boolean"
+          },
+          "analysis_units": {
+            "description": "Analysis units left",
+            "type": "number"
+          },
+          "index_item_units": {
+            "description": "Index item units left",
+            "type": "number"
+          },
+          "retrieval_units": {
+            "description": "Retrieval units left",
+            "type": "number"
+          },
+          "subscriptions": {
+            "description": "Each subscription",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "AnalysisResUnits": {
+                  "description": "Analysis units left",
+                  "nullable": true,
+                  "type": "number"
                 },
-                "type": "object"
+                "Expires": {
+                  "description": "When it ends",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "IndexItemInfoResUnits": {
+                  "description": "Index item units left",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "RetrievalResUnits": {
+                  "description": "Retrieval units left",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Starts": {
+                  "description": "When it started",
+                  "nullable": true,
+                  "type": "string"
+                }
               },
-              "ErrorMessage": {
-                "description": "ErrorMessage.",
-                "type": "string"
-              },
-              "FullError": {
-                "description": "FullError.",
-                "type": "string"
-              }
+              "type": "object"
             },
+            "type": "array"
+          },
+          "usage": {
+            "additionalProperties": true,
+            "description": "Every value Majestic gives, such as each command's cost",
             "type": "object"
           }
         },
@@ -250,62 +1254,283 @@
       ]
     },
     "list_anchor_text": {
-      "description": "Read the text commonly used in links to a target.",
-      "display_name": "List backlink anchor text",
-      "display_str_template": "List backlink anchor text.",
+      "description": "List the link texts other sites use to link to a site or page, with how many domains and links use each. Uses 1,000 analysis units. Gets one page.",
+      "display_name": "List anchor text",
+      "display_str_template": "List Majestic anchor text of {target}.",
       "handler": "actions.list_anchor_text",
       "id": "majestic_list_anchor_text",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "Code": "OK",
-          "DataTables": {
-            "AnchorText": {
-              "Data": [
-                {
-                  "AnchorText": "Example",
-                  "DeletedLinks": 1,
-                  "RefDomains": 10,
-                  "TotalLinks": 25
-                }
-              ],
-              "Headers": {}
-            }
-          },
-          "ErrorMessage": "",
-          "FullError": ""
-        }
+        "anchor_texts": [
+          {
+            "AnchorText": "majestic seo",
+            "DeletedLinks": 308508,
+            "EstimatedLinkCitationFlow": 46,
+            "EstimatedLinkTrustFlow": 30,
+            "NoFollowLinks": 462389,
+            "RefDomains": 10758,
+            "TotalLinks": 2313917,
+            "topics": [
+              {
+                "topic": "Computers/Internet/Web Design and Development",
+                "trust_flow": 29
+              },
+              {
+                "topic": "Computers/Internet",
+                "trust_flow": 28
+              }
+            ]
+          }
+        ],
+        "has_more": false,
+        "next_offset": 0,
+        "total": 483,
+        "total_backlinks": 42000276,
+        "total_ref_domains": 123478
       },
       "name": "list_anchor_text",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Enter a domain or the full URL to analyze. A domain returns site-wide metrics.",
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
           "display_name": "Domain or URL",
           "name": "target",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Enter the maximum results to use.",
-          "display_name": "Maximum results",
-          "maximum": 100,
+          "description": "Only anchor text with this text in it. Every anchor text if blank.",
+          "display_name": "Text",
+          "name": "filter_text",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How the text must match. Contains if blank.",
+          "display_name": "Match",
+          "name": "match",
+          "options": [
+            {
+              "label": "Contains the text",
+              "value": "contains"
+            },
+            {
+              "label": "Is exactly the text",
+              "value": "exact"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many anchor texts to return, up to 1,000. 10 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
+          "maximum": 1000,
           "minimum": 1,
           "name": "limit",
           "required": false,
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "Select the link index to use.",
-          "display_name": "Link index",
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
           "name": "index",
           "options": [
             {
-              "label": "Fresh",
+              "label": "Fresh (crawled in the last 120 days)",
               "value": "fresh"
             },
             {
-              "label": "Historic",
+              "label": "Historic (every link since 2006)",
+              "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": false,
+          "description": "Group anchor texts that differ only in punctuation.",
+          "display_name": "Remove punctuation",
+          "more_options": true,
+          "name": "clean_text",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "description": "Where to start, from 0: give 'next_offset' from the page before to get the next page.",
+          "display_name": "Start at",
+          "minimum": 0,
+          "more_options": true,
+          "name": "offset",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/majestic/list-anchor-text",
+      "result_str_template": "Anchor text retrieved.",
+      "returns": {
+        "properties": {
+          "anchor_texts": {
+            "description": "The anchor texts",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "AnchorText": {
+                  "description": "The anchor text, in lower case",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "DeletedLinks": {
+                  "description": "Of those, links now gone",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "EstimatedLinkCitationFlow": {
+                  "description": "Estimated Citation Flow of those links",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "EstimatedLinkTrustFlow": {
+                  "description": "Estimated Trust Flow of those links",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "NoFollowLinks": {
+                  "description": "Of those, nofollow links",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "RefDomains": {
+                  "description": "Domains linking with it",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TotalLinks": {
+                  "description": "Links with it",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "topics": {
+                  "description": "The Topical Trust Flow topics, strongest first",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "topic": {
+                        "description": "The topic, such as Computers/Internet",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "trust_flow": {
+                        "description": "Trust Flow in that topic, 0 to 100",
+                        "nullable": true,
+                        "type": "number"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "has_more": {
+            "description": "True if there are more",
+            "type": "boolean"
+          },
+          "next_offset": {
+            "description": "Give this as 'Start at' for the next page; 0 if none",
+            "type": "number"
+          },
+          "total": {
+            "description": "How many anchor texts match",
+            "type": "number"
+          },
+          "total_backlinks": {
+            "description": "Backlinks of the site",
+            "type": "number"
+          },
+          "total_ref_domains": {
+            "description": "Referring domains of the site",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_anchor_text_domains": {
+      "description": "List the domains that link to a site or page with exactly this anchor text. Uses 1,000 analysis units.",
+      "display_name": "List domains using an anchor text",
+      "display_str_template": "List domains linking to {target} as '{anchor_text}'.",
+      "handler": "actions.list_anchor_text_domains",
+      "id": "majestic_list_anchor_text_domains",
+      "method": "POST",
+      "mock_response": {
+        "domains": [
+          {
+            "CitationFlow": 48,
+            "CountryCode": "US",
+            "DeletedLinks": 1,
+            "NoFollowLinks": 0,
+            "RefDomain": "example.org",
+            "TotalLinks": 12,
+            "TrustFlow": 52,
+            "topics": [
+              {
+                "topic": "Computers/Internet/Web Design and Development",
+                "trust_flow": 29
+              },
+              {
+                "topic": "Computers/Internet",
+                "trust_flow": 28
+              }
+            ]
+          }
+        ],
+        "total": 426
+      },
+      "name": "list_anchor_text_domains",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The anchor text, as 'List anchor text' gives it (in lower case).",
+          "display_name": "Anchor text",
+          "name": "anchor_text",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many domains to return, up to 1,000. 10 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
+          "maximum": 1000,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
+          "name": "index",
+          "options": [
+            {
+              "label": "Fresh (crawled in the last 120 days)",
+              "value": "fresh"
+            },
+            {
+              "label": "Historic (every link since 2006)",
               "value": "historic"
             }
           ],
@@ -313,70 +1538,78 @@
           "type": "ParameterType.STRING"
         }
       ],
-      "path": "/actions/library/majestic/list-anchor-text",
-      "result_str_template": "List backlink anchor text completed.",
+      "path": "/actions/library/majestic/list-anchor-text-domains",
+      "result_str_template": "Domains retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Majestic.",
-            "properties": {
-              "Code": {
-                "description": "Code.",
-                "type": "string"
-              },
-              "DataTables": {
-                "description": "DataTables.",
-                "properties": {
-                  "AnchorText": {
-                    "description": "AnchorText.",
+          "domains": {
+            "description": "The domains",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "CitationFlow": {
+                  "description": "Its Citation Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "CountryCode": {
+                  "description": "Where it is hosted",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "DeletedLinks": {
+                  "description": "Of those, links now gone",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "NoFollowLinks": {
+                  "description": "Of those, nofollow links",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "RefDomain": {
+                  "description": "The referring domain",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TotalLinks": {
+                  "description": "Its links with this anchor text",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TrustFlow": {
+                  "description": "Its Trust Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "topics": {
+                  "description": "The Topical Trust Flow topics, strongest first",
+                  "items": {
+                    "additionalProperties": true,
                     "properties": {
-                      "Data": {
-                        "description": "Data.",
-                        "items": {
-                          "description": "An entry from the response.",
-                          "properties": {
-                            "AnchorText": {
-                              "description": "AnchorText.",
-                              "type": "string"
-                            },
-                            "DeletedLinks": {
-                              "description": "DeletedLinks.",
-                              "type": "integer"
-                            },
-                            "RefDomains": {
-                              "description": "RefDomains.",
-                              "type": "integer"
-                            },
-                            "TotalLinks": {
-                              "description": "TotalLinks.",
-                              "type": "integer"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
+                      "topic": {
+                        "description": "The topic, such as Computers/Internet",
+                        "nullable": true,
+                        "type": "string"
                       },
-                      "Headers": {
-                        "description": "Headers.",
-                        "properties": {},
-                        "type": "object"
+                      "trust_flow": {
+                        "description": "Trust Flow in that topic, 0 to 100",
+                        "nullable": true,
+                        "type": "number"
                       }
                     },
                     "type": "object"
-                  }
-                },
-                "type": "object"
+                  },
+                  "type": "array"
+                }
               },
-              "ErrorMessage": {
-                "description": "ErrorMessage.",
-                "type": "string"
-              },
-              "FullError": {
-                "description": "FullError.",
-                "type": "string"
-              }
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
+          },
+          "total": {
+            "description": "How many domains use this anchor text",
+            "type": "number"
           }
         },
         "type": "object"
@@ -386,45 +1619,555 @@
       ]
     },
     "list_backlinks": {
-      "description": "Read the indexed links pointing to a domain or URL.",
+      "description": "List the backlinks to a site or page, with each link's page, anchor text and Trust Flow. Uses 5,000 analysis units, and 5,000 more when it filters or sorts. Gets one page.",
       "display_name": "List backlinks",
-      "display_str_template": "List backlinks.",
+      "display_str_template": "List Majestic backlinks to {target}.",
       "handler": "actions.list_backlinks",
       "id": "majestic_list_backlinks",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "Code": "OK",
-          "DataTables": {
-            "BackLinks": {
-              "Data": [
-                {
-                  "AnchorText": "Example",
-                  "Date": "2025-10-21",
-                  "SourceURL": "https://example.net/articles",
-                  "TargetURL": "https://example.com/"
-                }
-              ],
-              "Headers": {}
-            }
-          },
-          "ErrorMessage": "",
-          "FullError": ""
-        }
+        "backlinks": [
+          {
+            "AnchorText": "majestic seo",
+            "DateLost": "",
+            "FirstIndexedDate": "2026-11-14",
+            "FlagDeleted": 0,
+            "FlagImages": 0,
+            "FlagNoFollow": 0,
+            "FlagRedirect": 0,
+            "LastSeenDate": "2026-12-08",
+            "LinkType": "TextLink",
+            "ReasonLost": "",
+            "SourceCitationFlow": 44,
+            "SourceLanguage": "en",
+            "SourceTitle": "Useful SEO resources",
+            "SourceTrustFlow": 38,
+            "SourceURL": "https://www.example.org/resources/",
+            "TargetCitationFlow": 63,
+            "TargetTrustFlow": 51,
+            "TargetURL": "https://majestic.com/"
+          }
+        ],
+        "has_more": false,
+        "next_offset": 0,
+        "total_backlinks": 5409178
       },
       "name": "list_backlinks",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Enter a domain or the full URL to analyze. A domain returns site-wide metrics.",
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
           "display_name": "Domain or URL",
           "name": "target",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Enter the maximum results to use.",
-          "display_name": "Maximum results",
+          "description": "How many backlinks to return, up to 50,000. 100 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
+          "maximum": 50000,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
+          "name": "index",
+          "options": [
+            {
+              "label": "Fresh (crawled in the last 120 days)",
+              "value": "fresh"
+            },
+            {
+              "label": "Historic (every link since 2006)",
+              "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": false,
+          "description": "Leave out links Majestic found gone.",
+          "display_name": "Live links only",
+          "name": "live_only",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "description": "Only links from pages with at least this Trust Flow.",
+          "display_name": "Lowest Trust Flow",
+          "maximum": 100,
+          "minimum": 0,
+          "name": "min_trust_flow",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "default": false,
+          "description": "Leave out nofollow links.",
+          "display_name": "Followed links only",
+          "name": "follow_only",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "description": "Only links of this type. Every type if blank.",
+          "display_name": "Link type",
+          "more_options": true,
+          "name": "link_type",
+          "options": [
+            {
+              "label": "Text link",
+              "value": "TextLink"
+            },
+            {
+              "label": "Image link",
+              "value": "ImageLink"
+            },
+            {
+              "label": "Redirect",
+              "value": "Redirect"
+            },
+            {
+              "label": "Frame",
+              "value": "Frame"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only links from pages in this language, as a two-letter code such as en.",
+          "display_name": "Language",
+          "more_options": true,
+          "name": "language",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The order of the links. Majestic's own order if blank.",
+          "display_name": "Sort by",
+          "more_options": true,
+          "name": "sort_by",
+          "options": [
+            {
+              "label": "Trust Flow of the linking page",
+              "value": "SourceTrustFlow"
+            },
+            {
+              "label": "Citation Flow of the linking page",
+              "value": "SourceCitationFlow"
+            },
+            {
+              "label": "Trust Flow of the linking domain",
+              "value": "DomainTrustFlow"
+            },
+            {
+              "label": "Citation Flow of the linking domain",
+              "value": "DomainCitationFlow"
+            },
+            {
+              "label": "First seen",
+              "value": "FirstSeen"
+            },
+            {
+              "label": "Last seen",
+              "value": "LastSeen"
+            },
+            {
+              "label": "Date lost",
+              "value": "DateDeleted"
+            },
+            {
+              "label": "Anchor text",
+              "value": "AnchorText"
+            },
+            {
+              "label": "Linking page URL",
+              "value": "SourceUrl"
+            },
+            {
+              "label": "Length of the linked URL",
+              "value": "TargetUrlLength"
+            },
+            {
+              "label": "External links on the linking page",
+              "value": "ExternalOutlinks"
+            },
+            {
+              "label": "Internal links on the linking page",
+              "value": "InternalOutlinks"
+            },
+            {
+              "label": "Domains the linking page links to",
+              "value": "OutDomainsExternal"
+            },
+            {
+              "label": "All links on the linking page",
+              "value": "TotalOutlinks"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Highest or lowest first. Highest if blank.",
+          "display_name": "Order",
+          "more_options": true,
+          "name": "sort_direction",
+          "options": [
+            {
+              "label": "Highest or newest first",
+              "value": "desc"
+            },
+            {
+              "label": "Lowest or oldest first",
+              "value": "asc"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "At most this many links from each linking domain. Every link if blank.",
+          "display_name": "Links per domain",
+          "more_options": true,
+          "name": "per_domain",
+          "options": [
+            {
+              "label": "1 (the best backlink from each domain)",
+              "value": "1"
+            },
+            {
+              "label": "3",
+              "value": "3"
+            },
+            {
+              "label": "10",
+              "value": "10"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": false,
+          "description": "Return each linking page once, even when it links more than once.",
+          "display_name": "One link per page",
+          "more_options": true,
+          "name": "unique_pages",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "description": "Only the top 10 links from this domain, such as example.org.",
+          "display_name": "From domain",
+          "more_options": true,
+          "name": "ref_domain",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only links on this topic, as Majestic names it, such as Computers/Internet.",
+          "display_name": "Topic",
+          "more_options": true,
+          "name": "topic",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Where to start, from 0: give 'next_offset' from the page before to get the next page.",
+          "display_name": "Start at",
+          "minimum": 0,
+          "more_options": true,
+          "name": "offset",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/majestic/list-backlinks",
+      "result_str_template": "Backlinks retrieved.",
+      "returns": {
+        "properties": {
+          "backlinks": {
+            "description": "The backlinks",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "AnchorText": {
+                  "description": "The link's text",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "DateLost": {
+                  "description": "When it was lost, if it was",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "FirstIndexedDate": {
+                  "description": "When Majestic first found it, YYYY-MM-DD",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "FlagDeleted": {
+                  "description": "1 if the link is gone",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagImages": {
+                  "description": "1 if it is an image link",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagNoFollow": {
+                  "description": "1 if the link is nofollow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagRedirect": {
+                  "description": "1 if it is a redirect",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "LastSeenDate": {
+                  "description": "When Majestic last saw it, YYYY-MM-DD",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "LinkType": {
+                  "description": "TextLink, ImageLink, Redirect or Frame",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ReasonLost": {
+                  "description": "Why it was lost, if it was",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceCitationFlow": {
+                  "description": "Citation Flow of the linking page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "SourceLanguage": {
+                  "description": "The linking page's language code",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceTitle": {
+                  "description": "The linking page's title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceTrustFlow": {
+                  "description": "Trust Flow of the linking page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "SourceURL": {
+                  "description": "The page the link is on",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TargetCitationFlow": {
+                  "description": "Citation Flow of the linked page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TargetTrustFlow": {
+                  "description": "Trust Flow of the linked page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TargetURL": {
+                  "description": "The page it links to",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "has_more": {
+            "description": "True if there are more",
+            "type": "boolean"
+          },
+          "next_offset": {
+            "description": "Give this as 'Start at' for the next page; 0 if none",
+            "type": "number"
+          },
+          "total_backlinks": {
+            "description": "How many external backlinks the site has in all",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_downloads": {
+      "description": "List your backlinks downloads, with each one's state and the link to its file once it is ready.",
+      "display_name": "List downloads",
+      "display_str_template": "List Majestic downloads.",
+      "handler": "actions.list_downloads",
+      "id": "majestic_list_downloads",
+      "method": "POST",
+      "mock_response": {
+        "downloads": [
+          {
+            "Created": "08/12/2026 14:27:29",
+            "Description": "API Job: DownloadBackLinks (BEF3E03616DBC8F4EAF3CD7770B82CAB)",
+            "Expires": "15/12/2026 14:27:29",
+            "FileSize": "399",
+            "JobID": "BEF3E03616DBC8F4EAF3CD7770B82CAB",
+            "LastError": "",
+            "PublicDownloadLocation": "https://downloads.majestic.com/download_fresh_majestic_com_08_Dec_26_BEF3E03616DBC8F4EAF3CD7770B82CAB.csv.gz",
+            "Status": "4",
+            "ready": true,
+            "status_name": "ReadyForDownload"
+          }
+        ],
+        "total": 1
+      },
+      "name": "list_downloads",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "Only this download. Every download if blank.",
+          "display_name": "Download",
+          "dynamic_source": "downloads",
+          "dynamic_source_allows_custom": true,
+          "name": "job_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/majestic/list-downloads",
+      "result_str_template": "Downloads retrieved.",
+      "returns": {
+        "properties": {
+          "downloads": {
+            "description": "The downloads",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "Created": {
+                  "description": "When it was asked for, DD/MM/YYYY hh:mm:ss",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Description": {
+                  "description": "What was asked for",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Expires": {
+                  "description": "When the file is removed",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "FileSize": {
+                  "description": "The file's size in bytes",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "JobID": {
+                  "description": "The download's job ID",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "LastError": {
+                  "description": "What went wrong, if anything did",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "PublicDownloadLocation": {
+                  "description": "Where to download the .csv.gz file",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Status": {
+                  "description": "Majestic's status code",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ready": {
+                  "description": "True once the file can be downloaded",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "status_name": {
+                  "description": "Its state, such as ReadyForDownload",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many were returned",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_hosted_domains": {
+      "description": "List the domains hosted on the same IP address and subnet as a domain or IP address. Uses 5,000 analysis units.",
+      "display_name": "List co-hosted domains",
+      "display_str_template": "List domains hosted with {domain}.",
+      "handler": "actions.list_hosted_domains",
+      "id": "majestic_list_hosted_domains",
+      "method": "POST",
+      "mock_response": {
+        "country": "US",
+        "domains_on_ip": [],
+        "domains_on_subnet": [
+          {
+            "CitationFlow": 52,
+            "Domain": "example.net",
+            "ExtBackLinks": 8003454,
+            "IPAddress": "203.0.113.*",
+            "RefDomains": 28248,
+            "TrustFlow": 46,
+            "topics": [
+              {
+                "topic": "Computers/Internet/Web Design and Development",
+                "trust_flow": 29
+              },
+              {
+                "topic": "Computers/Internet",
+                "trust_flow": 28
+              }
+            ]
+          }
+        ],
+        "ip": "203.0.113.10"
+      },
+      "name": "list_hosted_domains",
+      "output_formatter": "_hosted",
+      "parameters": [
+        {
+          "description": "A domain, such as example.com, or an IPv4 address.",
+          "display_name": "Domain or IP address",
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many domains to return, up to 100. 10 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
           "maximum": 100,
           "minimum": 1,
           "name": "limit",
@@ -432,16 +2175,16 @@
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "Select the link index to use.",
-          "display_name": "Link index",
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
           "name": "index",
           "options": [
             {
-              "label": "Fresh",
+              "label": "Fresh (crawled in the last 120 days)",
               "value": "fresh"
             },
             {
-              "label": "Historic",
+              "label": "Historic (every link since 2006)",
               "value": "historic"
             }
           ],
@@ -449,70 +2192,137 @@
           "type": "ParameterType.STRING"
         }
       ],
-      "path": "/actions/library/majestic/list-backlinks",
-      "result_str_template": "List backlinks completed.",
+      "path": "/actions/library/majestic/list-hosted-domains",
+      "result_str_template": "Co-hosted domains retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Majestic.",
-            "properties": {
-              "Code": {
-                "description": "Code.",
-                "type": "string"
-              },
-              "DataTables": {
-                "description": "DataTables.",
-                "properties": {
-                  "BackLinks": {
-                    "description": "BackLinks.",
+          "country": {
+            "description": "Where it is hosted",
+            "type": "string"
+          },
+          "domains_on_ip": {
+            "description": "Domains on the same IP address",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "CitationFlow": {
+                  "description": "Its Citation Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Domain": {
+                  "description": "The domain",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ExtBackLinks": {
+                  "description": "Its backlinks",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "IPAddress": {
+                  "description": "Its IP address or subnet",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "RefDomains": {
+                  "description": "Its referring domains",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TrustFlow": {
+                  "description": "Its Trust Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "topics": {
+                  "description": "The Topical Trust Flow topics, strongest first",
+                  "items": {
+                    "additionalProperties": true,
                     "properties": {
-                      "Data": {
-                        "description": "Data.",
-                        "items": {
-                          "description": "An entry from the response.",
-                          "properties": {
-                            "AnchorText": {
-                              "description": "AnchorText.",
-                              "type": "string"
-                            },
-                            "Date": {
-                              "description": "Date.",
-                              "type": "string"
-                            },
-                            "SourceURL": {
-                              "description": "SourceURL.",
-                              "type": "string"
-                            },
-                            "TargetURL": {
-                              "description": "TargetURL.",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
+                      "topic": {
+                        "description": "The topic, such as Computers/Internet",
+                        "nullable": true,
+                        "type": "string"
                       },
-                      "Headers": {
-                        "description": "Headers.",
-                        "properties": {},
-                        "type": "object"
+                      "trust_flow": {
+                        "description": "Trust Flow in that topic, 0 to 100",
+                        "nullable": true,
+                        "type": "number"
                       }
                     },
                     "type": "object"
-                  }
-                },
-                "type": "object"
+                  },
+                  "type": "array"
+                }
               },
-              "ErrorMessage": {
-                "description": "ErrorMessage.",
-                "type": "string"
-              },
-              "FullError": {
-                "description": "FullError.",
-                "type": "string"
-              }
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
+          },
+          "domains_on_subnet": {
+            "description": "Domains on the same subnet",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "CitationFlow": {
+                  "description": "Its Citation Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Domain": {
+                  "description": "The domain",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ExtBackLinks": {
+                  "description": "Its backlinks",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "IPAddress": {
+                  "description": "Its IP address or subnet",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "RefDomains": {
+                  "description": "Its referring domains",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TrustFlow": {
+                  "description": "Its Trust Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "topics": {
+                  "description": "The Topical Trust Flow topics, strongest first",
+                  "items": {
+                    "additionalProperties": true,
+                    "properties": {
+                      "topic": {
+                        "description": "The topic, such as Computers/Internet",
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "trust_flow": {
+                        "description": "Trust Flow in that topic, 0 to 100",
+                        "nullable": true,
+                        "type": "number"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "ip": {
+            "description": "The IP address checked",
+            "type": "string"
           }
         },
         "type": "object"
@@ -522,62 +2332,87 @@
       ]
     },
     "list_linked_domains": {
-      "description": "Read the domains linked from the source.",
-      "display_name": "List outbound linked domains",
-      "display_str_template": "List outbound linked domains.",
+      "description": "Find the domains that link to several sites at once, such as all your competitors but not you. Uses 1,000 analysis units per site.",
+      "display_name": "Find shared referring domains",
+      "display_str_template": "Find domains linking to several sites.",
       "handler": "actions.list_linked_domains",
       "id": "majestic_list_linked_domains",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "Code": "OK",
-          "DataTables": {
-            "Results": {
-              "Data": [
-                {
-                  "Domain": "example.net",
-                  "MatchedLinks": 10,
-                  "Matches": 8,
-                  "Position": 1
-                }
-              ],
-              "Headers": {}
-            }
-          },
-          "ErrorMessage": "",
-          "FullError": ""
-        }
+        "domains": [
+          {
+            "CitationFlow": 48,
+            "CountryCode": "US",
+            "Domain": "example.org",
+            "ExtBackLinks": 920000,
+            "FirstCrawled": "2026-06-14",
+            "IP": "203.0.113.10",
+            "MatchedLinks": 18,
+            "Matches": 1,
+            "Position": 1,
+            "RefDomains": 15200,
+            "Title": "Example",
+            "TrustFlow": 52,
+            "topics": [
+              {
+                "topic": "Computers/Internet/Web Design and Development",
+                "trust_flow": 29
+              },
+              {
+                "topic": "Computers/Internet",
+                "trust_flow": 28
+              }
+            ]
+          }
+        ],
+        "total": 1,
+        "total_ref_domains": 14196
       },
       "name": "list_linked_domains",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Enter a domain or the full URL to analyze. A domain returns site-wide metrics.",
-          "display_name": "Domain or URL",
+          "description": "Up to 10 sites to compare, one per item.",
+          "display_name": "Domains",
           "name": "target",
           "required": true,
-          "type": "ParameterType.STRING"
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
         },
         {
-          "description": "Enter the maximum results to use.",
-          "display_name": "Maximum results",
-          "maximum": 100,
+          "description": "Only domains that link to at least this many of the sites. All of them if blank.",
+          "display_name": "Linking to at least",
+          "maximum": 10,
+          "minimum": 1,
+          "name": "min_matches",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "How many domains to return, up to 10,000. 100 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
+          "maximum": 10000,
           "minimum": 1,
           "name": "limit",
           "required": false,
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "Select the link index to use.",
-          "display_name": "Link index",
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
           "name": "index",
           "options": [
             {
-              "label": "Fresh",
+              "label": "Fresh (crawled in the last 120 days)",
               "value": "fresh"
             },
             {
-              "label": "Historic",
+              "label": "Historic (every link since 2006)",
               "value": "historic"
             }
           ],
@@ -586,69 +2421,522 @@
         }
       ],
       "path": "/actions/library/majestic/list-linked-domains",
-      "result_str_template": "List outbound linked domains completed.",
+      "result_str_template": "Shared referring domains retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Majestic.",
-            "properties": {
-              "Code": {
-                "description": "Code.",
-                "type": "string"
-              },
-              "DataTables": {
-                "description": "DataTables.",
-                "properties": {
-                  "Results": {
-                    "description": "Results.",
+          "domains": {
+            "description": "The referring domains",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "CitationFlow": {
+                  "description": "Its Citation Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "CountryCode": {
+                  "description": "Where it is hosted",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Domain": {
+                  "description": "The referring domain",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ExtBackLinks": {
+                  "description": "Its own backlinks",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FirstCrawled": {
+                  "description": "When Majestic first crawled it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "IP": {
+                  "description": "Its IP address",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "MatchedLinks": {
+                  "description": "Its links to the domains asked about",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Matches": {
+                  "description": "How many of the domains asked about it links to",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Position": {
+                  "description": "Its place in the list",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "RefDomains": {
+                  "description": "Its own referring domains",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Title": {
+                  "description": "Its home page title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TrustFlow": {
+                  "description": "Its Trust Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "topics": {
+                  "description": "The Topical Trust Flow topics, strongest first",
+                  "items": {
+                    "additionalProperties": true,
                     "properties": {
-                      "Data": {
-                        "description": "Data.",
-                        "items": {
-                          "description": "An entry from the response.",
-                          "properties": {
-                            "Domain": {
-                              "description": "Domain.",
-                              "type": "string"
-                            },
-                            "MatchedLinks": {
-                              "description": "MatchedLinks.",
-                              "type": "integer"
-                            },
-                            "Matches": {
-                              "description": "Matches.",
-                              "type": "integer"
-                            },
-                            "Position": {
-                              "description": "Position.",
-                              "type": "integer"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
+                      "topic": {
+                        "description": "The topic, such as Computers/Internet",
+                        "nullable": true,
+                        "type": "string"
                       },
-                      "Headers": {
-                        "description": "Headers.",
-                        "properties": {},
-                        "type": "object"
+                      "trust_flow": {
+                        "description": "Trust Flow in that topic, 0 to 100",
+                        "nullable": true,
+                        "type": "number"
                       }
                     },
                     "type": "object"
-                  }
-                },
-                "type": "object"
+                  },
+                  "type": "array"
+                }
               },
-              "ErrorMessage": {
-                "description": "ErrorMessage.",
-                "type": "string"
-              },
-              "FullError": {
-                "description": "FullError.",
-                "type": "string"
-              }
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
+          },
+          "total": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "total_ref_domains": {
+            "description": "How many referring domains the sites have in all",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_lost_backlinks": {
+      "description": "List the backlinks to a site or page that Majestic found gone on a day or between two days, with why each was lost.",
+      "display_name": "List lost backlinks",
+      "display_str_template": "List lost Majestic backlinks to {target}.",
+      "handler": "actions.list_lost_backlinks",
+      "id": "majestic_list_lost_backlinks",
+      "method": "POST",
+      "mock_response": {
+        "backlinks": [
+          {
+            "AnchorText": "majestic seo",
+            "DateLost": "",
+            "FirstIndexedDate": "2026-11-14",
+            "FlagDeleted": 0,
+            "FlagImages": 0,
+            "FlagNoFollow": 0,
+            "FlagRedirect": 0,
+            "LastSeenDate": "2026-12-08",
+            "LinkType": "TextLink",
+            "ReasonLost": "",
+            "SourceCitationFlow": 44,
+            "SourceLanguage": "en",
+            "SourceTitle": "Useful SEO resources",
+            "SourceTrustFlow": 38,
+            "SourceURL": "https://www.example.org/resources/",
+            "TargetCitationFlow": 63,
+            "TargetTrustFlow": 51,
+            "TargetURL": "https://majestic.com/"
+          }
+        ],
+        "date_from": "2026-12-08",
+        "date_to": "2026-12-08",
+        "total": 1
+      },
+      "name": "list_lost_backlinks",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The first day to read. Leave both dates blank for the newest day Majestic has. Each day read costs 500 analysis units.",
+          "display_name": "From",
+          "name": "date_from",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "The last day to read. The From day if blank.",
+          "display_name": "To",
+          "name": "date_to",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "How many backlinks to return, up to 1,000. 100 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
+          "maximum": 1000,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
+          "name": "index",
+          "options": [
+            {
+              "label": "Fresh (crawled in the last 120 days)",
+              "value": "fresh"
+            },
+            {
+              "label": "Historic (every link since 2006)",
+              "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/majestic/list-lost-backlinks",
+      "result_str_template": "Lost backlinks retrieved.",
+      "returns": {
+        "properties": {
+          "backlinks": {
+            "description": "The backlinks",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "AnchorText": {
+                  "description": "The link's text",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "DateLost": {
+                  "description": "When it was lost, if it was",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "FirstIndexedDate": {
+                  "description": "When Majestic first found it, YYYY-MM-DD",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "FlagDeleted": {
+                  "description": "1 if the link is gone",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagImages": {
+                  "description": "1 if it is an image link",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagNoFollow": {
+                  "description": "1 if the link is nofollow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagRedirect": {
+                  "description": "1 if it is a redirect",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "LastSeenDate": {
+                  "description": "When Majestic last saw it, YYYY-MM-DD",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "LinkType": {
+                  "description": "TextLink, ImageLink, Redirect or Frame",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ReasonLost": {
+                  "description": "Why it was lost, if it was",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceCitationFlow": {
+                  "description": "Citation Flow of the linking page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "SourceLanguage": {
+                  "description": "The linking page's language code",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceTitle": {
+                  "description": "The linking page's title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceTrustFlow": {
+                  "description": "Trust Flow of the linking page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "SourceURL": {
+                  "description": "The page the link is on",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TargetCitationFlow": {
+                  "description": "Citation Flow of the linked page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TargetTrustFlow": {
+                  "description": "Trust Flow of the linked page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TargetURL": {
+                  "description": "The page it links to",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "date_from": {
+            "description": "The first day read, YYYY-MM-DD",
+            "type": "string"
+          },
+          "date_to": {
+            "description": "The last day read, YYYY-MM-DD",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many were returned",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_new_backlinks": {
+      "description": "List the backlinks Majestic found to a site or page on a day or between two days.",
+      "display_name": "List new backlinks",
+      "display_str_template": "List new Majestic backlinks to {target}.",
+      "handler": "actions.list_new_backlinks",
+      "id": "majestic_list_new_backlinks",
+      "method": "POST",
+      "mock_response": {
+        "backlinks": [
+          {
+            "AnchorText": "majestic seo",
+            "DateLost": "",
+            "FirstIndexedDate": "2026-11-14",
+            "FlagDeleted": 0,
+            "FlagImages": 0,
+            "FlagNoFollow": 0,
+            "FlagRedirect": 0,
+            "LastSeenDate": "2026-12-08",
+            "LinkType": "TextLink",
+            "ReasonLost": "",
+            "SourceCitationFlow": 44,
+            "SourceLanguage": "en",
+            "SourceTitle": "Useful SEO resources",
+            "SourceTrustFlow": 38,
+            "SourceURL": "https://www.example.org/resources/",
+            "TargetCitationFlow": 63,
+            "TargetTrustFlow": 51,
+            "TargetURL": "https://majestic.com/"
+          }
+        ],
+        "date_from": "2026-12-08",
+        "date_to": "2026-12-08",
+        "total": 1
+      },
+      "name": "list_new_backlinks",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The first day to read. Leave both dates blank for the newest day Majestic has. Each day read costs 500 analysis units.",
+          "display_name": "From",
+          "name": "date_from",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "The last day to read. The From day if blank.",
+          "display_name": "To",
+          "name": "date_to",
+          "required": false,
+          "type": "ParameterType.DATE"
+        },
+        {
+          "description": "How many backlinks to return, up to 1,000. 100 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
+          "maximum": 1000,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
+          "name": "index",
+          "options": [
+            {
+              "label": "Fresh (crawled in the last 120 days)",
+              "value": "fresh"
+            },
+            {
+              "label": "Historic (every link since 2006)",
+              "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/majestic/list-new-backlinks",
+      "result_str_template": "New backlinks retrieved.",
+      "returns": {
+        "properties": {
+          "backlinks": {
+            "description": "The backlinks",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "AnchorText": {
+                  "description": "The link's text",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "DateLost": {
+                  "description": "When it was lost, if it was",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "FirstIndexedDate": {
+                  "description": "When Majestic first found it, YYYY-MM-DD",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "FlagDeleted": {
+                  "description": "1 if the link is gone",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagImages": {
+                  "description": "1 if it is an image link",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagNoFollow": {
+                  "description": "1 if the link is nofollow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagRedirect": {
+                  "description": "1 if it is a redirect",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "LastSeenDate": {
+                  "description": "When Majestic last saw it, YYYY-MM-DD",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "LinkType": {
+                  "description": "TextLink, ImageLink, Redirect or Frame",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ReasonLost": {
+                  "description": "Why it was lost, if it was",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceCitationFlow": {
+                  "description": "Citation Flow of the linking page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "SourceLanguage": {
+                  "description": "The linking page's language code",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceTitle": {
+                  "description": "The linking page's title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceTrustFlow": {
+                  "description": "Trust Flow of the linking page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "SourceURL": {
+                  "description": "The page the link is on",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TargetCitationFlow": {
+                  "description": "Citation Flow of the linked page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TargetTrustFlow": {
+                  "description": "Trust Flow of the linked page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TargetURL": {
+                  "description": "The page it links to",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "date_from": {
+            "description": "The first day read, YYYY-MM-DD",
+            "type": "string"
+          },
+          "date_to": {
+            "description": "The last day read, YYYY-MM-DD",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many were returned",
+            "type": "number"
           }
         },
         "type": "object"
@@ -658,64 +2946,131 @@
       ]
     },
     "list_referring_domains": {
-      "description": "Read domains linking to the target.",
+      "description": "List the domains that link to a site or page, with each one's Trust Flow and how many links it gives. Uses 1,000 analysis units.",
       "display_name": "List referring domains",
-      "display_str_template": "List referring domains.",
+      "display_str_template": "List Majestic referring domains of {target}.",
       "handler": "actions.list_referring_domains",
       "id": "majestic_list_referring_domains",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "Code": "OK",
-          "DataTables": {
-            "Results": {
-              "Data": [
-                {
-                  "Domain": "example.net",
-                  "MatchedLinks": 32,
-                  "Matches": 12,
-                  "Position": 1,
-                  "RefDomains": 205
-                }
-              ],
-              "Headers": {}
-            }
-          },
-          "ErrorMessage": "",
-          "FullError": ""
-        }
+        "domains": [
+          {
+            "CitationFlow": 48,
+            "CountryCode": "US",
+            "Domain": "example.org",
+            "ExtBackLinks": 920000,
+            "FirstCrawled": "2026-06-14",
+            "IP": "203.0.113.10",
+            "MatchedLinks": 18,
+            "Matches": 1,
+            "Position": 1,
+            "RefDomains": 15200,
+            "Title": "Example",
+            "TrustFlow": 52,
+            "topics": [
+              {
+                "topic": "Computers/Internet/Web Design and Development",
+                "trust_flow": 29
+              },
+              {
+                "topic": "Computers/Internet",
+                "trust_flow": 28
+              }
+            ]
+          }
+        ],
+        "total": 1,
+        "total_ref_domains": 14196
       },
       "name": "list_referring_domains",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Enter a domain or the full URL to analyze. A domain returns site-wide metrics.",
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
           "display_name": "Domain or URL",
           "name": "target",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Enter the maximum results to use.",
-          "display_name": "Maximum results",
-          "maximum": 100,
+          "description": "How many domains to return, up to 10,000. 100 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
+          "maximum": 10000,
           "minimum": 1,
           "name": "limit",
           "required": false,
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "Select the link index to use.",
-          "display_name": "Link index",
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
           "name": "index",
           "options": [
             {
-              "label": "Fresh",
+              "label": "Fresh (crawled in the last 120 days)",
               "value": "fresh"
             },
             {
-              "label": "Historic",
+              "label": "Historic (every link since 2006)",
               "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The order of the domains. Trust Flow if blank.",
+          "display_name": "Sort by",
+          "name": "sort_by",
+          "options": [
+            {
+              "label": "Trust Flow",
+              "value": "13"
+            },
+            {
+              "label": "Citation Flow",
+              "value": "12"
+            },
+            {
+              "label": "Links to the site",
+              "value": "11"
+            },
+            {
+              "label": "Their own referring domains",
+              "value": "2"
+            },
+            {
+              "label": "Their own backlinks",
+              "value": "3"
+            },
+            {
+              "label": "First crawled (domain age)",
+              "value": "6"
+            },
+            {
+              "label": "Last crawled",
+              "value": "7"
+            },
+            {
+              "label": "Alexa rank",
+              "value": "1"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Highest or lowest first. Highest if blank.",
+          "display_name": "Order",
+          "name": "sort_direction",
+          "options": [
+            {
+              "label": "Highest or newest first",
+              "value": "desc"
+            },
+            {
+              "label": "Lowest or oldest first",
+              "value": "asc"
             }
           ],
           "required": false,
@@ -723,73 +3078,198 @@
         }
       ],
       "path": "/actions/library/majestic/list-referring-domains",
-      "result_str_template": "List referring domains completed.",
+      "result_str_template": "Referring domains retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Majestic.",
-            "properties": {
-              "Code": {
-                "description": "Code.",
-                "type": "string"
-              },
-              "DataTables": {
-                "description": "DataTables.",
-                "properties": {
-                  "Results": {
-                    "description": "Results.",
+          "domains": {
+            "description": "The referring domains",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "CitationFlow": {
+                  "description": "Its Citation Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "CountryCode": {
+                  "description": "Where it is hosted",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Domain": {
+                  "description": "The referring domain",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ExtBackLinks": {
+                  "description": "Its own backlinks",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FirstCrawled": {
+                  "description": "When Majestic first crawled it",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "IP": {
+                  "description": "Its IP address",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "MatchedLinks": {
+                  "description": "Its links to the domains asked about",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Matches": {
+                  "description": "How many of the domains asked about it links to",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Position": {
+                  "description": "Its place in the list",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "RefDomains": {
+                  "description": "Its own referring domains",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Title": {
+                  "description": "Its home page title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TrustFlow": {
+                  "description": "Its Trust Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "topics": {
+                  "description": "The Topical Trust Flow topics, strongest first",
+                  "items": {
+                    "additionalProperties": true,
                     "properties": {
-                      "Data": {
-                        "description": "Data.",
-                        "items": {
-                          "description": "An entry from the response.",
-                          "properties": {
-                            "Domain": {
-                              "description": "Domain.",
-                              "type": "string"
-                            },
-                            "MatchedLinks": {
-                              "description": "MatchedLinks.",
-                              "type": "integer"
-                            },
-                            "Matches": {
-                              "description": "Matches.",
-                              "type": "integer"
-                            },
-                            "Position": {
-                              "description": "Position.",
-                              "type": "integer"
-                            },
-                            "RefDomains": {
-                              "description": "RefDomains.",
-                              "type": "integer"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
+                      "topic": {
+                        "description": "The topic, such as Computers/Internet",
+                        "nullable": true,
+                        "type": "string"
                       },
-                      "Headers": {
-                        "description": "Headers.",
-                        "properties": {},
-                        "type": "object"
+                      "trust_flow": {
+                        "description": "Trust Flow in that topic, 0 to 100",
+                        "nullable": true,
+                        "type": "number"
                       }
                     },
                     "type": "object"
-                  }
-                },
-                "type": "object"
+                  },
+                  "type": "array"
+                }
               },
-              "ErrorMessage": {
-                "description": "ErrorMessage.",
-                "type": "string"
-              },
-              "FullError": {
-                "description": "FullError.",
-                "type": "string"
-              }
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
+          },
+          "total": {
+            "description": "How many were returned",
+            "type": "number"
+          },
+          "total_ref_domains": {
+            "description": "How many referring domains the sites have in all",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_related_sites": {
+      "description": "List up to 100 sites often linked to near a site's backlinks: its likely competitors and neighbors. Reads the Fresh index. Uses 5,000 analysis units.",
+      "display_name": "List related sites",
+      "display_str_template": "List sites related to {target}.",
+      "handler": "actions.list_related_sites",
+      "id": "majestic_list_related_sites",
+      "method": "POST",
+      "mock_response": {
+        "domains": [
+          {
+            "CitationFlow": "25",
+            "Domain": "example.net",
+            "Instances": 5,
+            "PrimaryTopicName": "Computers/Internet",
+            "Title": "Example Net",
+            "TrustFlow": "14",
+            "UniqueContexts": 4
+          }
+        ],
+        "total": 103
+      },
+      "name": "list_related_sites",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/majestic/list-related-sites",
+      "result_str_template": "Related sites retrieved.",
+      "returns": {
+        "properties": {
+          "domains": {
+            "description": "The related sites",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "CitationFlow": {
+                  "description": "Its Citation Flow",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Domain": {
+                  "description": "The related domain",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Instances": {
+                  "description": "How often it is linked near your backlinks",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "PrimaryTopicName": {
+                  "description": "Its main topic",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "Title": {
+                  "description": "Its home page title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TrustFlow": {
+                  "description": "Its Trust Flow",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "UniqueContexts": {
+                  "description": "In how many different places",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many related sites Majestic found",
+            "type": "number"
           }
         },
         "type": "object"
@@ -799,62 +3279,69 @@
       ]
     },
     "list_top_backlinks": {
-      "description": "Read the highest-ranked linking pages for a URL.",
+      "description": "List the best live backlink from each domain that links to a site or page. Uses 5,000 analysis units.",
       "display_name": "List top backlinks",
-      "display_str_template": "List top backlinks.",
+      "display_str_template": "List the top Majestic backlinks to {url}.",
       "handler": "actions.list_top_backlinks",
       "id": "majestic_list_top_backlinks",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "Code": "OK",
-          "DataTables": {
-            "URL": {
-              "Data": [
-                {
-                  "ACRank": 6,
-                  "AnchorText": "Example",
-                  "Date": "2025-10-21",
-                  "SourceURL": "https://example.net/articles"
-                }
-              ],
-              "Headers": {}
-            }
-          },
-          "ErrorMessage": "",
-          "FullError": ""
-        }
+        "backlinks": [
+          {
+            "AnchorText": "majestic seo",
+            "DateLost": "",
+            "FirstIndexedDate": "2026-11-14",
+            "FlagDeleted": 0,
+            "FlagImages": 0,
+            "FlagNoFollow": 0,
+            "FlagRedirect": 0,
+            "LastSeenDate": "2026-12-08",
+            "LinkType": "TextLink",
+            "ReasonLost": "",
+            "SourceCitationFlow": 44,
+            "SourceLanguage": "en",
+            "SourceTitle": "Useful SEO resources",
+            "SourceTrustFlow": 38,
+            "SourceURL": "https://www.example.org/resources/",
+            "TargetCitationFlow": 63,
+            "TargetTrustFlow": 51,
+            "TargetURL": "https://majestic.com/"
+          }
+        ],
+        "has_more": false,
+        "next_offset": 0,
+        "total_backlinks": 5409178
       },
       "name": "list_top_backlinks",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Enter the full target URL.",
-          "display_name": "Target URL",
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
+          "display_name": "Domain or URL",
           "name": "url",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Enter the maximum links to use.",
-          "display_name": "Maximum links",
-          "maximum": 100,
+          "description": "How many backlinks to return, up to 50,000. 100 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
+          "maximum": 50000,
           "minimum": 1,
           "name": "limit",
           "required": false,
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "Select the link index to use.",
-          "display_name": "Link index",
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
           "name": "index",
           "options": [
             {
-              "label": "Fresh",
+              "label": "Fresh (crawled in the last 120 days)",
               "value": "fresh"
             },
             {
-              "label": "Historic",
+              "label": "Historic (every link since 2006)",
               "value": "historic"
             }
           ],
@@ -863,69 +3350,120 @@
         }
       ],
       "path": "/actions/library/majestic/list-top-backlinks",
-      "result_str_template": "List top backlinks completed.",
+      "result_str_template": "Backlinks retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Majestic.",
-            "properties": {
-              "Code": {
-                "description": "Code.",
-                "type": "string"
-              },
-              "DataTables": {
-                "description": "DataTables.",
-                "properties": {
-                  "URL": {
-                    "description": "URL.",
-                    "properties": {
-                      "Data": {
-                        "description": "Data.",
-                        "items": {
-                          "description": "An entry from the response.",
-                          "properties": {
-                            "ACRank": {
-                              "description": "ACRank.",
-                              "type": "integer"
-                            },
-                            "AnchorText": {
-                              "description": "AnchorText.",
-                              "type": "string"
-                            },
-                            "Date": {
-                              "description": "Date.",
-                              "type": "string"
-                            },
-                            "SourceURL": {
-                              "description": "SourceURL.",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
-                      },
-                      "Headers": {
-                        "description": "Headers.",
-                        "properties": {},
-                        "type": "object"
-                      }
-                    },
-                    "type": "object"
-                  }
+          "backlinks": {
+            "description": "The backlinks",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "AnchorText": {
+                  "description": "The link's text",
+                  "nullable": true,
+                  "type": "string"
                 },
-                "type": "object"
+                "DateLost": {
+                  "description": "When it was lost, if it was",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "FirstIndexedDate": {
+                  "description": "When Majestic first found it, YYYY-MM-DD",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "FlagDeleted": {
+                  "description": "1 if the link is gone",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagImages": {
+                  "description": "1 if it is an image link",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagNoFollow": {
+                  "description": "1 if the link is nofollow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "FlagRedirect": {
+                  "description": "1 if it is a redirect",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "LastSeenDate": {
+                  "description": "When Majestic last saw it, YYYY-MM-DD",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "LinkType": {
+                  "description": "TextLink, ImageLink, Redirect or Frame",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "ReasonLost": {
+                  "description": "Why it was lost, if it was",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceCitationFlow": {
+                  "description": "Citation Flow of the linking page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "SourceLanguage": {
+                  "description": "The linking page's language code",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceTitle": {
+                  "description": "The linking page's title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "SourceTrustFlow": {
+                  "description": "Trust Flow of the linking page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "SourceURL": {
+                  "description": "The page the link is on",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TargetCitationFlow": {
+                  "description": "Citation Flow of the linked page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TargetTrustFlow": {
+                  "description": "Trust Flow of the linked page",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "TargetURL": {
+                  "description": "The page it links to",
+                  "nullable": true,
+                  "type": "string"
+                }
               },
-              "ErrorMessage": {
-                "description": "ErrorMessage.",
-                "type": "string"
-              },
-              "FullError": {
-                "description": "FullError.",
-                "type": "string"
-              }
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
+          },
+          "has_more": {
+            "description": "True if there are more",
+            "type": "boolean"
+          },
+          "next_offset": {
+            "description": "Give this as 'Start at' for the next page; 0 if none",
+            "type": "number"
+          },
+          "total_backlinks": {
+            "description": "How many external backlinks the site has in all",
+            "type": "number"
           }
         },
         "type": "object"
@@ -935,143 +3473,171 @@
       ]
     },
     "list_top_pages": {
-      "description": "Read the top indexed pages ordered by metrics such as backlinks.",
+      "description": "List a site's pages with the most links, with each page's Trust Flow. Also the sure way to see if a URL is in Majestic's index. Uses 5,000 analysis units. Gets one page.",
       "display_name": "List top pages",
-      "display_str_template": "List top pages.",
+      "display_str_template": "List the top pages of {target}.",
       "handler": "actions.list_top_pages",
       "id": "majestic_list_top_pages",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "Code": "OK",
-          "DataTables": {
-            "Matches": {
-              "Data": [
-                {
-                  "CitationFlow": 34,
-                  "ExtBackLinks": 250,
-                  "RefDomains": 30,
-                  "Title": "Example",
-                  "TrustFlow": 28,
-                  "URL": "https://example.com/"
-                }
-              ],
-              "Headers": {}
-            }
-          },
-          "ErrorMessage": "",
-          "FullError": ""
-        }
+        "has_more": false,
+        "next_offset": 0,
+        "pages": [
+          {
+            "CitationFlow": 63,
+            "ExtBackLinks": 2376872,
+            "Language": "en",
+            "LastCrawlResult": "DownloadedSuccessfully",
+            "RefDomains": 8077,
+            "Title": "Majestic: Marketing Search Engine and SEO Backlink Checker",
+            "TrustFlow": 52,
+            "URL": "https://majestic.com/",
+            "topics": [
+              {
+                "topic": "Computers/Internet/Web Design and Development",
+                "trust_flow": 29
+              },
+              {
+                "topic": "Computers/Internet",
+                "trust_flow": 28
+              }
+            ]
+          }
+        ],
+        "total": 11414863
       },
       "name": "list_top_pages",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Enter a domain or the full URL to analyze. A domain returns site-wide metrics.",
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
           "display_name": "Domain or URL",
           "name": "target",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Enter the maximum results to use.",
-          "display_name": "Maximum results",
-          "maximum": 100,
+          "description": "How many pages to return, up to 10,000. 10 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
+          "maximum": 10000,
           "minimum": 1,
           "name": "limit",
           "required": false,
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "Select the link index to use.",
-          "display_name": "Link index",
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
           "name": "index",
           "options": [
             {
-              "label": "Fresh",
+              "label": "Fresh (crawled in the last 120 days)",
               "value": "fresh"
             },
             {
-              "label": "Historic",
+              "label": "Historic (every link since 2006)",
               "value": "historic"
             }
           ],
           "required": false,
           "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Where to start, from 0: give 'next_offset' from the page before to get the next page.",
+          "display_name": "Start at",
+          "maximum": 10000,
+          "minimum": 0,
+          "more_options": true,
+          "name": "offset",
+          "required": false,
+          "type": "ParameterType.NUMBER"
         }
       ],
       "path": "/actions/library/majestic/list-top-pages",
-      "result_str_template": "List top pages completed.",
+      "result_str_template": "Top pages retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Majestic.",
-            "properties": {
-              "Code": {
-                "description": "Code.",
-                "type": "string"
-              },
-              "DataTables": {
-                "description": "DataTables.",
-                "properties": {
-                  "Matches": {
-                    "description": "Matches.",
+          "has_more": {
+            "description": "True if there are more",
+            "type": "boolean"
+          },
+          "next_offset": {
+            "description": "Give this as 'Start at' for the next page; 0 if none",
+            "type": "number"
+          },
+          "pages": {
+            "description": "The pages",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "CitationFlow": {
+                  "description": "Its Citation Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "ExtBackLinks": {
+                  "description": "Its backlinks",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Language": {
+                  "description": "Its language code",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "LastCrawlResult": {
+                  "description": "What the last crawl found",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "RefDomains": {
+                  "description": "Its referring domains",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Title": {
+                  "description": "Its title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TrustFlow": {
+                  "description": "Its Trust Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "URL": {
+                  "description": "The page",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "topics": {
+                  "description": "The Topical Trust Flow topics, strongest first",
+                  "items": {
+                    "additionalProperties": true,
                     "properties": {
-                      "Data": {
-                        "description": "Data.",
-                        "items": {
-                          "description": "An entry from the response.",
-                          "properties": {
-                            "CitationFlow": {
-                              "description": "CitationFlow.",
-                              "type": "integer"
-                            },
-                            "ExtBackLinks": {
-                              "description": "ExtBackLinks.",
-                              "type": "integer"
-                            },
-                            "RefDomains": {
-                              "description": "RefDomains.",
-                              "type": "integer"
-                            },
-                            "Title": {
-                              "description": "Title.",
-                              "type": "string"
-                            },
-                            "TrustFlow": {
-                              "description": "TrustFlow.",
-                              "type": "integer"
-                            },
-                            "URL": {
-                              "description": "URL.",
-                              "type": "string"
-                            }
-                          },
-                          "type": "object"
-                        },
-                        "type": "array"
+                      "topic": {
+                        "description": "The topic, such as Computers/Internet",
+                        "nullable": true,
+                        "type": "string"
                       },
-                      "Headers": {
-                        "description": "Headers.",
-                        "properties": {},
-                        "type": "object"
+                      "trust_flow": {
+                        "description": "Trust Flow in that topic, 0 to 100",
+                        "nullable": true,
+                        "type": "number"
                       }
                     },
                     "type": "object"
-                  }
-                },
-                "type": "object"
+                  },
+                  "type": "array"
+                }
               },
-              "ErrorMessage": {
-                "description": "ErrorMessage.",
-                "type": "string"
-              },
-              "FullError": {
-                "description": "FullError.",
-                "type": "string"
-              }
+              "type": "object"
             },
-            "type": "object"
+            "type": "array"
+          },
+          "total": {
+            "description": "How many pages Majestic knows on the site",
+            "type": "number"
           }
         },
         "type": "object"
@@ -1079,14 +3645,622 @@
       "scopes": [
         "read"
       ]
+    },
+    "list_topics": {
+      "description": "List the topics of the pages linking to a site or page, with its Topical Trust Flow in each. Uses 1,000 analysis units. Gets one page.",
+      "display_name": "List topics",
+      "display_str_template": "List Majestic topics of {target}.",
+      "handler": "actions.list_topics",
+      "id": "majestic_list_topics",
+      "method": "POST",
+      "mock_response": {
+        "has_more": false,
+        "next_offset": 0,
+        "topics": [
+          {
+            "Links": 56189,
+            "LinksFromRefDomains": 2211973,
+            "Pages": 19177,
+            "RefDomains": 3908,
+            "Topic": "Computers/Internet/Web Design and Development",
+            "TopicalTrustFlow": 40
+          }
+        ],
+        "total": 629
+      },
+      "name": "list_topics",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many topics to return, up to 10,000. 100 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
+          "maximum": 10000,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
+          "name": "index",
+          "options": [
+            {
+              "label": "Fresh (crawled in the last 120 days)",
+              "value": "fresh"
+            },
+            {
+              "label": "Historic (every link since 2006)",
+              "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The order of the topics. Topical Trust Flow if blank.",
+          "display_name": "Sort by",
+          "more_options": true,
+          "name": "sort_by",
+          "options": [
+            {
+              "label": "Links",
+              "value": "links"
+            },
+            {
+              "label": "Referring domains",
+              "value": "refdomains"
+            },
+            {
+              "label": "Pages",
+              "value": "pages"
+            },
+            {
+              "label": "Links from referring domains",
+              "value": "linksfromrefdomains"
+            },
+            {
+              "label": "Topic name",
+              "value": "topic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Highest or lowest first. Highest if blank.",
+          "display_name": "Order",
+          "more_options": true,
+          "name": "sort_direction",
+          "options": [
+            {
+              "label": "Highest or newest first",
+              "value": "desc"
+            },
+            {
+              "label": "Lowest or oldest first",
+              "value": "asc"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Where to start, from 0: give 'next_offset' from the page before to get the next page.",
+          "display_name": "Start at",
+          "minimum": 0,
+          "more_options": true,
+          "name": "offset",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/majestic/list-topics",
+      "result_str_template": "Topics retrieved.",
+      "returns": {
+        "properties": {
+          "has_more": {
+            "description": "True if there are more",
+            "type": "boolean"
+          },
+          "next_offset": {
+            "description": "Give this as 'Start at' for the next page; 0 if none",
+            "type": "number"
+          },
+          "topics": {
+            "description": "The topics",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "Links": {
+                  "description": "Links from pages on this topic",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "LinksFromRefDomains": {
+                  "description": "Links from those domains",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Pages": {
+                  "description": "Pages on this topic linking",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "RefDomains": {
+                  "description": "Referring domains on this topic",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Topic": {
+                  "description": "The topic",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TopicalTrustFlow": {
+                  "description": "Trust Flow in this topic",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many topics there are",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "search_by_keyword": {
+      "description": "Search Majestic's index for the pages or domains that best match a keyword. Uses 1,000 analysis units. Gets one page.",
+      "display_name": "Search by keyword",
+      "display_str_template": "Search Majestic for {query}.",
+      "handler": "actions.search_by_keyword",
+      "id": "majestic_search_by_keyword",
+      "method": "POST",
+      "mock_response": {
+        "has_more": false,
+        "next_offset": 0,
+        "results": [
+          {
+            "CitationFlow": 63,
+            "Item": "https://majestic.com/",
+            "RankID": 0,
+            "SearchScore": 12415,
+            "Title": "Majestic: Marketing Search Engine and SEO Backlink Checker",
+            "TrustFlow": 52
+          }
+        ],
+        "total": 259090
+      },
+      "name": "search_by_keyword",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The keyword to search for.",
+          "display_name": "Keyword",
+          "name": "query",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Pages or root domains. Pages if blank.",
+          "display_name": "Find",
+          "name": "scope",
+          "options": [
+            {
+              "label": "Pages",
+              "value": "urls"
+            },
+            {
+              "label": "Root domains",
+              "value": "domains"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "How many results to return, up to 100. 10 if blank. Each one uses a retrieval unit.",
+          "display_name": "How many",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Where to start, from 0: give 'next_offset' from the page before to get the next page.",
+          "display_name": "Start at",
+          "maximum": 1000,
+          "minimum": 0,
+          "more_options": true,
+          "name": "offset",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/majestic/search-by-keyword",
+      "result_str_template": "Search results retrieved.",
+      "returns": {
+        "properties": {
+          "has_more": {
+            "description": "True if there are more",
+            "type": "boolean"
+          },
+          "next_offset": {
+            "description": "Give this as 'Start at' for the next page; 0 if none",
+            "type": "number"
+          },
+          "results": {
+            "description": "The results, best first",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "CitationFlow": {
+                  "description": "Its Citation Flow",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Item": {
+                  "description": "The page or domain",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "RankID": {
+                  "description": "Its place in the results, from 0",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "SearchScore": {
+                  "description": "How well it matches",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "Title": {
+                  "description": "Its title",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "TrustFlow": {
+                  "description": "Its Trust Flow",
+                  "nullable": true,
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many matches there are",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "start_backlinks_download": {
+      "description": "Start preparing every backlink of a site as a file to download, beyond the 50,000 'List backlinks' can return. Costs analysis units by the site's size (see 'Get link metrics'). 'List downloads' shows when it is ready.",
+      "display_name": "Start backlinks download",
+      "display_str_template": "Start a Majestic backlinks download for {target}.",
+      "handler": "actions.start_backlinks_download",
+      "id": "majestic_start_backlinks_download",
+      "method": "POST",
+      "mock_response": {
+        "job_id": "BEF3E03616DBC8F4EAF3CD7770B82CAB",
+        "status": "QueuedForProcessing"
+      },
+      "name": "start_backlinks_download",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "A root domain (example.com) for the whole site, a subdomain (blog.example.com), or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which of Majestic's link indexes to read. Fresh if blank.",
+          "display_name": "Index",
+          "name": "index",
+          "options": [
+            {
+              "label": "Fresh (crawled in the last 120 days)",
+              "value": "fresh"
+            },
+            {
+              "label": "Historic (every link since 2006)",
+              "value": "historic"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": false,
+          "description": "Leave out links Majestic found gone.",
+          "display_name": "Live links only",
+          "name": "live_only",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "default": false,
+          "description": "Leave out nofollow links.",
+          "display_name": "Followed links only",
+          "name": "follow_only",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "description": "Don't start if it would cost more analysis units than this. Majestic's default is 1,000,000.",
+          "display_name": "Most units to spend",
+          "minimum": 1,
+          "name": "max_cost",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/majestic/start-backlinks-download",
+      "result_str_template": "Download started.",
+      "returns": {
+        "properties": {
+          "job_id": {
+            "description": "The download's job ID, for 'List downloads'",
+            "type": "string"
+          },
+          "status": {
+            "description": "QueuedForProcessing, or OK if it was ready already",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "submit_urls_to_crawl": {
+      "description": "Ask Majestic to crawl up to 100 URLs, such as new pages or new links, so they reach its index sooner. Uses 50 analysis units a URL.",
+      "display_name": "Submit URLs to crawl",
+      "display_str_template": "Submit URLs to Majestic's crawler.",
+      "handler": "actions.submit_urls_to_crawl",
+      "id": "majestic_submit_urls_to_crawl",
+      "method": "POST",
+      "mock_response": {
+        "submitted": 1,
+        "urls": [
+          "https://example.com/new-page"
+        ]
+      },
+      "name": "submit_urls_to_crawl",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "Up to 100 URLs or domains, one per item.",
+          "display_name": "URLs",
+          "name": "urls",
+          "required": true,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/library/majestic/submit-urls-to-crawl",
+      "result_str_template": "URLs submitted.",
+      "returns": {
+        "properties": {
+          "submitted": {
+            "description": "How many URLs Majestic took",
+            "type": "number"
+          },
+          "urls": {
+            "description": "The URLs sent",
+            "items": {
+              "description": "A URL",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
     }
   },
   "categories": [
     "Analytics"
   ],
-  "description": "Read backlinks, referring domains, anchor text and link index metrics.",
+  "description": "Read backlinks, referring domains, anchor text, Trust Flow and Citation Flow from Majestic's link index, and start workflows when a site gains or loses a backlink or its link metrics change.",
   "display_name": "Majestic",
   "id": "majestic",
   "logo": "https://www.lodol.com/app-icons/majestic-icon.png",
-  "triggers": {}
+  "triggers": {
+    "majestic_citation_flow_changed_trigger": {
+      "description": "Runs each time a site's Citation Flow goes up or down in Majestic's Fresh index, with its new Citation Flow and other link metrics.",
+      "display_name": "Citation Flow changed",
+      "id": "majestic_citation_flow_changed_trigger",
+      "output": {
+        "backlinks": "How many external backlinks it has now",
+        "citation_flow": "Its Citation Flow now, 0 to 100",
+        "metrics": "Everything Get link metrics returns for it",
+        "referring_domains": "How many domains link to it now",
+        "target": "The domain or URL watched",
+        "trust_flow": "Its Trust Flow now, 0 to 100"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The site to watch: a root domain (example.com), a subdomain (blog.example.com) or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true
+        }
+      ]
+    },
+    "majestic_download_ready_trigger": {
+      "description": "Runs once for each backlinks download whose file is ready, with the link to download it.",
+      "display_name": "Backlinks download ready",
+      "id": "majestic_download_ready_trigger",
+      "output": {
+        "description": "What was asked for",
+        "download": "Everything Majestic says about the download",
+        "download_url": "Where to download the .csv.gz file",
+        "expires": "When Majestic removes the file",
+        "file_size": "The file's size in bytes",
+        "job_id": "The download's job ID"
+      },
+      "parameters": []
+    },
+    "majestic_lost_backlink_trigger": {
+      "description": "Runs once for each backlink to a site that Majestic finds gone, with the page it was on and why it was lost. Looks once an hour, at 500 analysis units a look.",
+      "display_name": "Lost backlink",
+      "id": "majestic_lost_backlink_trigger",
+      "output": {
+        "anchor_text": "The link's text",
+        "backlink": "Everything Majestic says about the backlink",
+        "date": "The day Majestic found the change, YYYY-MM-DD",
+        "nofollow": "True if the link is nofollow",
+        "reason_lost": "Why a lost link was lost, if Majestic says",
+        "source_citation_flow": "Citation Flow of the linking page",
+        "source_title": "The linking page's title",
+        "source_trust_flow": "Trust Flow of the linking page",
+        "source_url": "The page the link is on",
+        "target": "The domain or URL watched",
+        "target_url": "The page it links to"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The site to watch: a root domain (example.com), a subdomain (blog.example.com) or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true
+        }
+      ]
+    },
+    "majestic_new_backlink_trigger": {
+      "description": "Runs once for each new backlink Majestic finds to a site, with the linking page, its anchor text and Trust Flow. Looks once an hour, at 500 analysis units a look.",
+      "display_name": "New backlink",
+      "id": "majestic_new_backlink_trigger",
+      "output": {
+        "anchor_text": "The link's text",
+        "backlink": "Everything Majestic says about the backlink",
+        "date": "The day Majestic found the change, YYYY-MM-DD",
+        "nofollow": "True if the link is nofollow",
+        "reason_lost": "Why a lost link was lost, if Majestic says",
+        "source_citation_flow": "Citation Flow of the linking page",
+        "source_title": "The linking page's title",
+        "source_trust_flow": "Trust Flow of the linking page",
+        "source_url": "The page the link is on",
+        "target": "The domain or URL watched",
+        "target_url": "The page it links to"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The site to watch: a root domain (example.com), a subdomain (blog.example.com) or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true
+        }
+      ]
+    },
+    "majestic_referring_domains_changed_trigger": {
+      "description": "Runs each time the number of domains linking to a site changes in Majestic's Fresh index, with the new count and other link metrics.",
+      "display_name": "Referring domains changed",
+      "id": "majestic_referring_domains_changed_trigger",
+      "output": {
+        "backlinks": "How many external backlinks it has now",
+        "citation_flow": "Its Citation Flow now, 0 to 100",
+        "metrics": "Everything Get link metrics returns for it",
+        "referring_domains": "How many domains link to it now",
+        "target": "The domain or URL watched",
+        "trust_flow": "Its Trust Flow now, 0 to 100"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The site to watch: a root domain (example.com), a subdomain (blog.example.com) or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true
+        }
+      ]
+    },
+    "majestic_trust_flow_changed_trigger": {
+      "description": "Runs each time a site's Trust Flow goes up or down in Majestic's Fresh index, with its new Trust Flow and other link metrics.",
+      "display_name": "Trust Flow changed",
+      "id": "majestic_trust_flow_changed_trigger",
+      "output": {
+        "backlinks": "How many external backlinks it has now",
+        "citation_flow": "Its Citation Flow now, 0 to 100",
+        "metrics": "Everything Get link metrics returns for it",
+        "referring_domains": "How many domains link to it now",
+        "target": "The domain or URL watched",
+        "trust_flow": "Its Trust Flow now, 0 to 100"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The site to watch: a root domain (example.com), a subdomain (blog.example.com) or one page's full URL.",
+          "display_name": "Domain or URL",
+          "name": "target",
+          "required": true
+        }
+      ]
+    },
+    "majestic_units_low_trigger": {
+      "description": "Runs once in each subscription period when the units left on your Majestic API plan fall under a threshold you set.",
+      "display_name": "Units running low",
+      "id": "majestic_units_low_trigger",
+      "output": {
+        "remaining": "How many of them are left",
+        "threshold": "The threshold you set",
+        "unit": "The kind of unit running low",
+        "usage": "Everything Get subscription usage returns"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "Which units to watch: TotalAnalysisResUnits (analysis), TotalRetrievalResUnits (retrieval) or TotalIndexItemInfoResUnits (index item). Analysis if blank.",
+          "display_name": "Units",
+          "name": "unit",
+          "required": false
+        },
+        {
+          "arg_index": 1,
+          "description": "Run when fewer than this many units are left, such as 100000.",
+          "display_name": "Threshold",
+          "name": "threshold",
+          "required": true
+        }
+      ]
+    }
+  }
 }

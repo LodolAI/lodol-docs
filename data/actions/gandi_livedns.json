@@ -1,76 +1,1541 @@
 {
   "actions": {
-    "get_record": {
-      "description": "Read the values and cache lifetime for one name and record type.",
-      "display_name": "Get DNS record set",
-      "display_str_template": "Get DNS record set.",
-      "handler": "actions.get_record",
-      "id": "gandi_livedns_get_record",
+    "add_verification_record": {
+      "description": "Add a TXT or CNAME value that proves you own the domain, such as an _acme-challenge for a certificate. Values already there are kept.",
+      "display_name": "Add verification record",
+      "display_str_template": "Add a verification record {record_name} to {domain}.",
+      "handler": "actions.add_verification_record",
+      "id": "gandi_livedns_add_verification_record",
       "method": "POST",
       "mock_response": {
-        "data": {
-          "rrset_name": "www",
-          "rrset_ttl": 3600,
-          "rrset_type": "CNAME",
-          "rrset_values": [
-            "example.org."
-          ]
-        }
+        "domain": "example.com",
+        "rrset_href": "",
+        "rrset_name": "_acme-challenge",
+        "rrset_ttl": 300,
+        "rrset_type": "TXT",
+        "rrset_values": [
+          "\"b7cebcf661243ff8f6bf5a29c7f97ba0\""
+        ]
       },
-      "name": "get_record",
-      "output_formatter": "documented_provider._format_output",
+      "name": "add_verification_record",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Full domain name from List DNS zones, such as example.org.",
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The name in the domain, such as www or _dmarc. Use @ for the domain itself.",
+          "display_name": "Name",
+          "name": "record_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "TXT",
+          "description": "TXT (the usual) or CNAME.",
+          "display_name": "Type",
+          "name": "record_type",
+          "options": [
+            {
+              "label": "TXT (text)",
+              "value": "TXT"
+            },
+            {
+              "label": "CNAME (alias)",
+              "value": "CNAME"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The values the other service gave you, one per entry.",
+          "display_name": "Values",
+          "name": "values",
+          "required": true,
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/add-verification-record",
+      "result_str_template": "Verification record added.",
+      "returns": {
+        "properties": {
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "rrset_href": {
+            "description": "The record's address in Gandi's API",
+            "type": "string"
+          },
+          "rrset_name": {
+            "description": "The name in the domain, @ for the domain itself",
+            "type": "string"
+          },
+          "rrset_ttl": {
+            "description": "Its TTL in seconds",
+            "nullable": true,
+            "type": "number"
+          },
+          "rrset_type": {
+            "description": "The record type",
+            "type": "string"
+          },
+          "rrset_values": {
+            "description": "The record's values",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "add_zone": {
+      "description": "Start serving a domain registered at Gandi from LiveDNS, with an empty zone to add records to.",
+      "display_name": "Add domain to LiveDNS",
+      "display_str_template": "Add {domain} to LiveDNS.",
+      "handler": "actions.add_zone",
+      "id": "gandi_livedns_add_zone",
+      "method": "POST",
+      "mock_response": {
+        "added": true,
+        "domain": "example.com",
+        "message": "Domain Created"
+      },
+      "name": "add_zone",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain to add, such as example.com.",
           "display_name": "Domain",
           "name": "domain",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Name from List DNS record sets. Use @ for the zone apex.",
-          "display_name": "Record name",
+          "description": "The Gandi organization the domains belong to. Leave blank for your personal organization.",
+          "display_name": "Organization",
+          "dynamic_source": "organizations",
+          "dynamic_source_allows_custom": true,
+          "name": "organization",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/add-zone",
+      "result_str_template": "Domain added.",
+      "returns": {
+        "properties": {
+          "added": {
+            "description": "True once Gandi added it",
+            "type": "boolean"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "message": {
+            "description": "Gandi's confirmation message",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "create_record": {
+      "description": "Add a record of a name and type that doesn't exist yet, such as a TXT record to verify a site. Fails if one with other values is already there.",
+      "display_name": "Add DNS record",
+      "display_str_template": "Add a {record_type} record {record_name} to {domain}.",
+      "handler": "actions.create_record",
+      "id": "gandi_livedns_create_record",
+      "method": "POST",
+      "mock_response": {
+        "created": true,
+        "domain": "example.com",
+        "message": "DNS Record Created",
+        "rrset_name": "www",
+        "rrset_type": "A",
+        "rrset_values": [
+          "192.0.2.1"
+        ]
+      },
+      "name": "create_record",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The name in the domain, such as www or _dmarc. Use @ for the domain itself.",
+          "display_name": "Name",
           "name": "record_name",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Record type from List DNS record sets, such as A or CNAME.",
-          "display_name": "Record type",
+          "description": "The kind of record.",
+          "display_name": "Type",
           "name": "record_type",
+          "options": [
+            {
+              "label": "A (IPv4 address)",
+              "value": "A"
+            },
+            {
+              "label": "AAAA (IPv6 address)",
+              "value": "AAAA"
+            },
+            {
+              "label": "ALIAS (alias at the domain itself)",
+              "value": "ALIAS"
+            },
+            {
+              "label": "CAA (certificate authority)",
+              "value": "CAA"
+            },
+            {
+              "label": "CDS (child DS)",
+              "value": "CDS"
+            },
+            {
+              "label": "CNAME (alias)",
+              "value": "CNAME"
+            },
+            {
+              "label": "DNAME (alias for a subtree)",
+              "value": "DNAME"
+            },
+            {
+              "label": "DS (delegation signer)",
+              "value": "DS"
+            },
+            {
+              "label": "HTTPS (HTTPS service binding)",
+              "value": "HTTPS"
+            },
+            {
+              "label": "KEY (public key)",
+              "value": "KEY"
+            },
+            {
+              "label": "LOC (location)",
+              "value": "LOC"
+            },
+            {
+              "label": "MX (mail server)",
+              "value": "MX"
+            },
+            {
+              "label": "NAPTR (naming authority pointer)",
+              "value": "NAPTR"
+            },
+            {
+              "label": "NS (name server)",
+              "value": "NS"
+            },
+            {
+              "label": "OPENPGPKEY (OpenPGP key)",
+              "value": "OPENPGPKEY"
+            },
+            {
+              "label": "PTR (pointer)",
+              "value": "PTR"
+            },
+            {
+              "label": "RP (responsible person)",
+              "value": "RP"
+            },
+            {
+              "label": "SPF (sender policy)",
+              "value": "SPF"
+            },
+            {
+              "label": "SRV (service)",
+              "value": "SRV"
+            },
+            {
+              "label": "SSHFP (SSH fingerprint)",
+              "value": "SSHFP"
+            },
+            {
+              "label": "SVCB (service binding)",
+              "value": "SVCB"
+            },
+            {
+              "label": "TLSA (TLS certificate)",
+              "value": "TLSA"
+            },
+            {
+              "label": "TXT (text)",
+              "value": "TXT"
+            },
+            {
+              "label": "WKS (well-known services)",
+              "value": "WKS"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The record's values, one per entry: an IP address for A, a host name ending in a dot for CNAME, priority and host for MX (10 mail.example.com.), the text for TXT.",
+          "display_name": "Values",
+          "name": "values",
+          "required": true,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "How long other servers may keep the record, 300 to 2592000. Leave blank for Gandi's default.",
+          "display_name": "TTL (seconds)",
+          "maximum": 2592000,
+          "minimum": 300,
+          "name": "ttl",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/create-record",
+      "result_str_template": "DNS record added.",
+      "returns": {
+        "properties": {
+          "created": {
+            "description": "True if it was made, false if it was already there",
+            "type": "boolean"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "message": {
+            "description": "Gandi's confirmation message",
+            "type": "string"
+          },
+          "rrset_name": {
+            "description": "The name in the domain",
+            "type": "string"
+          },
+          "rrset_type": {
+            "description": "The record type",
+            "type": "string"
+          },
+          "rrset_values": {
+            "description": "The values sent",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "create_snapshot": {
+      "description": "Save a copy of a domain's records as they are now, such as before a big change.",
+      "display_name": "Take snapshot",
+      "display_str_template": "Take a snapshot of {domain}.",
+      "handler": "actions.create_snapshot",
+      "id": "gandi_livedns_create_snapshot",
+      "method": "POST",
+      "mock_response": {
+        "domain": "example.com",
+        "id": "f975042c-e219-11ea-b22b-00163e867a15",
+        "message": "Snapshot Created",
+        "name": "Before the move"
+      },
+      "name": "create_snapshot",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "A name for it. Leave blank for today's date.",
+          "display_name": "Name",
+          "name": "name",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/create-snapshot",
+      "result_str_template": "Snapshot taken.",
+      "returns": {
+        "properties": {
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "id": {
+            "description": "The new snapshot's ID",
+            "type": "string"
+          },
+          "message": {
+            "description": "Gandi's confirmation message",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name given, empty for Gandi's own",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
+    "delete_record": {
+      "description": "Delete one name and type's record, with all its values. This can't be undone, but a snapshot can show what it held.",
+      "display_name": "Delete DNS record",
+      "display_str_template": "Delete the {record_type} record {record_name} of {domain}.",
+      "handler": "actions.delete_record",
+      "id": "gandi_livedns_delete_record",
+      "method": "POST",
+      "mock_response": {
+        "deleted": true,
+        "domain": "example.com",
+        "rrset_name": "www",
+        "rrset_type": "CNAME"
+      },
+      "name": "delete_record",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The name in the domain, such as www or _dmarc. Use @ for the domain itself.",
+          "display_name": "Name",
+          "dynamic_source": "record_names",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "record_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The kind of record.",
+          "display_name": "Type",
+          "name": "record_type",
+          "options": [
+            {
+              "label": "A (IPv4 address)",
+              "value": "A"
+            },
+            {
+              "label": "AAAA (IPv6 address)",
+              "value": "AAAA"
+            },
+            {
+              "label": "ALIAS (alias at the domain itself)",
+              "value": "ALIAS"
+            },
+            {
+              "label": "CAA (certificate authority)",
+              "value": "CAA"
+            },
+            {
+              "label": "CDS (child DS)",
+              "value": "CDS"
+            },
+            {
+              "label": "CNAME (alias)",
+              "value": "CNAME"
+            },
+            {
+              "label": "DNAME (alias for a subtree)",
+              "value": "DNAME"
+            },
+            {
+              "label": "DS (delegation signer)",
+              "value": "DS"
+            },
+            {
+              "label": "HTTPS (HTTPS service binding)",
+              "value": "HTTPS"
+            },
+            {
+              "label": "KEY (public key)",
+              "value": "KEY"
+            },
+            {
+              "label": "LOC (location)",
+              "value": "LOC"
+            },
+            {
+              "label": "MX (mail server)",
+              "value": "MX"
+            },
+            {
+              "label": "NAPTR (naming authority pointer)",
+              "value": "NAPTR"
+            },
+            {
+              "label": "NS (name server)",
+              "value": "NS"
+            },
+            {
+              "label": "OPENPGPKEY (OpenPGP key)",
+              "value": "OPENPGPKEY"
+            },
+            {
+              "label": "PTR (pointer)",
+              "value": "PTR"
+            },
+            {
+              "label": "RP (responsible person)",
+              "value": "RP"
+            },
+            {
+              "label": "SOA (start of authority)",
+              "value": "SOA"
+            },
+            {
+              "label": "SPF (sender policy)",
+              "value": "SPF"
+            },
+            {
+              "label": "SRV (service)",
+              "value": "SRV"
+            },
+            {
+              "label": "SSHFP (SSH fingerprint)",
+              "value": "SSHFP"
+            },
+            {
+              "label": "SVCB (service binding)",
+              "value": "SVCB"
+            },
+            {
+              "label": "TLSA (TLS certificate)",
+              "value": "TLSA"
+            },
+            {
+              "label": "TXT (text)",
+              "value": "TXT"
+            },
+            {
+              "label": "WKS (well-known services)",
+              "value": "WKS"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/delete-record",
+      "result_str_template": "DNS record deleted.",
+      "returns": {
+        "properties": {
+          "deleted": {
+            "description": "True once it is deleted",
+            "type": "boolean"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "rrset_name": {
+            "description": "The name",
+            "type": "string"
+          },
+          "rrset_type": {
+            "description": "The record type",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "delete_records_by_name": {
+      "description": "Delete every record of one name, whatever its type, such as a subdomain you no longer use. Not for @, the domain itself.",
+      "display_name": "Delete all records for a name",
+      "display_str_template": "Delete every record of {record_name} in {domain}.",
+      "handler": "actions.delete_records_by_name",
+      "id": "gandi_livedns_delete_records_by_name",
+      "method": "POST",
+      "mock_response": {
+        "deleted": true,
+        "domain": "example.com",
+        "rrset_name": "old"
+      },
+      "name": "delete_records_by_name",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The name in the domain, such as www or _dmarc. Use @ for the domain itself.",
+          "display_name": "Name",
+          "dynamic_source": "record_names",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "record_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/delete-records-by-name",
+      "result_str_template": "DNS records deleted.",
+      "returns": {
+        "properties": {
+          "deleted": {
+            "description": "True once they are deleted",
+            "type": "boolean"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "rrset_name": {
+            "description": "The name",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "delete_snapshot": {
+      "description": "Delete a snapshot. The domain's records don't change. This can't be undone.",
+      "display_name": "Delete snapshot",
+      "display_str_template": "Delete a snapshot of {domain}.",
+      "handler": "actions.delete_snapshot",
+      "id": "gandi_livedns_delete_snapshot",
+      "method": "POST",
+      "mock_response": {
+        "deleted": true,
+        "domain": "example.com",
+        "id": "f975042c-e219-11ea-b22b-00163e867a15"
+      },
+      "name": "delete_snapshot",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The snapshot. Pick one, or give its ID from 'List snapshots'.",
+          "display_name": "Snapshot",
+          "dynamic_source": "snapshots",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "snapshot_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/delete-snapshot",
+      "result_str_template": "Snapshot deleted.",
+      "returns": {
+        "properties": {
+          "deleted": {
+            "description": "True once it is deleted",
+            "type": "boolean"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "id": {
+            "description": "The deleted snapshot's ID",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "delete"
+      ]
+    },
+    "export_zone_file": {
+      "description": "Get a domain's records as a standard zone file (BIND format), to keep as a backup or load into another DNS host.",
+      "display_name": "Export zone file",
+      "display_str_template": "Export the zone file of {domain}.",
+      "handler": "actions.export_zone_file",
+      "id": "gandi_livedns_export_zone_file",
+      "method": "POST",
+      "mock_response": {
+        "domain": "example.com",
+        "lines": 2,
+        "zone_file": "@ 10800 IN A 192.0.2.1\nwww 10800 IN CNAME www.example.net."
+      },
+      "name": "export_zone_file",
+      "output_formatter": "_zone_file",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/export-zone-file",
+      "result_str_template": "Zone file exported.",
+      "returns": {
+        "properties": {
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "lines": {
+            "description": "How many lines it has",
+            "type": "number"
+          },
+          "zone_file": {
+            "description": "The zone file's text",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_dnssec_key": {
+      "description": "Get one DNSSEC key with its public key, fingerprint, tag and DS record.",
+      "display_name": "Get DNSSEC key",
+      "display_str_template": "Get a DNSSEC key of {domain}.",
+      "handler": "actions.get_dnssec_key",
+      "id": "gandi_livedns_get_dnssec_key",
+      "method": "POST",
+      "mock_response": {
+        "algorithm": 13,
+        "algorithm_name": "ECDSAP256SHA256",
+        "deleted": false,
+        "ds": "example.com. 3600 IN DS 50651 13 2 01cc01ee6b2750339245aba473340f589356b889a360380e80a11a36824dfb0d",
+        "fingerprint": "ed5317ae0f6726cc694332d2d636e72f7ec616b96475a0cf3dd9801d0d64f619",
+        "flags": 257,
+        "fqdn": "example.com",
+        "id": "key-001",
+        "key_href": "https://api.gandi.net/v5/livedns/domains/example.com/keys/key-001",
+        "public_key": "rtvYYzLKH/O9IlWUyP5/eMNymj1svKZhK9PVcih019T0KyJ99eyfL6VeOVys22+JQ0Xua7b/0B0RNFfEBsIImg==",
+        "status": "active",
+        "tag": 33695
+      },
+      "name": "get_dnssec_key",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The key. Pick one, or give its ID from 'List DNSSEC keys'.",
+          "display_name": "Key",
+          "dynamic_source": "dnssec_keys",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "key_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/get-dnssec-key",
+      "result_str_template": "DNSSEC key retrieved.",
+      "returns": {
+        "additionalProperties": true,
+        "properties": {
+          "algorithm": {
+            "description": "The algorithm's number",
+            "nullable": true,
+            "type": "number"
+          },
+          "algorithm_name": {
+            "description": "The algorithm, such as ECDSAP256SHA256",
+            "nullable": true,
+            "type": "string"
+          },
+          "deleted": {
+            "description": "True if it is deleted and no longer used",
+            "nullable": true,
+            "type": "boolean"
+          },
+          "ds": {
+            "description": "Its DS record, to give the registry",
+            "nullable": true,
+            "type": "string"
+          },
+          "fingerprint": {
+            "description": "The key's digest",
+            "nullable": true,
+            "type": "string"
+          },
+          "flags": {
+            "description": "256 for a zone signing key, 257 for a key signing key",
+            "nullable": true,
+            "type": "number"
+          },
+          "fqdn": {
+            "description": "The domain it signs",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "description": "The key's ID",
+            "type": "string"
+          },
+          "key_href": {
+            "description": "Its address in Gandi's API",
+            "nullable": true,
+            "type": "string"
+          },
+          "public_key": {
+            "description": "The public part of the key",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "description": "Its status, such as active",
+            "nullable": true,
+            "type": "string"
+          },
+          "tag": {
+            "description": "The key's tag number",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_nameservers": {
+      "description": "Get the name servers a domain uses according to LiveDNS: Gandi's own three, or the NS records set on the domain itself.",
+      "display_name": "Get name servers",
+      "display_str_template": "Get the name servers of {domain}.",
+      "handler": "actions.get_nameservers",
+      "id": "gandi_livedns_get_nameservers",
+      "method": "POST",
+      "mock_response": {
+        "count": 3,
+        "domain": "example.com",
+        "nameservers": [
+          "ns-154-a.gandi.net",
+          "ns-232-b.gandi.net",
+          "ns-109-c.gandi.net"
+        ]
+      },
+      "name": "get_nameservers",
+      "output_formatter": "_strings_list.<locals>.show",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/get-nameservers",
+      "result_str_template": "Name servers retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many there are",
+            "type": "number"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "nameservers": {
+            "description": "The name servers",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_record": {
+      "description": "Get the values and TTL of one name and record type, such as www's CNAME.",
+      "display_name": "Get DNS record set",
+      "display_str_template": "Get the {record_type} record {record_name} of {domain}.",
+      "handler": "actions.get_record",
+      "id": "gandi_livedns_get_record",
+      "method": "POST",
+      "mock_response": {
+        "domain": "example.com",
+        "rrset_href": "https://api.gandi.net/v5/livedns/domains/example.com/records/www/CNAME",
+        "rrset_name": "www",
+        "rrset_ttl": 10800,
+        "rrset_type": "CNAME",
+        "rrset_values": [
+          "www.example.net."
+        ]
+      },
+      "name": "get_record",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The name in the domain, such as www or _dmarc. Use @ for the domain itself.",
+          "display_name": "Name",
+          "dynamic_source": "record_names",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "record_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The kind of record.",
+          "display_name": "Type",
+          "name": "record_type",
+          "options": [
+            {
+              "label": "A (IPv4 address)",
+              "value": "A"
+            },
+            {
+              "label": "AAAA (IPv6 address)",
+              "value": "AAAA"
+            },
+            {
+              "label": "ALIAS (alias at the domain itself)",
+              "value": "ALIAS"
+            },
+            {
+              "label": "CAA (certificate authority)",
+              "value": "CAA"
+            },
+            {
+              "label": "CDS (child DS)",
+              "value": "CDS"
+            },
+            {
+              "label": "CNAME (alias)",
+              "value": "CNAME"
+            },
+            {
+              "label": "DNAME (alias for a subtree)",
+              "value": "DNAME"
+            },
+            {
+              "label": "DS (delegation signer)",
+              "value": "DS"
+            },
+            {
+              "label": "HTTPS (HTTPS service binding)",
+              "value": "HTTPS"
+            },
+            {
+              "label": "KEY (public key)",
+              "value": "KEY"
+            },
+            {
+              "label": "LOC (location)",
+              "value": "LOC"
+            },
+            {
+              "label": "MX (mail server)",
+              "value": "MX"
+            },
+            {
+              "label": "NAPTR (naming authority pointer)",
+              "value": "NAPTR"
+            },
+            {
+              "label": "NS (name server)",
+              "value": "NS"
+            },
+            {
+              "label": "OPENPGPKEY (OpenPGP key)",
+              "value": "OPENPGPKEY"
+            },
+            {
+              "label": "PTR (pointer)",
+              "value": "PTR"
+            },
+            {
+              "label": "RP (responsible person)",
+              "value": "RP"
+            },
+            {
+              "label": "SOA (start of authority)",
+              "value": "SOA"
+            },
+            {
+              "label": "SPF (sender policy)",
+              "value": "SPF"
+            },
+            {
+              "label": "SRV (service)",
+              "value": "SRV"
+            },
+            {
+              "label": "SSHFP (SSH fingerprint)",
+              "value": "SSHFP"
+            },
+            {
+              "label": "SVCB (service binding)",
+              "value": "SVCB"
+            },
+            {
+              "label": "TLSA (TLS certificate)",
+              "value": "TLSA"
+            },
+            {
+              "label": "TXT (text)",
+              "value": "TXT"
+            },
+            {
+              "label": "WKS (well-known services)",
+              "value": "WKS"
+            }
+          ],
           "required": true,
           "type": "ParameterType.STRING"
         }
       ],
       "path": "/actions/library/gandi-livedns/get-record",
-      "result_str_template": "Get DNS record set completed.",
+      "result_str_template": "DNS record retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Gandi LiveDNS.",
-            "properties": {
-              "rrset_name": {
-                "description": "Rrset name.",
-                "type": "string"
-              },
-              "rrset_ttl": {
-                "description": "Rrset ttl.",
-                "type": "integer"
-              },
-              "rrset_type": {
-                "description": "Rrset type.",
-                "type": "string"
-              },
-              "rrset_values": {
-                "description": "Rrset values.",
-                "items": {
-                  "description": "An entry from the response.",
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "rrset_href": {
+            "description": "The record's address in Gandi's API",
+            "type": "string"
+          },
+          "rrset_name": {
+            "description": "The name in the domain, @ for the domain itself",
+            "type": "string"
+          },
+          "rrset_ttl": {
+            "description": "Its TTL in seconds",
+            "nullable": true,
+            "type": "number"
+          },
+          "rrset_type": {
+            "description": "The record type",
+            "type": "string"
+          },
+          "rrset_values": {
+            "description": "The record's values",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_snapshot": {
+      "description": "Get a snapshot with every record the domain had when it was taken.",
+      "display_name": "Get snapshot",
+      "display_str_template": "Get a snapshot of {domain}.",
+      "handler": "actions.get_snapshot",
+      "id": "gandi_livedns_get_snapshot",
+      "method": "POST",
+      "mock_response": {
+        "automatic": false,
+        "created_at": "2026-11-30T12:44:41Z",
+        "href": "https://api.gandi.net/v5/livedns/domains/example.com/snapshots/f975042c-e219-11ea-b22b-00163e867a15",
+        "id": "f975042c-e219-11ea-b22b-00163e867a15",
+        "name": "My new snapshot",
+        "zone_data": [
+          {
+            "rrset_name": "www",
+            "rrset_ttl": 10800,
+            "rrset_type": "CNAME",
+            "rrset_values": [
+              "www.example.net."
+            ]
+          }
+        ]
+      },
+      "name": "get_snapshot",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The snapshot. Pick one, or give its ID from 'List snapshots'.",
+          "display_name": "Snapshot",
+          "dynamic_source": "snapshots",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "snapshot_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/get-snapshot",
+      "result_str_template": "Snapshot retrieved.",
+      "returns": {
+        "additionalProperties": true,
+        "properties": {
+          "automatic": {
+            "description": "True if Gandi took it after a change",
+            "nullable": true,
+            "type": "boolean"
+          },
+          "created_at": {
+            "description": "When it was taken (ISO 8601, UTC)",
+            "nullable": true,
+            "type": "string"
+          },
+          "href": {
+            "description": "Its address in Gandi's API",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "description": "The snapshot's ID",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name",
+            "nullable": true,
+            "type": "string"
+          },
+          "zone_data": {
+            "description": "Every record in the zone when it was taken",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "rrset_name": {
+                  "description": "The name in the domain, @ for the domain itself",
                   "type": "string"
                 },
-                "type": "array"
-              }
+                "rrset_ttl": {
+                  "description": "How long resolvers may keep it, in seconds",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "rrset_type": {
+                  "description": "The record type, such as A, CNAME, MX or TXT",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "rrset_values": {
+                  "description": "The record's values, one per entry",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
+              },
+              "type": "object"
             },
-            "type": "object"
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "get_zone": {
+      "description": "Get a domain's LiveDNS settings, such as whether Gandi takes a snapshot each time a record changes.",
+      "display_name": "Get DNS zone",
+      "display_str_template": "Get DNS zone {domain}.",
+      "handler": "actions.get_zone",
+      "id": "gandi_livedns_get_zone",
+      "method": "POST",
+      "mock_response": {
+        "automatic_snapshots": true,
+        "domain_href": "https://api.gandi.net/v5/livedns/domains/example.com",
+        "domain_keys_href": "https://api.gandi.net/v5/livedns/domains/example.com/keys",
+        "domain_records_href": "https://api.gandi.net/v5/livedns/domains/example.com/records",
+        "fqdn": "example.com"
+      },
+      "name": "get_zone",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/get-zone",
+      "result_str_template": "DNS zone retrieved.",
+      "returns": {
+        "additionalProperties": true,
+        "properties": {
+          "automatic_snapshots": {
+            "description": "True if Gandi takes a snapshot each time a record changes",
+            "nullable": true,
+            "type": "boolean"
+          },
+          "domain_href": {
+            "description": "The domain's address in Gandi's API",
+            "nullable": true,
+            "type": "string"
+          },
+          "domain_keys_href": {
+            "description": "Its DNSSEC keys' address in Gandi's API",
+            "nullable": true,
+            "type": "string"
+          },
+          "domain_records_href": {
+            "description": "Its records' address in Gandi's API",
+            "nullable": true,
+            "type": "string"
+          },
+          "fqdn": {
+            "description": "The domain, such as example.com",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_dnssec_keys": {
+      "description": "List the keys that sign a domain's records, with each one's status and DS record.",
+      "display_name": "List DNSSEC keys",
+      "display_str_template": "List the DNSSEC keys of {domain}.",
+      "handler": "actions.list_dnssec_keys",
+      "id": "gandi_livedns_list_dnssec_keys",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "domain": "example.com",
+        "keys": [
+          {
+            "algorithm": 13,
+            "algorithm_name": "ECDSAP256SHA256",
+            "deleted": false,
+            "ds": "example.com. 3600 IN DS 50651 13 2 01cc01ee6b2750339245aba473340f589356b889a360380e80a11a36824dfb0d",
+            "flags": 257,
+            "fqdn": "example.com",
+            "id": "key-001",
+            "key_href": "https://api.gandi.net/v5/livedns/domains/example.com/keys/key-001",
+            "status": "active"
+          }
+        ]
+      },
+      "name": "list_dnssec_keys",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/list-dnssec-keys",
+      "result_str_template": "DNSSEC keys retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many there are",
+            "type": "number"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "keys": {
+            "description": "The keys",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "algorithm": {
+                  "description": "The algorithm's number",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "algorithm_name": {
+                  "description": "The algorithm, such as ECDSAP256SHA256",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "deleted": {
+                  "description": "True if it is deleted and no longer used",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "ds": {
+                  "description": "Its DS record, to give the registry",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "flags": {
+                  "description": "256 for a zone signing key, 257 for a key signing key",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "fqdn": {
+                  "description": "The domain it signs",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The key's ID",
+                  "type": "string"
+                },
+                "key_href": {
+                  "description": "Its address in Gandi's API",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "status": {
+                  "description": "Its status, such as active",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_organizations": {
+      "description": "List the Gandi organizations your token can reach, with their IDs.",
+      "display_name": "List organizations",
+      "display_str_template": "List organizations.",
+      "handler": "actions.list_organizations",
+      "id": "gandi_livedns_list_organizations",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "organizations": [
+          {
+            "corporate": false,
+            "email": "alice@example.net",
+            "firstname": "Alice",
+            "id": "80548b45-e18d-4cab-adef-e10a8406de4a",
+            "lastname": "Doe",
+            "name": "alice",
+            "orgname": null,
+            "reseller": false,
+            "type": "individual"
+          }
+        ]
+      },
+      "name": "list_organizations",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [],
+      "path": "/actions/library/gandi-livedns/list-organizations",
+      "result_str_template": "Organizations retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many there are",
+            "type": "number"
+          },
+          "organizations": {
+            "description": "The organizations",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "corporate": {
+                  "description": "True for a corporate organization",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "email": {
+                  "description": "Email address",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "firstname": {
+                  "description": "First name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The organization's ID (Gandi's sharing ID)",
+                  "type": "string"
+                },
+                "lastname": {
+                  "description": "Last name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Its unique name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "orgname": {
+                  "description": "The company, association or public body's name",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "reseller": {
+                  "description": "True for a reseller",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "type": {
+                  "description": "individual, company, association or publicbody",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_record_types": {
+      "description": "List the DNS record types LiveDNS supports, such as A, CNAME and TXT.",
+      "display_name": "List record types",
+      "display_str_template": "List record types.",
+      "handler": "actions.list_record_types",
+      "id": "gandi_livedns_list_record_types",
+      "method": "POST",
+      "mock_response": {
+        "count": 5,
+        "types": [
+          "A",
+          "AAAA",
+          "CNAME",
+          "MX",
+          "TXT"
+        ]
+      },
+      "name": "list_record_types",
+      "output_formatter": "_strings_list.<locals>.show",
+      "parameters": [],
+      "path": "/actions/library/gandi-livedns/list-record-types",
+      "result_str_template": "Record types retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many there are",
+            "type": "number"
+          },
+          "types": {
+            "description": "The record types",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -80,36 +1545,154 @@
       ]
     },
     "list_records": {
-      "description": "List the names, types, values, and cache lifetimes of a domain\u2019s DNS record sets.",
+      "description": "List a domain's DNS records with their names, types, values and TTLs, optionally of one type. Gets one page; to see more, run it again with the next page it gives.",
       "display_name": "List DNS record sets",
-      "display_str_template": "List DNS record sets.",
+      "display_str_template": "List DNS records of {domain}.",
       "handler": "actions.list_records",
       "id": "gandi_livedns_list_records",
       "method": "POST",
       "mock_response": {
-        "data": [
+        "count": 1,
+        "domain": "example.com",
+        "has_more": false,
+        "next_page": 0,
+        "page": 1,
+        "records": [
           {
+            "rrset_href": "https://api.gandi.net/v5/livedns/domains/example.com/records/www/CNAME",
             "rrset_name": "www",
-            "rrset_ttl": 3600,
+            "rrset_ttl": 10800,
             "rrset_type": "CNAME",
             "rrset_values": [
-              "example.org."
+              "www.example.net."
             ]
           }
-        ]
+        ],
+        "total": 1
       },
       "name": "list_records",
-      "output_formatter": "documented_provider._format_output",
+      "output_formatter": "_listing.<locals>.show",
       "parameters": [
         {
-          "description": "Full domain name from List DNS zones, such as example.org.",
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
           "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
           "name": "domain",
           "required": true,
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Page number, starting at 1.",
+          "description": "Only records of this type. Leave blank for all.",
+          "display_name": "Type",
+          "name": "record_type",
+          "options": [
+            {
+              "label": "A (IPv4 address)",
+              "value": "A"
+            },
+            {
+              "label": "AAAA (IPv6 address)",
+              "value": "AAAA"
+            },
+            {
+              "label": "ALIAS (alias at the domain itself)",
+              "value": "ALIAS"
+            },
+            {
+              "label": "CAA (certificate authority)",
+              "value": "CAA"
+            },
+            {
+              "label": "CDS (child DS)",
+              "value": "CDS"
+            },
+            {
+              "label": "CNAME (alias)",
+              "value": "CNAME"
+            },
+            {
+              "label": "DNAME (alias for a subtree)",
+              "value": "DNAME"
+            },
+            {
+              "label": "DS (delegation signer)",
+              "value": "DS"
+            },
+            {
+              "label": "HTTPS (HTTPS service binding)",
+              "value": "HTTPS"
+            },
+            {
+              "label": "KEY (public key)",
+              "value": "KEY"
+            },
+            {
+              "label": "LOC (location)",
+              "value": "LOC"
+            },
+            {
+              "label": "MX (mail server)",
+              "value": "MX"
+            },
+            {
+              "label": "NAPTR (naming authority pointer)",
+              "value": "NAPTR"
+            },
+            {
+              "label": "NS (name server)",
+              "value": "NS"
+            },
+            {
+              "label": "OPENPGPKEY (OpenPGP key)",
+              "value": "OPENPGPKEY"
+            },
+            {
+              "label": "PTR (pointer)",
+              "value": "PTR"
+            },
+            {
+              "label": "RP (responsible person)",
+              "value": "RP"
+            },
+            {
+              "label": "SOA (start of authority)",
+              "value": "SOA"
+            },
+            {
+              "label": "SPF (sender policy)",
+              "value": "SPF"
+            },
+            {
+              "label": "SRV (service)",
+              "value": "SRV"
+            },
+            {
+              "label": "SSHFP (SSH fingerprint)",
+              "value": "SSHFP"
+            },
+            {
+              "label": "SVCB (service binding)",
+              "value": "SVCB"
+            },
+            {
+              "label": "TLSA (TLS certificate)",
+              "value": "TLSA"
+            },
+            {
+              "label": "TXT (text)",
+              "value": "TXT"
+            },
+            {
+              "label": "WKS (well-known services)",
+              "value": "WKS"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which page, from 1.",
           "display_name": "Page",
           "minimum": 1,
           "name": "page",
@@ -117,8 +1700,8 @@
           "type": "ParameterType.NUMBER"
         },
         {
-          "description": "Maximum number of results to return.",
-          "display_name": "Results per page",
+          "description": "How many per page, 1 to 100. Leave blank for Gandi's default.",
+          "display_name": "Page size",
           "maximum": 100,
           "minimum": 1,
           "name": "per_page",
@@ -127,33 +1710,441 @@
         }
       ],
       "path": "/actions/library/gandi-livedns/list-records",
-      "result_str_template": "List DNS record sets completed.",
+      "result_str_template": "DNS records retrieved.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Gandi LiveDNS.",
+          "count": {
+            "description": "How many are in this page",
+            "type": "number"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "has_more": {
+            "description": "True if there is another page",
+            "type": "boolean"
+          },
+          "next_page": {
+            "description": "The next page's number, 0 if there is none",
+            "type": "number"
+          },
+          "page": {
+            "description": "This page's number",
+            "type": "number"
+          },
+          "records": {
+            "description": "The DNS record sets",
             "items": {
-              "description": "An entry from the response.",
+              "additionalProperties": true,
               "properties": {
+                "rrset_href": {
+                  "description": "The record's address in Gandi's API",
+                  "nullable": true,
+                  "type": "string"
+                },
                 "rrset_name": {
-                  "description": "Rrset name.",
+                  "description": "The name in the domain, @ for the domain itself",
                   "type": "string"
                 },
                 "rrset_ttl": {
-                  "description": "Rrset ttl.",
-                  "type": "integer"
+                  "description": "How long resolvers may keep it, in seconds",
+                  "nullable": true,
+                  "type": "number"
                 },
                 "rrset_type": {
-                  "description": "Rrset type.",
+                  "description": "The record type, such as A, CNAME, MX or TXT",
+                  "nullable": true,
                   "type": "string"
                 },
                 "rrset_values": {
-                  "description": "Rrset values.",
+                  "description": "The record's values, one per entry",
                   "items": {
-                    "description": "An entry from the response.",
                     "type": "string"
                   },
+                  "nullable": true,
                   "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many there are in all",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_records_by_name": {
+      "description": "List every record of one name in a domain, such as all of www's A, AAAA and TXT records.",
+      "display_name": "List DNS records for a name",
+      "display_str_template": "List the {record_name} records of {domain}.",
+      "handler": "actions.list_records_by_name",
+      "id": "gandi_livedns_list_records_by_name",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "domain": "example.com",
+        "records": [
+          {
+            "rrset_href": "https://api.gandi.net/v5/livedns/domains/example.com/records/www/CNAME",
+            "rrset_name": "www",
+            "rrset_ttl": 10800,
+            "rrset_type": "CNAME",
+            "rrset_values": [
+              "www.example.net."
+            ]
+          }
+        ],
+        "rrset_name": "www"
+      },
+      "name": "list_records_by_name",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The name in the domain, such as www or _dmarc. Use @ for the domain itself.",
+          "display_name": "Name",
+          "dynamic_source": "record_names",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "record_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/list-records-by-name",
+      "result_str_template": "DNS records retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many there are",
+            "type": "number"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "records": {
+            "description": "The DNS record sets of that name",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "rrset_href": {
+                  "description": "The record's address in Gandi's API",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "rrset_name": {
+                  "description": "The name in the domain, @ for the domain itself",
+                  "type": "string"
+                },
+                "rrset_ttl": {
+                  "description": "How long resolvers may keep it, in seconds",
+                  "nullable": true,
+                  "type": "number"
+                },
+                "rrset_type": {
+                  "description": "The record type, such as A, CNAME, MX or TXT",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "rrset_values": {
+                  "description": "The record's values, one per entry",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "rrset_name": {
+            "description": "The name",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_snapshots": {
+      "description": "List a domain's snapshots, the saved copies of its records. Gets one page; to see more, run it again with the next page it gives.",
+      "display_name": "List snapshots",
+      "display_str_template": "List snapshots of {domain}.",
+      "handler": "actions.list_snapshots",
+      "id": "gandi_livedns_list_snapshots",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "domain": "example.com",
+        "has_more": false,
+        "next_page": 0,
+        "page": 1,
+        "snapshots": [
+          {
+            "automatic": false,
+            "created_at": "2026-11-30T12:44:41Z",
+            "href": "https://api.gandi.net/v5/livedns/domains/example.com/snapshots/f975042c-e219-11ea-b22b-00163e867a15",
+            "id": "f975042c-e219-11ea-b22b-00163e867a15",
+            "name": "My new snapshot"
+          }
+        ],
+        "total": 1
+      },
+      "name": "list_snapshots",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "all",
+          "description": "Which snapshots to list.",
+          "display_name": "Which",
+          "name": "snapshot_kind",
+          "options": [
+            {
+              "label": "All snapshots",
+              "value": "all"
+            },
+            {
+              "label": "Automatic only (made after each change)",
+              "value": "automatic"
+            },
+            {
+              "label": "Made by hand only",
+              "value": "manual"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "-date_created",
+          "description": "Newest or oldest first.",
+          "display_name": "Order",
+          "name": "sort",
+          "options": [
+            {
+              "label": "Newest first",
+              "value": "-date_created"
+            },
+            {
+              "label": "Oldest first",
+              "value": "date_created"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which page, from 1.",
+          "display_name": "Page",
+          "minimum": 1,
+          "name": "page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "How many per page, 1 to 100. Leave blank for Gandi's default.",
+          "display_name": "Page size",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "per_page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/list-snapshots",
+      "result_str_template": "Snapshots retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this page",
+            "type": "number"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "has_more": {
+            "description": "True if there is another page",
+            "type": "boolean"
+          },
+          "next_page": {
+            "description": "The next page's number, 0 if there is none",
+            "type": "number"
+          },
+          "page": {
+            "description": "This page's number",
+            "type": "number"
+          },
+          "snapshots": {
+            "description": "The snapshots",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "automatic": {
+                  "description": "True if Gandi took it after a change",
+                  "nullable": true,
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "description": "When it was taken (ISO 8601, UTC)",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "href": {
+                  "description": "Its address in Gandi's API",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The snapshot's ID",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Its name",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many there are in all",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_zones": {
+      "description": "List the domains in Gandi LiveDNS your token can reach. Gets one page; to see more, run it again with the next page it gives.",
+      "display_name": "List DNS zones",
+      "display_str_template": "List DNS zones.",
+      "handler": "actions.list_zones",
+      "id": "gandi_livedns_list_zones",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "has_more": false,
+        "next_page": 0,
+        "page": 1,
+        "total": 1,
+        "zones": [
+          {
+            "domain_href": "https://api.gandi.net/v5/livedns/domains/example.com",
+            "domain_records_href": "https://api.gandi.net/v5/livedns/domains/example.com/records",
+            "fqdn": "example.com"
+          }
+        ]
+      },
+      "name": "list_zones",
+      "output_formatter": "_listing.<locals>.show",
+      "parameters": [
+        {
+          "description": "The Gandi organization the domains belong to. Leave blank for your personal organization.",
+          "display_name": "Organization",
+          "dynamic_source": "organizations",
+          "dynamic_source_allows_custom": true,
+          "name": "organization",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Which page, from 1.",
+          "display_name": "Page",
+          "minimum": 1,
+          "name": "page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "How many per page, 1 to 100. Leave blank for Gandi's default.",
+          "display_name": "Page size",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "per_page",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/list-zones",
+      "result_str_template": "DNS zones retrieved.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many are in this page",
+            "type": "number"
+          },
+          "has_more": {
+            "description": "True if there is another page",
+            "type": "boolean"
+          },
+          "next_page": {
+            "description": "The next page's number, 0 if there is none",
+            "type": "number"
+          },
+          "page": {
+            "description": "This page's number",
+            "type": "number"
+          },
+          "total": {
+            "description": "How many there are in all",
+            "type": "number"
+          },
+          "zones": {
+            "description": "The domains",
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "domain_href": {
+                  "description": "The domain's address in Gandi's API",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "domain_records_href": {
+                  "description": "Its records' address in Gandi's API",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "fqdn": {
+                  "description": "The domain, such as example.com",
+                  "type": "string"
                 }
               },
               "type": "object"
@@ -167,56 +2158,269 @@
         "read"
       ]
     },
-    "list_zones": {
-      "description": "List the Gandi LiveDNS domains your token can access.",
-      "display_name": "List DNS zones",
-      "display_str_template": "List DNS zones.",
-      "handler": "actions.list_zones",
-      "id": "gandi_livedns_list_zones",
+    "rename_snapshot": {
+      "description": "Give a snapshot a new name.",
+      "display_name": "Rename snapshot",
+      "display_str_template": "Rename a snapshot of {domain}.",
+      "handler": "actions.rename_snapshot",
+      "id": "gandi_livedns_rename_snapshot",
       "method": "POST",
       "mock_response": {
-        "data": [
-          {
-            "fqdn": "example.org"
-          }
-        ]
+        "domain": "example.com",
+        "id": "f975042c-e219-11ea-b22b-00163e867a15",
+        "name": "Before the move",
+        "renamed": true
       },
-      "name": "list_zones",
-      "output_formatter": "documented_provider._format_output",
+      "name": "rename_snapshot",
+      "output_formatter": "_fields",
       "parameters": [
         {
-          "description": "Page number, starting at 1.",
-          "display_name": "Page",
-          "minimum": 1,
-          "name": "page",
-          "required": false,
-          "type": "ParameterType.NUMBER"
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
         },
         {
-          "description": "Maximum number of results to return.",
-          "display_name": "Results per page",
-          "maximum": 100,
-          "minimum": 1,
-          "name": "per_page",
+          "description": "The snapshot. Pick one, or give its ID from 'List snapshots'.",
+          "display_name": "Snapshot",
+          "dynamic_source": "snapshots",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "snapshot_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The snapshot's new name.",
+          "display_name": "New name",
+          "name": "name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/rename-snapshot",
+      "result_str_template": "Snapshot renamed.",
+      "returns": {
+        "properties": {
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "id": {
+            "description": "The snapshot's ID",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its new name",
+            "type": "string"
+          },
+          "renamed": {
+            "description": "True once Gandi took the change",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
+    "replace_record": {
+      "description": "Make one name and type's values exactly the ones given, adding the record if it isn't there. Other records are kept.",
+      "display_name": "Set DNS record",
+      "display_str_template": "Set the {record_type} record {record_name} of {domain}.",
+      "handler": "actions.replace_record",
+      "id": "gandi_livedns_replace_record",
+      "method": "POST",
+      "mock_response": {
+        "domain": "example.com",
+        "message": "DNS Record Created",
+        "replaced": true,
+        "rrset_name": "www",
+        "rrset_type": "A",
+        "rrset_values": [
+          "192.0.2.10"
+        ]
+      },
+      "name": "replace_record",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The name in the domain, such as www or _dmarc. Use @ for the domain itself.",
+          "display_name": "Name",
+          "dynamic_source": "record_names",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "record_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The kind of record.",
+          "display_name": "Type",
+          "name": "record_type",
+          "options": [
+            {
+              "label": "A (IPv4 address)",
+              "value": "A"
+            },
+            {
+              "label": "AAAA (IPv6 address)",
+              "value": "AAAA"
+            },
+            {
+              "label": "ALIAS (alias at the domain itself)",
+              "value": "ALIAS"
+            },
+            {
+              "label": "CAA (certificate authority)",
+              "value": "CAA"
+            },
+            {
+              "label": "CDS (child DS)",
+              "value": "CDS"
+            },
+            {
+              "label": "CNAME (alias)",
+              "value": "CNAME"
+            },
+            {
+              "label": "DNAME (alias for a subtree)",
+              "value": "DNAME"
+            },
+            {
+              "label": "DS (delegation signer)",
+              "value": "DS"
+            },
+            {
+              "label": "HTTPS (HTTPS service binding)",
+              "value": "HTTPS"
+            },
+            {
+              "label": "KEY (public key)",
+              "value": "KEY"
+            },
+            {
+              "label": "LOC (location)",
+              "value": "LOC"
+            },
+            {
+              "label": "MX (mail server)",
+              "value": "MX"
+            },
+            {
+              "label": "NAPTR (naming authority pointer)",
+              "value": "NAPTR"
+            },
+            {
+              "label": "NS (name server)",
+              "value": "NS"
+            },
+            {
+              "label": "OPENPGPKEY (OpenPGP key)",
+              "value": "OPENPGPKEY"
+            },
+            {
+              "label": "PTR (pointer)",
+              "value": "PTR"
+            },
+            {
+              "label": "RP (responsible person)",
+              "value": "RP"
+            },
+            {
+              "label": "SPF (sender policy)",
+              "value": "SPF"
+            },
+            {
+              "label": "SRV (service)",
+              "value": "SRV"
+            },
+            {
+              "label": "SSHFP (SSH fingerprint)",
+              "value": "SSHFP"
+            },
+            {
+              "label": "SVCB (service binding)",
+              "value": "SVCB"
+            },
+            {
+              "label": "TLSA (TLS certificate)",
+              "value": "TLSA"
+            },
+            {
+              "label": "TXT (text)",
+              "value": "TXT"
+            },
+            {
+              "label": "WKS (well-known services)",
+              "value": "WKS"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The record's values, one per entry: an IP address for A, a host name ending in a dot for CNAME, priority and host for MX (10 mail.example.com.), the text for TXT.",
+          "display_name": "Values",
+          "name": "values",
+          "required": true,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "How long other servers may keep the record, 300 to 2592000. Leave blank for Gandi's default.",
+          "display_name": "TTL (seconds)",
+          "maximum": 2592000,
+          "minimum": 300,
+          "name": "ttl",
           "required": false,
           "type": "ParameterType.NUMBER"
         }
       ],
-      "path": "/actions/library/gandi-livedns/list-zones",
-      "result_str_template": "List DNS zones completed.",
+      "path": "/actions/library/gandi-livedns/replace-record",
+      "result_str_template": "DNS record set.",
       "returns": {
         "properties": {
-          "data": {
-            "description": "The response from Gandi LiveDNS.",
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "message": {
+            "description": "Gandi's confirmation message",
+            "type": "string"
+          },
+          "replaced": {
+            "description": "True once Gandi took the change",
+            "type": "boolean"
+          },
+          "rrset_name": {
+            "description": "The name in the domain",
+            "type": "string"
+          },
+          "rrset_type": {
+            "description": "The record type",
+            "type": "string"
+          },
+          "rrset_values": {
+            "description": "The values sent",
             "items": {
-              "description": "An entry from the response.",
-              "properties": {
-                "fqdn": {
-                  "description": "Fqdn.",
-                  "type": "string"
-                }
-              },
-              "type": "object"
+              "type": "string"
             },
             "type": "array"
           }
@@ -224,26 +2428,428 @@
         "type": "object"
       },
       "scopes": [
-        "read"
+        "write",
+        "modify"
+      ]
+    },
+    "update_record_values": {
+      "description": "Add values to a record or take some away, or change its TTL, keeping its other values. Removing the last value deletes the record.",
+      "display_name": "Add or remove record values",
+      "display_str_template": "Change the {record_type} record {record_name} of {domain}.",
+      "handler": "actions.update_record_values",
+      "id": "gandi_livedns_update_record_values",
+      "method": "POST",
+      "mock_response": {
+        "domain": "example.com",
+        "exists": true,
+        "rrset_href": "https://api.gandi.net/v5/livedns/domains/example.com/records/www/CNAME",
+        "rrset_name": "www",
+        "rrset_ttl": 10800,
+        "rrset_type": "CNAME",
+        "rrset_values": [
+          "www.example.net."
+        ]
+      },
+      "name": "update_record_values",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The name in the domain, such as www or _dmarc. Use @ for the domain itself.",
+          "display_name": "Name",
+          "dynamic_source": "record_names",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "domain"
+          ],
+          "name": "record_name",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The kind of record.",
+          "display_name": "Type",
+          "name": "record_type",
+          "options": [
+            {
+              "label": "A (IPv4 address)",
+              "value": "A"
+            },
+            {
+              "label": "AAAA (IPv6 address)",
+              "value": "AAAA"
+            },
+            {
+              "label": "ALIAS (alias at the domain itself)",
+              "value": "ALIAS"
+            },
+            {
+              "label": "CAA (certificate authority)",
+              "value": "CAA"
+            },
+            {
+              "label": "CDS (child DS)",
+              "value": "CDS"
+            },
+            {
+              "label": "CNAME (alias)",
+              "value": "CNAME"
+            },
+            {
+              "label": "DNAME (alias for a subtree)",
+              "value": "DNAME"
+            },
+            {
+              "label": "DS (delegation signer)",
+              "value": "DS"
+            },
+            {
+              "label": "HTTPS (HTTPS service binding)",
+              "value": "HTTPS"
+            },
+            {
+              "label": "KEY (public key)",
+              "value": "KEY"
+            },
+            {
+              "label": "LOC (location)",
+              "value": "LOC"
+            },
+            {
+              "label": "MX (mail server)",
+              "value": "MX"
+            },
+            {
+              "label": "NAPTR (naming authority pointer)",
+              "value": "NAPTR"
+            },
+            {
+              "label": "NS (name server)",
+              "value": "NS"
+            },
+            {
+              "label": "OPENPGPKEY (OpenPGP key)",
+              "value": "OPENPGPKEY"
+            },
+            {
+              "label": "PTR (pointer)",
+              "value": "PTR"
+            },
+            {
+              "label": "RP (responsible person)",
+              "value": "RP"
+            },
+            {
+              "label": "SPF (sender policy)",
+              "value": "SPF"
+            },
+            {
+              "label": "SRV (service)",
+              "value": "SRV"
+            },
+            {
+              "label": "SSHFP (SSH fingerprint)",
+              "value": "SSHFP"
+            },
+            {
+              "label": "SVCB (service binding)",
+              "value": "SVCB"
+            },
+            {
+              "label": "TLSA (TLS certificate)",
+              "value": "TLSA"
+            },
+            {
+              "label": "TXT (text)",
+              "value": "TXT"
+            },
+            {
+              "label": "WKS (well-known services)",
+              "value": "WKS"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Values to add, one per entry.",
+          "display_name": "Values to add",
+          "name": "add_values",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Values to take away, one per entry, written as the record shows them.",
+          "display_name": "Values to remove",
+          "name": "remove_values",
+          "required": false,
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "How long other servers may keep the record, 300 to 2592000. Leave blank for Gandi's default.",
+          "display_name": "TTL (seconds)",
+          "maximum": 2592000,
+          "minimum": 300,
+          "name": "ttl",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/update-record-values",
+      "result_str_template": "DNS record changed.",
+      "returns": {
+        "properties": {
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "exists": {
+            "description": "False if no value is left, so the record is gone",
+            "type": "boolean"
+          },
+          "rrset_href": {
+            "description": "The record's address in Gandi's API",
+            "type": "string"
+          },
+          "rrset_name": {
+            "description": "The name in the domain, @ for the domain itself",
+            "type": "string"
+          },
+          "rrset_ttl": {
+            "description": "Its TTL in seconds",
+            "nullable": true,
+            "type": "number"
+          },
+          "rrset_type": {
+            "description": "The record type",
+            "type": "string"
+          },
+          "rrset_values": {
+            "description": "The record's values",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify",
+        "delete"
+      ]
+    },
+    "update_zone_settings": {
+      "description": "Choose whether Gandi takes a snapshot of a domain's records each time one changes. Turning it off speeds up changes to very large zones.",
+      "display_name": "Turn automatic snapshots on or off",
+      "display_str_template": "Change automatic snapshots of {domain}.",
+      "handler": "actions.update_zone_settings",
+      "id": "gandi_livedns_update_zone_settings",
+      "method": "POST",
+      "mock_response": {
+        "automatic_snapshots": true,
+        "domain": "example.com",
+        "message": "Domain updated",
+        "updated": true
+      },
+      "name": "update_zone_settings",
+      "output_formatter": "_fields",
+      "parameters": [
+        {
+          "description": "The domain, such as example.com. Pick one, or give its name from an earlier step.",
+          "display_name": "Domain",
+          "dynamic_source": "zones",
+          "dynamic_source_allows_custom": true,
+          "name": "domain",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Yes to take a snapshot after each change, No to stop.",
+          "display_name": "Automatic snapshots",
+          "name": "automatic_snapshots",
+          "options": [
+            {
+              "label": "Yes",
+              "value": "true"
+            },
+            {
+              "label": "No",
+              "value": "false"
+            }
+          ],
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/gandi-livedns/update-zone-settings",
+      "result_str_template": "Setting changed.",
+      "returns": {
+        "properties": {
+          "automatic_snapshots": {
+            "description": "The setting now",
+            "type": "boolean"
+          },
+          "domain": {
+            "description": "The domain",
+            "type": "string"
+          },
+          "message": {
+            "description": "Gandi's confirmation message",
+            "type": "string"
+          },
+          "updated": {
+            "description": "True once Gandi took the change",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
       ]
     }
   },
   "categories": [
     "Cloud Computing"
   ],
-  "description": "Inventory the domains and DNS record sets that you manage with Gandi LiveDNS.",
+  "description": "Manage the DNS of your Gandi domains: add, set and delete records, add verification records, take snapshots and export zone files, and start workflows when a domain, record, snapshot or name server changes.",
   "display_name": "Gandi LiveDNS",
   "id": "gandi_livedns",
   "logo": "https://www.lodol.com/app-icons/gandi-livedns-icon.png",
   "triggers": {
+    "gandi_livedns_dnssec_key_changed_trigger": {
+      "description": "Runs once for each DNSSEC key added to a Gandi domain, and each time one's status changes or it is deleted.",
+      "display_name": "DNSSEC key added or changed",
+      "id": "gandi_livedns_dnssec_key_changed_trigger",
+      "output": {
+        "deleted": "true if it is deleted",
+        "domain": "The domain the key signs",
+        "ds": "Its DS record, to give the registry",
+        "flags": "256 for a zone signing key, 257 for a key signing key",
+        "key": "Everything Gandi says about the key",
+        "key_id": "The key's ID, for 'Get DNSSEC key'",
+        "status": "Its status, such as active"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The domain to watch, such as example.com.",
+          "display_name": "Domain",
+          "name": "domain",
+          "required": true
+        }
+      ]
+    },
+    "gandi_livedns_nameservers_changed_trigger": {
+      "description": "Runs each time the name servers a Gandi domain uses change, and gives you the new ones.",
+      "display_name": "Name servers changed",
+      "id": "gandi_livedns_nameservers_changed_trigger",
+      "output": {
+        "domain": "The domain",
+        "nameserver_list": "Its name servers now, as a list",
+        "nameservers": "Its name servers now, separated by commas"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The domain to watch, such as example.com.",
+          "display_name": "Domain",
+          "name": "domain",
+          "required": true
+        }
+      ]
+    },
+    "gandi_livedns_new_record_trigger": {
+      "description": "Runs once for each new DNS record (a name and type) in a Gandi domain, and gives you its name, type, values and TTL.",
+      "display_name": "New DNS record",
+      "id": "gandi_livedns_new_record_trigger",
+      "output": {
+        "domain": "The domain the record is in",
+        "name": "The name in the domain, @ for the domain itself",
+        "record": "Everything Gandi says about the record",
+        "record_values": "The record's values, separated by commas",
+        "ttl": "Its TTL in seconds",
+        "type": "The record type, such as A or TXT"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The domain to watch, such as example.com.",
+          "display_name": "Domain",
+          "name": "domain",
+          "required": true
+        }
+      ]
+    },
+    "gandi_livedns_new_snapshot_trigger": {
+      "description": "Runs once for each new snapshot of a Gandi domain's records. With automatic snapshots on, Gandi takes one after every change, so this runs each time the zone changes.",
+      "display_name": "New snapshot",
+      "id": "gandi_livedns_new_snapshot_trigger",
+      "output": {
+        "automatic": "true if Gandi took it after a change",
+        "created_at": "When it was taken (ISO 8601, UTC)",
+        "domain": "The domain the snapshot is of",
+        "name": "Its name",
+        "snapshot": "Everything Gandi says about the snapshot",
+        "snapshot_id": "The snapshot's ID, for 'Get snapshot'"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The domain to watch, such as example.com.",
+          "display_name": "Domain",
+          "name": "domain",
+          "required": true
+        },
+        {
+          "arg_index": 1,
+          "description": "all (the default), automatic for those Gandi takes after each change, or manual for those taken by hand.",
+          "display_name": "Which",
+          "name": "snapshot_kind",
+          "required": false
+        }
+      ]
+    },
     "gandi_livedns_new_zone_trigger": {
-      "description": "Runs when a domain becomes available in your Gandi LiveDNS account.",
+      "description": "Runs once for each domain added to Gandi LiveDNS that your token can reach, and gives you its name.",
       "display_name": "New DNS zone",
       "id": "gandi_livedns_new_zone_trigger",
       "output": {
-        "record": "object with the fields fqdn"
+        "domain": "The domain, such as example.com, for the other actions",
+        "zone": "Everything Gandi says about the domain"
       },
       "parameters": []
+    },
+    "gandi_livedns_record_changed_trigger": {
+      "description": "Runs once for each DNS record added to a Gandi domain, and each time one's values or TTL change. Records already there when the workflow is turned on don't start it.",
+      "display_name": "DNS record added or changed",
+      "id": "gandi_livedns_record_changed_trigger",
+      "output": {
+        "domain": "The domain the record is in",
+        "name": "The name in the domain, @ for the domain itself",
+        "record": "Everything Gandi says about the record",
+        "record_values": "The record's values, separated by commas",
+        "ttl": "Its TTL in seconds",
+        "type": "The record type, such as A or TXT"
+      },
+      "parameters": [
+        {
+          "arg_index": 0,
+          "description": "The domain to watch, such as example.com.",
+          "display_name": "Domain",
+          "name": "domain",
+          "required": true
+        }
+      ]
     }
   }
 }
