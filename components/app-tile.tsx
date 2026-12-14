@@ -1,4 +1,7 @@
+'use client';
+
 import Image from 'next/image';
+import { useState } from 'react';
 import { cn } from '@/lib/cn';
 import { AppMonogram, TILE_SIZES } from '@/components/app-monogram';
 
@@ -6,8 +9,10 @@ import { AppMonogram, TILE_SIZES } from '@/components/app-monogram';
 const LOGO_SIZES = { sm: 22, md: 24, lg: 34 };
 
 /**
- * An app's tile: its logo, or its initials when it has none. Logos sit on
- * white in both themes, since most are drawn for a light background.
+ * An app's tile: its logo, or its initials when it has none or it doesn't
+ * load (a new app's logo reaches lodol.com only with Lodol's next release).
+ * Logos sit on white in both themes, since most are drawn for a light
+ * background.
  */
 export function AppTile({
   name,
@@ -20,7 +25,8 @@ export function AppTile({
   size?: keyof typeof TILE_SIZES;
   className?: string;
 }) {
-  if (!logo) return <AppMonogram name={name} size={size} className={className} />;
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!logo || failed === logo) return <AppMonogram name={name} size={size} className={className} />;
   const pixels = LOGO_SIZES[size];
   return (
     <span
@@ -31,7 +37,14 @@ export function AppTile({
         className,
       )}
     >
-      <Image src={logo} alt="" width={pixels} height={pixels} className="object-contain" />
+      <Image
+        src={logo}
+        alt=""
+        width={pixels}
+        height={pixels}
+        className="object-contain"
+        onError={() => setFailed(logo)}
+      />
     </span>
   );
 }
