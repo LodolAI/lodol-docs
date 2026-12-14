@@ -1364,6 +1364,68 @@ class PublishedSpecsTests(unittest.TestCase):
             )
 
 
+class AppDetailsTests(unittest.TestCase):
+    """``app_details``: an app's logo, categories and triggers come from its
+    spec, and from ``data/apps.json`` only where the spec has none."""
+
+    SPEC_TRIGGER = {
+        "id": "signl4_alert_trigger",
+        "display_name": "New alert",
+        "description": "Runs when an alert is raised.",
+        "parameters": [{"name": "team_id", "display_name": "Team", "required": True}],
+        "output": {"id": "string"},
+    }
+
+    def _spec(self, **extra):
+        return {**_provider("signl4", n=1), **extra}
+
+    def test_the_spec_gives_the_logo_categories_and_triggers(self):
+        details = ren.app_details(
+            self._spec(
+                logo="https://www.lodol.com/app-icons/signl4-icon.png",
+                categories=["IT Operations"],
+                triggers={"signl4_alert_trigger": self.SPEC_TRIGGER},
+            )
+        )
+        self.assertEqual(details["logo"], "https://www.lodol.com/app-icons/signl4-icon.png")
+        self.assertEqual(details["categories"], ["IT Operations"])
+        self.assertEqual(len(details["triggers"]), 1)
+        self.assertEqual(details["triggers"][0]["params"][0]["name"], "team_id")
+
+    def test_the_spec_wins_over_app_data(self):
+        details = ren.app_details(
+            self._spec(logo="https://new/logo.png", categories=["New"], triggers={}),
+            {"logo": "https://old/logo.png", "categories": ["Old"], "triggers": [{"id": "x"}]},
+        )
+        self.assertEqual(details["logo"], "https://new/logo.png")
+        self.assertEqual(details["categories"], ["New"])
+        self.assertEqual(details["triggers"], [])
+
+    def test_app_data_fills_in_for_a_spec_without_them(self):
+        details = ren.app_details(self._spec(), APP)
+        self.assertEqual(details["logo"], APP["logo"])
+        self.assertEqual(details["triggers"], APP["triggers"])
+
+    def test_an_app_missing_from_app_data_still_gets_its_page_details(self):
+        spec = self._spec(
+            logo="https://www.lodol.com/app-icons/signl4-icon.png",
+            categories=["IT Operations"],
+            triggers={"signl4_alert_trigger": self.SPEC_TRIGGER},
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            output_dir = Path(tmp) / "out"
+            ren.render([spec], output_dir, {"apps": {}})
+            page = (output_dir / "signl4.mdx").read_text()
+            self.assertIn("logo: ", page)
+            self.assertIn("triggers: 1", page)
+            self.assertIn("### New alert", page)
+            self.assertIn("team_id", page)
+            entry = json.loads((output_dir / "catalog.json").read_text())["entries"][0]
+            self.assertEqual(entry["logo"], spec["logo"])
+            self.assertEqual(entry["categories"], ["IT Operations"])
+            self.assertEqual(entry["triggers"], 1)
+
+
 class RenderIntegrationTests(unittest.TestCase):
     """End-to-end test through ``render``."""
 
