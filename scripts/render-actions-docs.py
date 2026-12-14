@@ -16,9 +16,12 @@ writes the Integrations tab of the docs:
 * a Markdown copy of each page and of the directory, under
   ``public/docs/``, which AI tools read (see ``/llms.txt``).
 
-Each app's logo, categories and triggers come from ``data/apps.json``,
-which ``scripts/refresh-app-data.py`` writes, until the server publishes
-them with the specs.
+Each app's logo, categories and triggers come from its spec, which the
+server publishes them in. ``data/apps.json``, which
+``scripts/refresh-app-data.py`` writes, gives the directory its category
+groups and order of popularity, and an app's logo, categories and
+triggers only where its spec has none (specs published before the server
+added them).
 
 The artifact is one file per provider, ``data/actions/<provider id>.json``,
 so that no single file approaches GitHub's 100 MB limit.
@@ -785,6 +788,35 @@ def generate_action_section(
 # Triggers
 # ---------------------------------------------------------------------------
 
+def app_details(provider: dict, info: Any = None) -> dict[str, Any]:
+    """An app's logo, categories and triggers. Each comes from the app's
+    spec, which the server publishes them in, and from ``info``, its entry
+    in ``data/apps.json``, only where the spec doesn't carry it: an app the
+    server gives no triggers has none, whatever ``data/apps.json`` says.
+    The spec's triggers are keyed by id and call their filters
+    ``parameters``; they are returned as ``data/apps.json`` has them, a
+    list whose filters are ``params``."""
+    info = info if isinstance(info, dict) else {}
+    details: dict[str, Any] = {}
+    for key in ("logo", "categories"):
+        if key in provider:
+            details[key] = provider[key]
+        elif key in info:
+            details[key] = info[key]
+    if "triggers" in provider:
+        triggers = provider["triggers"]
+        if isinstance(triggers, dict):
+            triggers = list(triggers.values())
+        details["triggers"] = [
+            {**t, "params": t.get("params", t.get("parameters"))}
+            for t in triggers or []
+            if isinstance(t, dict)
+        ]
+    elif "triggers" in info:
+        details["triggers"] = info["triggers"]
+    return details
+
+
 def _trigger_name(trigger: dict) -> str:
     return _one_line(trigger.get("display_name") or trigger.get("id") or "Trigger")
 
@@ -865,8 +897,8 @@ def _first_sentence(text: str) -> str:
 
 
 def generate_provider_mdx(provider: dict, app: dict | None = None) -> str:
-    """An app's or built-in step group's page. ``app`` is the app's entry in
-    ``data/apps.json``: its logo, categories and triggers."""
+    """An app's or built-in step group's page. ``app`` is the app's logo,
+    categories and triggers, as ``app_details`` gives them."""
     display = _one_line(provider["display_name"])
     desc = _one_line(provider.get("description", ""))
     built_in = is_built_in(provider)
@@ -1026,7 +1058,7 @@ def generate_index_markdown(providers: list[dict], app_data: dict | None = None)
     steps = sorted((p for p in providers if is_built_in(p)), key=_sort_key)
 
     def line(p: dict) -> str:
-        info = app_info.get(str(p["id"]))
+        info = app_details(p, app_info.get(str(p["id"])))
         summary = _summary_line(p, info if isinstance(info, dict) else {})
         desc = _first_sentence(p.get("description", ""))
         name = _one_line(p["display_name"])
@@ -1128,8 +1160,9 @@ def generate_catalog(
     providers: list[dict], app_data: dict | None = None
 ) -> dict[str, Any]:
     """What the directory lists and searches, and the counts the home page
-    shows. ``app_data`` is ``data/apps.json``: logos, categories, triggers
-    and the order of popularity."""
+    shows. ``app_data`` is ``data/apps.json``: the category groups, the
+    order of popularity, and logos, categories and triggers for apps whose
+    specs have none."""
     app_data = app_data if isinstance(app_data, dict) else {}
     app_info = app_data.get("apps") if isinstance(app_data.get("apps"), dict) else {}
     entries = []
@@ -1147,8 +1180,7 @@ def generate_catalog(
         if built_in:
             entry["icon"] = BUILT_IN_ICONS.get(str(p["id"]), DEFAULT_BUILT_IN_ICON)
         else:
-            info = app_info.get(str(p["id"]))
-            info = info if isinstance(info, dict) else {}
+            info = app_details(p, app_info.get(str(p["id"])))
             if isinstance(info.get("logo"), str) and info["logo"].startswith("https://"):
                 entry["logo"] = info["logo"]
             categories = [c for c in info.get("categories") or [] if isinstance(c, str)]
@@ -1282,7 +1314,7 @@ def render(
         )
         written += 1
     for p in providers:
-        page = generate_provider_mdx(p, app_info.get(str(p.get("id"))))
+        page = generate_provider_mdx(p, app_details(p, app_info.get(str(p.get("id")))))
         _write(output_dir / f"{provider_path(p)}.mdx", page)
         written += 1
     if markdown_dir is not None:
@@ -1299,7 +1331,7 @@ def _render_markdown(providers: list[dict], markdown_dir: Path, app_data: dict) 
     markdown_dir.mkdir(parents=True)
     _write(markdown_dir.parent / f"{markdown_dir.name}.md", generate_index_markdown(providers, app_data))
     for p in providers:
-        page = generate_provider_markdown(p, app_info.get(str(p.get("id"))))
+        page = generate_provider_markdown(p, app_details(p, app_info.get(str(p.get("id")))))
         _write(markdown_dir / f"{provider_path(p)}.md", page)
     return len(providers) + 1
 

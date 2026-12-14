@@ -44,8 +44,8 @@ If you run into certificate issues:
   `data/actions/` and `data/apps.json`
 - `npm run generate-llms` — Write `/llms.txt`, `/llms-full.txt` and the
   hand-written pages' Markdown copies into `public/`
-- `npm run refresh-app-data` — Refresh apps' logos, categories and
-  triggers in `data/apps.json` from lodol.com (see below)
+- `npm run refresh-app-data` — Refresh the directory's category groups
+  and order of popularity in `data/apps.json` from lodol.com (see below)
 - `npm test` — Run the Jest suite (TypeScript / React)
 - `npm run test:watch` — Re-run tests on file change
 - `npm run test:coverage` — Generate a coverage report
@@ -136,19 +136,16 @@ To preview locally with the current `data/actions/`, just run
 
 ### Logos, categories and triggers
 
-`data/actions/` doesn't carry apps' logos, categories or triggers yet,
-so they live in `data/apps.json`, which the renderer reads alongside it:
-app pages list their triggers, the directory filters by category, and
-logos load from lodol.com. `npm run refresh-app-data` rewrites the file
-from lodol.com (each app's logo and categories, and its triggers'
-names) and keeps the filters and event fields already recorded for each
-trigger. Those come from Lodol's MCP server, since lodol.com doesn't
-show them: for a new trigger, save its `search_triggers` result as JSON
-and run `npm run refresh-app-data -- --trigger-details <file>`. Until
-then, its page lists the trigger by name and description.
+Each app's spec in `data/actions/` carries its logo, categories and
+triggers, which `publish-action-specs` reads from the server and from
+lodol.com's catalog: app pages list their triggers, the directory filters
+by category, and logos load from lodol.com.
 
-The lasting fix is for `publish-action-specs` to publish this data with
-the specs; `data/apps.json` and the refresh script can then go.
+`data/apps.json` holds what the specs don't: the directory's category
+groups and the order of popularity. It also has logos, categories and
+triggers for some apps, which the renderer uses only for an app whose
+spec has none of its own. `npm run refresh-app-data` rewrites the file
+from lodol.com.
 
 ## Writing pages
 
