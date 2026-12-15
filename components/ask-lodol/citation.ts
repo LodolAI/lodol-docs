@@ -64,13 +64,21 @@ export function formatCitationLabel(citation: Citation): string {
 }
 
 /**
+ * A folder group's segment, such as "(docs)": content/docs/(docs)/ groups the
+ * Documentation tab's pages without being part of their addresses. The
+ * server's index once kept it in the URLs it cites, which then led nowhere.
+ */
+const FOLDER_GROUP_SEGMENT = /\/(?:\(|%28)[^/]*(?:\)|%29)(?=\/|$)/gi;
+
+/**
  * Convert the citation's absolute docs URL into a site-relative href so
  * links navigate correctly on localhost and preview deploys too.
  */
 export function citationHref(citation: Citation): string {
   try {
     const url = new URL(citation.url);
-    return url.pathname + url.search + url.hash;
+    const path = url.pathname.replace(FOLDER_GROUP_SEGMENT, '') || '/';
+    return path + url.search + url.hash;
   } catch {
     return citation.url;
   }
