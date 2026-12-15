@@ -124,6 +124,19 @@ class PageMarkdownTests(unittest.TestCase):
         self.assertIn("[Gmail](https://docs.lodol.com/docs/integrations/gmail.md)", text)
         self.assertIn("[Lodol](https://www.lodol.com)", text)
 
+    def test_points_component_links_at_markdown_copies(self):
+        page = llms.Page(
+            url="/docs/x",
+            title="X",
+            description="",
+            body='<Card title="Runs" href="/docs/concepts/runs#statuses" />\n'
+            '<Card title="Home" href="/docs" />\n<Card title="Site" href="https://www.lodol.com" />',
+        )
+        text = llms.page_markdown(page, CATALOG)
+        self.assertIn('href="https://docs.lodol.com/docs/concepts/runs.md#statuses"', text)
+        self.assertIn('href="https://docs.lodol.com/docs.md"', text)
+        self.assertIn('href="https://www.lodol.com"', text)
+
     def test_writes_out_the_apps_with_triggers(self):
         text = llms.page_markdown(self._page("/docs/concepts/triggers"), CATALOG)
         self.assertIn("- [Gmail](https://docs.lodol.com/docs/integrations/gmail.md)", text)

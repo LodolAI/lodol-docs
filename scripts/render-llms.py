@@ -160,6 +160,8 @@ def apps_with_triggers(catalog: dict) -> str:
 
 
 _DOCS_LINK_RE = re.compile(r"\]\((/docs(?:/[^)\s#]*)?)(#[^)\s]*)?\)")
+#: A component's link to another page, such as a Card's ``href="/docs/…"``.
+_DOCS_HREF_RE = re.compile(r'href="(/docs(?:/[^"\s#]*)?)(#[^"\s]*)?"')
 
 
 def page_markdown(page: Page, catalog: dict) -> str:
@@ -168,6 +170,9 @@ def page_markdown(page: Page, catalog: dict) -> str:
     apps with triggers is written out."""
     body = page.body.replace("<AppsWithTriggers />", apps_with_triggers(catalog))
     body = _DOCS_LINK_RE.sub(lambda m: f"]({markdown_url(m.group(1))}{m.group(2) or ''})", body)
+    body = _DOCS_HREF_RE.sub(
+        lambda m: f'href="{markdown_url(m.group(1))}{m.group(2) or ""}"', body
+    )
     head = [f"# {page.title}", ""]
     if page.description:
         head += [f"> {page.description}", ""]
