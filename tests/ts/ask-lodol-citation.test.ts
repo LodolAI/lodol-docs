@@ -62,6 +62,18 @@ describe('citationHref', () => {
     expect(citationHref(citation)).toBe('/docs/guides/authentication');
   });
 
+  it('leaves a folder group out of the path', () => {
+    const citation = makeCitation({
+      url: 'https://docs.lodol.com/docs/(docs)/concepts/connections#secrets',
+    });
+    expect(citationHref(citation)).toBe('/docs/concepts/connections#secrets');
+  });
+
+  it('leaves out a folder group that ends the path', () => {
+    const citation = makeCitation({ url: 'https://docs.lodol.com/docs/%28docs%29' });
+    expect(citationHref(citation)).toBe('/docs');
+  });
+
   it('passes a malformed URL through unchanged', () => {
     const citation = makeCitation({ url: 'not a url' });
     expect(citationHref(citation)).toBe('not a url');
