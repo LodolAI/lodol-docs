@@ -333,6 +333,12 @@ class EscapeMdxTests(unittest.TestCase):
         text = "Mention someone with `![](@U123)` or ``a ` ![](#C123)``."
         self.assertEqual(ren._escape_mdx(text), text)
 
+    def test_leaves_braces_and_angle_brackets_in_code_spans(self):
+        self.assertEqual(
+            ren._escape_mdx("Calls `GET /items/{id}` for <each> {id}."),
+            "Calls `GET /items/{id}` for &lt;each> &#123;id&#125;.",
+        )
+
     def test_unclosed_or_escaped_backtick_does_not_start_code_span(self):
         self.assertEqual(ren._escape_mdx("a ` ![](x)"), "a ` !\\[](x)")
         self.assertEqual(ren._escape_mdx("\\` ![](x) `"), "\\` !\\[](x) `")
@@ -466,6 +472,32 @@ class FirstSentenceTests(unittest.TestCase):
 
     def test_keeps_text_without_a_full_stop(self):
         self.assertEqual(ren._first_sentence("Send email"), "Send email")
+
+    def test_a_possessive_or_contraction_ends_a_sentence(self):
+        self.assertEqual(
+            ren._first_sentence("List tasks, or one user's. Gets one page."),
+            "List tasks, or one user's.",
+        )
+        self.assertEqual(
+            ren._first_sentence("Other files can't. Its details stay."),
+            "Other files can't.",
+        )
+
+    def test_an_initial_does_not_end_a_sentence(self):
+        self.assertEqual(
+            ren._first_sentence("Made by J. R. Smith. More."),
+            "Made by J. R. Smith.",
+        )
+
+    def test_no_ends_a_sentence_unless_a_number_follows(self):
+        self.assertEqual(
+            ren._first_sentence("The answer is no. Ask again."),
+            "The answer is no.",
+        )
+        self.assertEqual(
+            ren._first_sentence("Get invoice No. 42 by its number. More."),
+            "Get invoice No. 42 by its number.",
+        )
 
     def test_does_not_split_inside_a_word(self):
         self.assertEqual(

@@ -417,18 +417,26 @@ def _escape_mdx(text: Any) -> str:
     a web URL into an ``import`` of that file, so Slack's ``![](@U123)``
     mention syntax failed the build. Escape the bracket everywhere but in
     code spans, which already show their text as written.
+
+    Code spans are left exactly as they are: Markdown doesn't decode
+    entities inside them, so ``&#123;id&#125;`` there would show as
+    written rather than as ``{id}``.
     """
     if text is None:
         return ""
-    s = (
-        str(text)
-        .replace("{", "&#123;")
-        .replace("}", "&#125;")
-        .replace("<", "&lt;")
-    )
-    return _LITERAL_OR_IMAGE_RE.sub(
-        lambda m: "!\\[" if m.group(0) == "![" else m.group(0), s
-    )
+    s = str(text)
+
+    def prose(part: str) -> str:
+        return part.replace("{", "&#123;").replace("}", "&#125;").replace("<", "&lt;")
+
+    out: list[str] = []
+    last = 0
+    for m in _LITERAL_OR_IMAGE_RE.finditer(s):
+        out.append(prose(s[last : m.start()]))
+        out.append("!\\[" if m.group(0) == "![" else m.group(0))
+        last = m.end()
+    out.append(prose(s[last:]))
+    return "".join(out)
 
 
 #: A Markdown link, ``[words](target)``, or something to leave as it is: an
@@ -878,11 +886,13 @@ def _action_overview(
 
 
 #: A full stop that ends one of these doesn't end the sentence: "e.g.",
-#: "U.S.", or an initial such as "R.".
+#: "U.S.", or an initial such as "R.". An initial is a capital letter, so
+#: the "s" of "user's." or the "t" of "can't." is not one. "No." is the
+#: abbreviation only before a number: "the answer is no." ends a sentence.
 _ABBREVIATION_RE = re.compile(
-    r"(?:\b(?:e\.g|i\.e|etc|vs|approx|incl|no|st|dr|mr|ms|jr)|(?<![\w.])[A-Z](?:\.[A-Z])*)\.$",
-    re.IGNORECASE,
+    r"(?:\b(?i:e\.g|i\.e|etc|vs|approx|incl|st|dr|mr|ms|jr)|(?<![\w.'’])[A-Z](?:\.[A-Z])*)\.$"
 )
+_NUMBER_ABBREVIATION_RE = re.compile(r"\b[Nn]o\.$")
 
 
 def _first_sentence(text: str) -> str:
@@ -890,7 +900,13 @@ def _first_sentence(text: str) -> str:
     text = _one_line(text)
     for end in re.finditer(r"[.!?](?=\s|$)", text):
         sentence = text[: end.end()]
-        if end.group() == "." and _ABBREVIATION_RE.search(sentence):
+        if end.group() == "." and (
+            _ABBREVIATION_RE.search(sentence)
+            or (
+                _NUMBER_ABBREVIATION_RE.search(sentence)
+                and re.match(r"\s+#?\d", text[end.end() :])
+            )
+        ):
             continue
         return sentence
     return text
