@@ -1,4 +1,7 @@
-FROM node:22-alpine AS base
+# node:22-alpine from Google's mirror of Docker Hub, which needs no Docker Hub
+# sign-in: on 2026-12-16 the runners' own Docker Hub credentials were refused
+# (401), and the deploy couldn't pull the image. Same image, same digest.
+FROM mirror.gcr.io/library/node:22-alpine AS base
 
 RUN apk add --no-cache python3
 
@@ -10,7 +13,7 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:22-alpine AS runner
+FROM mirror.gcr.io/library/node:22-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
