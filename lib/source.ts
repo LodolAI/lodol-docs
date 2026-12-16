@@ -1,6 +1,31 @@
-import { docs } from '@/.source/server';
 import { loader } from 'fumadocs-core/source';
 import { lucideIconsPlugin } from 'fumadocs-core/source/plugins/lucide-icons';
+import { pageSchema } from 'fumadocs-core/source/schema';
+import { defineDocs } from 'fumadocs-mdx/macro';
+import { z } from 'zod';
+
+const docs = defineDocs({
+  dir: 'content/docs',
+  docs: {
+    // Load each page's compiled body when that page renders. Importing them all
+    // up front ran the production build out of memory on CI once the
+    // integration reference grew to ~770 pages.
+    async: true,
+    // Nothing here reads a page's processed Markdown (scripts/render-llms.py
+    // writes the Markdown copies), so don't build it for every page.
+    postprocess: { includeProcessedMarkdown: false },
+    schema: pageSchema.extend({
+      // Set on the pages scripts/render-actions-docs.py generates, so the page
+      // header can show the integration's logo, its main category, and how
+      // many actions and triggers it has.
+      integration: z.enum(['app', 'built-in']).optional(),
+      actions: z.number().int().nonnegative().optional(),
+      triggers: z.number().int().nonnegative().optional(),
+      logo: z.url().optional(),
+      category: z.string().optional(),
+    }),
+  },
+});
 
 export const source = loader({
   baseUrl: '/docs',
