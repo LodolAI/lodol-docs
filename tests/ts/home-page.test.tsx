@@ -81,10 +81,18 @@ describe('HomePage', () => {
     expect(metadata.alternates?.canonical).toBe('https://docs.lodol.com/');
   });
 
+  it('says plainly what Lodol is before anything else in the hero', () => {
+    render(<HomePage />);
+    const lead = screen.getByText(/^Lodol is workflow automation you ask for in Slack, Teams, Discord, Claude or ChatGPT\./);
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.compareDocumentPosition(lead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading.nextElementSibling).toBe(lead);
+  });
+
   it('says in the hero that the AI tool connects over MCP', () => {
     render(<HomePage />);
     expect(
-      screen.getByText('Connect your AI tool to Lodol over MCP, learn how workflows run, and look up every app and step.'),
+      screen.getByText(/^These docs show you how to connect your AI tool to Lodol over MCP, learn how workflows run, and look up\s+every app and step\.$/),
     ).toBeInTheDocument();
   });
 

@@ -275,8 +275,15 @@ export default function HomePage() {
               <br />
               <span className="text-brand dark:text-brand-lilac">Lodol runs it.</span>
             </h1>
-            <p className="mt-5 max-w-md text-[17px] leading-relaxed text-fd-muted-foreground">
-              Connect your AI tool to Lodol over MCP, learn how workflows run, and look up every app and step.
+            {/* The plain answer to "what is Lodol", worded as lodol.com's homepage
+                and Organization description put it, then what the docs cover. */}
+            <p className="mt-5 max-w-lg text-[17px] leading-relaxed text-fd-foreground">
+              Lodol is workflow automation you ask for in Slack, Teams, Discord, Claude or ChatGPT. It builds the
+              workflow, then runs it the same way every time.
+            </p>
+            <p className="mt-3 max-w-lg text-[17px] leading-relaxed text-fd-muted-foreground">
+              These docs show you how to connect your AI tool to Lodol over MCP, learn how workflows run, and look up
+              every app and step.
             </p>
             <div className="mt-7 flex">
               <HomeSearch />
