@@ -8,6 +8,13 @@
       "id": "perplexity_generate_model_response",
       "method": "POST",
       "mock_response": {
+        "citations": [
+          {
+            "date": "2026-12-01",
+            "title": "Example source",
+            "url": "https://example.com/article"
+          }
+        ],
         "model": "sonar",
         "response_text": "Here is a web-researched answer to your question."
       },
@@ -52,6 +59,27 @@
       "result_str_template": "Perplexity response: {perplexity_generate_model_response,response_text}",
       "returns": {
         "properties": {
+          "citations": {
+            "description": "The pages Perplexity read to answer.",
+            "items": {
+              "properties": {
+                "date": {
+                  "description": "When it was published, if known.",
+                  "type": "string"
+                },
+                "title": {
+                  "description": "The page's title.",
+                  "type": "string"
+                },
+                "url": {
+                  "description": "The page's link.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
           "model": {
             "description": "Model.",
             "type": "string"
@@ -69,6 +97,137 @@
         "modify",
         "delete"
       ]
+    },
+    "search_web": {
+      "description": "Search the web with Perplexity and get the best-matching pages, each with its title, link, date and the text on it that answers the search, ready for a later step to read.",
+      "display_name": "Search the web",
+      "display_str_template": "Search the web for '{query}'.",
+      "handler": "actions.search_web",
+      "id": "perplexity_search_web",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "results": [
+          {
+            "date": "2026-12-10",
+            "last_updated": "2026-12-11",
+            "snippet": "The council voted 6-1 to fund the new branch library...",
+            "title": "City council approves new library budget",
+            "url": "https://example.com/news/library-budget"
+          }
+        ]
+      },
+      "name": "search_web",
+      "output_formatter": "actions.format_search_web_output",
+      "parameters": [
+        {
+          "description": "What to search for, as you'd type it into a search engine.",
+          "display_name": "Search for",
+          "name": "query",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": 10,
+          "description": "How many pages to return, from 1 to 20. Defaults to 10.",
+          "display_name": "Number of pages",
+          "name": "max_results",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        },
+        {
+          "description": "Only pages published this recently. Leave blank for any time.",
+          "display_name": "Published within",
+          "name": "recency",
+          "options": [
+            {
+              "label": "The past hour",
+              "value": "hour"
+            },
+            {
+              "label": "The past day",
+              "value": "day"
+            },
+            {
+              "label": "The past week",
+              "value": "week"
+            },
+            {
+              "label": "The past month",
+              "value": "month"
+            },
+            {
+              "label": "The past year",
+              "value": "year"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Only search these websites, such as nytimes.com, or put a minus first to leave one out, such as -reddit.com. Up to 200.",
+          "display_name": "Websites",
+          "name": "domains",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "A two-letter country code, such as US or GB, for results more relevant there.",
+          "display_name": "Country",
+          "name": "country",
+          "required": false,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/perplexity/search-web",
+      "result_str_template": "Found {perplexity_search_web,count} pages.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many pages were found.",
+            "type": "number"
+          },
+          "results": {
+            "description": "The pages found, best match first.",
+            "items": {
+              "properties": {
+                "date": {
+                  "description": "When it was published (YYYY-MM-DD), if known.",
+                  "type": "string"
+                },
+                "last_updated": {
+                  "description": "When it was last updated (YYYY-MM-DD), if known.",
+                  "type": "string"
+                },
+                "snippet": {
+                  "description": "The text on the page that answers the search.",
+                  "type": "string"
+                },
+                "title": {
+                  "description": "The page's title.",
+                  "type": "string"
+                },
+                "url": {
+                  "description": "The page's link.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
     }
   },
   "categories": [
@@ -76,7 +235,7 @@
     "AI Search & Memory",
     "Web Search"
   ],
-  "description": "Ask Perplexity questions and get answers backed by a web search.",
+  "description": "Ask Perplexity questions and get answers backed by a web search, or search the web for pages to read.",
   "display_name": "Perplexity",
   "id": "perplexity",
   "logo": "https://www.lodol.com/app-icons/perplexity-icon.png",
