@@ -126,7 +126,7 @@
       ]
     },
     "create_issue": {
-      "description": "Create a new Linear issue with optional project, description, priority, and assignee.",
+      "description": "Create a new Linear issue with optional project, description, priority, assignee, due date, labels and parent issue.",
       "display_name": "Create an issue",
       "display_str_template": "Create an issue titled '{0}' in team '{1}'.",
       "handler": "actions.create_issue",
@@ -213,6 +213,34 @@
           "description": "ID of the user to assign the issue to",
           "display_name": "Assignee ID",
           "name": "assignee_id",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Beta. When the issue is due, such as 2026-12-31. Leave blank for none.",
+          "display_name": "Due date",
+          "name": "due_date",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Beta. Labels to put on the issue, by name, such as Bug. Each must be one of the team's labels or the workspace's. Leave blank for none.",
+          "display_name": "Labels",
+          "item_by_item": true,
+          "name": "labels",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Beta. Make this a sub-issue of another issue: its ID or identifier, such as ENG-123. Leave blank for a top-level issue.",
+          "display_name": "Parent issue",
+          "name": "parent_id",
           "required": false,
           "type": "ParameterType.STRING"
         }
@@ -896,6 +924,126 @@
         "read"
       ]
     },
+    "list_projects": {
+      "description": "List Linear projects, most recently changed first, in every team or one, with each one's status, dates, progress and lead.",
+      "display_name": "List projects",
+      "display_str_template": "List Linear projects.",
+      "handler": "actions.list_projects",
+      "id": "linear_list_projects",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "projects": [
+          {
+            "description": "Ship the new onboarding.",
+            "id": "proj123",
+            "lead": {
+              "email": "ada@example.com",
+              "name": "Ada Lovelace"
+            },
+            "name": "Mobile app relaunch",
+            "progress": 0.4,
+            "start_date": "2026-10-01",
+            "status": "In Progress",
+            "status_type": "started",
+            "target_date": "2026-12-31",
+            "url": "https://linear.app/acme/project/mobile-app-relaunch-1a2b3c"
+          }
+        ]
+      },
+      "name": "list_projects",
+      "output_formatter": "actions.format_list_projects_output",
+      "parameters": [
+        {
+          "description": "Only this team's projects. Leave blank for every project.",
+          "display_name": "Team",
+          "dynamic_source": "teams",
+          "name": "team",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Most projects to return (1-250). Leave blank for 50.",
+          "display_name": "Maximum projects",
+          "name": "first",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/linear/list-projects",
+      "result_str_template": "Listed Linear projects.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many were found",
+            "type": "number"
+          },
+          "projects": {
+            "description": "The projects, most recently changed first",
+            "items": {
+              "properties": {
+                "description": {
+                  "description": "Its summary",
+                  "type": "string"
+                },
+                "id": {
+                  "description": "The project's ID, as Create an issue takes it",
+                  "type": "string"
+                },
+                "lead": {
+                  "description": "Who leads it; blank when nobody does",
+                  "properties": {
+                    "email": {
+                      "description": "Their email",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "Their name",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "name": {
+                  "description": "Its name",
+                  "type": "string"
+                },
+                "progress": {
+                  "description": "How far along it is, from 0 to 1",
+                  "type": "number"
+                },
+                "start_date": {
+                  "description": "When it starts (YYYY-MM-DD); blank for none",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "Its status's name, such as In Progress",
+                  "type": "string"
+                },
+                "status_type": {
+                  "description": "The kind of status: backlog, planned, started, paused, completed or canceled",
+                  "type": "string"
+                },
+                "target_date": {
+                  "description": "When it should be finished (YYYY-MM-DD); blank for none",
+                  "type": "string"
+                },
+                "url": {
+                  "description": "Link to the project in Linear",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
     "list_teams": {
       "description": "Fetch available Linear teams for the connected workspace.",
       "display_name": "List teams",
@@ -933,6 +1081,76 @@
                 },
                 "name": {
                   "description": "Team display name",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "list_workflow_states": {
+      "description": "List a Linear team's statuses (Todo, In Progress, Done...) in board order, with the ID Update issue state takes.",
+      "display_name": "List a team's statuses",
+      "display_str_template": "List the statuses of Linear team '{0}'.",
+      "handler": "actions.list_workflow_states",
+      "id": "linear_list_workflow_states",
+      "method": "POST",
+      "mock_response": {
+        "count": 2,
+        "states": [
+          {
+            "id": "state123",
+            "name": "Todo",
+            "type": "unstarted"
+          },
+          {
+            "id": "state456",
+            "name": "Done",
+            "type": "completed"
+          }
+        ]
+      },
+      "name": "list_workflow_states",
+      "output_formatter": "actions.format_list_workflow_states_output",
+      "parameters": [
+        {
+          "description": "The team whose statuses to list",
+          "display_name": "Team",
+          "dynamic_source": "teams",
+          "name": "team",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/linear/list-workflow-states",
+      "result_str_template": "Listed Linear statuses.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "How many there are",
+            "type": "number"
+          },
+          "states": {
+            "description": "The team's statuses, in board order",
+            "items": {
+              "properties": {
+                "id": {
+                  "description": "State ID (UUID).",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The status's name, such as Todo, In Review or Done.",
+                  "type": "string"
+                },
+                "type": {
+                  "description": "The kind of status: triage, backlog, unstarted, started, completed or canceled. The same in every team, unlike the name.",
                   "type": "string"
                 }
               },
