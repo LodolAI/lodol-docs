@@ -49,7 +49,7 @@
       ]
     },
     "create_note": {
-      "description": "Create a new note in your Obsidian vault.",
+      "description": "Create a note in your Obsidian vault from Markdown, and get back its path. A note already there with the same title in the same folder is replaced.",
       "display_name": "Create note",
       "display_str_template": "Create a note titled '{0}'.",
       "handler": "actions.create_note",
@@ -148,8 +148,81 @@
         "delete"
       ]
     },
+    "get_note": {
+      "description": "Read a note in your Obsidian vault: its Markdown, the properties in its frontmatter, its tags, and when it was created and last changed.",
+      "display_name": "Get note",
+      "display_str_template": "Read note '{0}'.",
+      "handler": "actions.get_note",
+      "id": "obsidian_get_note",
+      "method": "POST",
+      "mock_response": {
+        "content": "---\nstatus: draft\n---\n# My Note\n\nFirst ideas. #idea\n",
+        "created_at": "2026-07-07T09:00:00Z",
+        "frontmatter": {
+          "status": "draft"
+        },
+        "id": "Projects/My Note.md",
+        "modified_at": "2026-07-08T16:30:00Z",
+        "tags": [
+          "#idea"
+        ]
+      },
+      "name": "get_note",
+      "parameters": [
+        {
+          "description": "The note's file path in your vault, for example 'Projects/My Note.md'. This is the 'id' returned when you create, list or search notes.",
+          "display_name": "Note path",
+          "name": "note_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        }
+      ],
+      "path": "/actions/library/obsidian/get-note",
+      "result_str_template": "Note read.",
+      "returns": {
+        "properties": {
+          "content": {
+            "description": "Everything in the note, as Markdown, frontmatter included.",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "When the note's file was created (ISO 8601, UTC).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "frontmatter": {
+            "description": "The note's properties (its YAML frontmatter), by name. Empty when it has none.",
+            "type": "object"
+          },
+          "id": {
+            "description": "The note's file path in your vault.",
+            "type": "string"
+          },
+          "modified_at": {
+            "description": "When the note was last changed (ISO 8601, UTC).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "description": "The tags in the note, from its text and its frontmatter.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
     "list_notes": {
-      "description": "List the notes in your Obsidian vault.",
+      "description": "List the notes and folders in your vault, or in one of its folders, by path. Folders end in a slash.",
       "display_name": "List notes",
       "display_str_template": "List notes in Obsidian vault.",
       "handler": "actions.list_notes",
@@ -183,9 +256,82 @@
       "returns": {
         "properties": {
           "items": {
-            "description": "The file paths of the notes found, relative to the folder that was listed.",
+            "description": "The paths of the notes and folders found, relative to the folder that was listed. A folder's path ends in a slash.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "search_notes": {
+      "description": "Find the notes in your vault whose text matches words you give, best match first, with the lines around each match.",
+      "display_name": "Search notes",
+      "display_str_template": "Search notes for '{0}'.",
+      "handler": "actions.search_notes",
+      "id": "obsidian_search_notes",
+      "method": "POST",
+      "mock_response": {
+        "notes": [
+          {
+            "excerpts": [
+              "First ideas for the launch plan."
+            ],
+            "id": "Projects/My Note.md",
+            "score": -0.4
+          }
+        ]
+      },
+      "name": "search_notes",
+      "parameters": [
+        {
+          "description": "The words to look for, as you'd type them in Obsidian's search. Each word is matched on its own.",
+          "display_name": "Search for",
+          "name": "query",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The most notes to return, best matches first. Defaults to 20.",
+          "display_name": "Maximum notes",
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/obsidian/search-notes",
+      "result_str_template": "Notes searched.",
+      "returns": {
+        "properties": {
+          "notes": {
+            "description": "The matching notes, best match first.",
+            "items": {
+              "properties": {
+                "excerpts": {
+                  "description": "The text around the note's first 3 matches.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "description": "The note's file path in your vault, for Get note and the other note steps.",
+                  "type": "string"
+                },
+                "score": {
+                  "description": "How well the note matched, as Obsidian scores it. The notes come best match first.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "type": "object"
             },
             "type": "array"
           }
@@ -244,7 +390,7 @@
     "Notes",
     "Documents"
   ],
-  "description": "Create, update, append to, list, and delete notes in your Obsidian vault.",
+  "description": "Create, read, search, update, append to, list, and delete notes in your Obsidian vault.",
   "display_name": "Obsidian",
   "id": "obsidian",
   "logo": "https://www.lodol.com/app-icons/obsidian-icon.svg",
