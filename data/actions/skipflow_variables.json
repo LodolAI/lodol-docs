@@ -98,7 +98,7 @@
       ]
     },
     "delete": {
-      "description": "Remove a stored value (a whole stored table included), or, with a dotted name, just one field of it. Deleting something that was never set does nothing and is not an error, so it's safe to run every time. The value must be one workflows are allowed to edit (turn on \"Let workflows edit this value\" when you create it); a value the workflow creates itself is editable automatically.",
+      "description": "Remove a stored value (a whole stored table included), or, with a dotted name, just one field of it. A stored value that has a starting value isn't removed: it is reset to that. Deleting something that was never set does nothing and is not an error, so it's safe to run every time. The value must be one workflows are allowed to edit (turn on \"Let workflows edit this value\" when you create it); a value the workflow creates itself is editable automatically.",
       "display_name": "Delete a stored value",
       "display_str_template": "Delete the stored value '{name}'.",
       "handler": "_variable_action",
@@ -147,6 +147,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "reset": {
+            "description": "True for a stored value with a starting value, which is put back to that rather than removed.",
+            "type": "boolean"
           },
           "scope": {
             "type": "string"
@@ -467,7 +471,7 @@
       ]
     },
     "get": {
-      "description": "Read a stored value so the workflow can pick up where it left off, for example the last record it processed. Returns the default you provide when nothing has been stored under this name yet. A stored table comes back as its list of rows. Reading is always allowed.",
+      "description": "Read a stored value so the workflow can pick up where it left off, for example the last record it processed. Returns the default you provide when nothing has been stored under this name yet, or the stored value's own starting value when it has one. A stored table comes back as its list of rows. Reading is always allowed.",
       "display_name": "Get a stored value",
       "display_str_template": "Get the stored value '{name}'.",
       "handler": "_variable_action",
@@ -691,7 +695,7 @@
       ]
     },
     "save_row": {
-      "description": "Keep a row in a table stored in Lodol, for example a customer, an order already handled, or a line in a log, with no spreadsheet to set up. With \"Update the row with the same\" set to a column, the row that already has the same value there (say, the same Email) is updated instead, so each customer appears once; its other columns are kept. It also claims a place in one step: a time slot or a code only one booking may take (Keep a row that's already there), or one of a workshop's 12 seats (Capacity). The table is created the first time. Safe to run from many workflow runs at once. A stored table holds up to 5,000 rows. Text matches ignoring capitals and spaces at either end, and a number matches the same number written as text (42 and \"42\"). The value must be one workflows are allowed to edit (turn on \"Let workflows edit this value\" when you create it); a value the workflow creates itself is editable automatically.",
+      "description": "Keep a row in a table stored in Lodol, for example a customer, an order already handled, or a line in a log, with no spreadsheet to set up. With \"Update the row with the same\" set to a column, the row that already has the same value there (say, the same Email) is updated instead, so each customer appears once; its other columns are kept. It also claims a place in one step: a time slot or a code only one booking may take (Keep a row that's already there), or one of a workshop's 12 seats (Capacity). Give it a list of rows to save them all in one step, all or none. The table is created the first time. Safe to run from many workflow runs at once. A stored table holds up to 5,000 rows. Text matches ignoring capitals and spaces at either end, and a number matches the same number written as text (42 and \"42\"). The value must be one workflows are allowed to edit (turn on \"Let workflows edit this value\" when you create it); a value the workflow creates itself is editable automatically.",
       "display_name": "Save a row to a stored table",
       "display_str_template": "Save a row to the stored table '{name}'.",
       "handler": "_variable_action",
@@ -699,6 +703,7 @@
       "method": "POST",
       "mock_response": {
         "added": true,
+        "added_count": 1,
         "full": false,
         "kept": false,
         "name": "customers",
@@ -708,7 +713,15 @@
           "Plan": "Pro"
         },
         "row_count": 13,
-        "scope": "workspace"
+        "rows": [
+          {
+            "Email": "ana@example.com",
+            "Name": "Ana Souza",
+            "Plan": "Pro"
+          }
+        ],
+        "scope": "workspace",
+        "updated_count": 0
       },
       "name": "save_row",
       "output_formatter": "format_save_row_output",
@@ -721,7 +734,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "The row's columns and values, for example Name: Ana and Email: ana@example.com.",
+          "description": "The row's columns and values, for example Name: Ana and Email: ana@example.com. Or a list of such rows from an earlier step, saved together: all of them, or none if any can't be.",
           "display_name": "Row",
           "name": "row",
           "required": true,
@@ -780,11 +793,15 @@
       "returns": {
         "properties": {
           "added": {
-            "description": "True when a new row was added, false when an existing row was updated (or, with Keep a row that's already there, left as it was).",
+            "description": "True when a new row was added, false when an existing row was updated (or, with Keep a row that's already there, left as it was). For a list, whether any was added.",
             "type": "boolean"
           },
+          "added_count": {
+            "description": "How many new rows were added.",
+            "type": "number"
+          },
           "full": {
-            "description": "True when Capacity was reached, so the row wasn't saved.",
+            "description": "True when Capacity was reached, so nothing was saved: not the row, nor any of a list.",
             "type": "boolean"
           },
           "kept": {
@@ -795,15 +812,29 @@
             "type": "string"
           },
           "row": {
-            "description": "The row as it is now stored.",
-            "type": "object"
+            "description": "The row as it is now stored, or the first of a list.",
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "row_count": {
             "description": "How many rows the table holds now.",
             "type": "number"
           },
+          "rows": {
+            "description": "Each row given, as it is now stored.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
           "scope": {
             "type": "string"
+          },
+          "updated_count": {
+            "description": "How many rows already there were updated.",
+            "type": "number"
           }
         },
         "type": "object"
