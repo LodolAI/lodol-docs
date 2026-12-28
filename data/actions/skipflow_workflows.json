@@ -63,6 +63,95 @@
         "delete"
       ]
     },
+    "check_workflows": {
+      "description": "Whether some workflows are on: all of them, any of them, and each one by itself. A workflow a person starts has no on or off, so it reads as off.",
+      "display_name": "Check whether workflows are on",
+      "display_str_template": "Check whether workflows are on.",
+      "handler": "management._managed_by_executor",
+      "id": "skipflow_workflows_check_workflows",
+      "method": "POST",
+      "mock_response": {
+        "all_on": true,
+        "any_on": true,
+        "workflows": [
+          {
+            "id": "665f1c2ab4d3e5f6a7b8c9d0",
+            "name": "Post new leads to Slack",
+            "on": true
+          }
+        ]
+      },
+      "name": "check_workflows",
+      "needs_a_run": true,
+      "parameters": [
+        {
+          "description": "The ids of the workflows to check: the ones in their links, or the workflow_ids a List workflows step hands over.",
+          "display_name": "Workflows",
+          "name": "workflows",
+          "required": true,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/core/workflows/check-workflows",
+      "result_str_template": "Checked whether they are on.",
+      "returns": {
+        "description": "Whether they are all on, whether any is, and each one's own.",
+        "examples": [
+          {
+            "all_on": true,
+            "any_on": true,
+            "workflows": [
+              {
+                "id": "665f1c2ab4d3e5f6a7b8c9d0",
+                "name": "Post new leads to Slack",
+                "on": true
+              }
+            ]
+          }
+        ],
+        "properties": {
+          "all_on": {
+            "description": "Whether every one of them is on.",
+            "type": "boolean"
+          },
+          "any_on": {
+            "description": "Whether at least one of them is on.",
+            "type": "boolean"
+          },
+          "workflows": {
+            "description": "Each workflow named, in order.",
+            "items": {
+              "properties": {
+                "id": {
+                  "description": "The workflow's id.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The workflow's name.",
+                  "type": "string"
+                },
+                "on": {
+                  "description": "Whether it is on now.",
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
     "create_workflow": {
       "description": "Save a new workflow in this workspace from its steps, for instance one read from a copy kept in Git. It is saved off, as a new workflow is.",
       "display_name": "Create workflow",
@@ -1476,7 +1565,7 @@
       ]
     },
     "turn_off_workflow": {
-      "description": "Turn off a workflow that starts by itself, so it stops listening. A run it already started finishes.",
+      "description": "Turn off a workflow that starts by itself, so it stops listening. A run it already started finishes. Give it a list to turn off several in one step: each is tried, and the step fails naming any that couldn't be.",
       "display_name": "Turn off workflow",
       "display_str_template": "Turn off workflow.",
       "handler": "management._managed_by_executor",
@@ -1486,15 +1575,21 @@
         "name": "Post new leads to Slack",
         "on": false,
         "url": "https://app.lodol.com/create?programId=665f1c2ab4d3e5f6a7b8c9d0",
-        "workflow_id": "665f1c2ab4d3e5f6a7b8c9d0"
+        "workflow_id": "665f1c2ab4d3e5f6a7b8c9d0",
+        "workflows": [
+          {
+            "id": "665f1c2ab4d3e5f6a7b8c9d0",
+            "name": "Post new leads to Slack",
+            "on": false
+          }
+        ]
       },
       "name": "turn_off_workflow",
       "needs_a_run": true,
       "parameters": [
         {
-          "description": "The id of the workflow to turn off: the one in its link, or the workflow_id a List workflows step or a workflow trigger hands over.",
+          "description": "The id of the workflow to turn off: the one in its link, or the workflow_id a List workflows step or a workflow trigger hands over. Or a list of ids, to do several in one step.",
           "display_name": "Workflow",
-          "max_length": 64,
           "name": "workflow",
           "required": true,
           "type": "ParameterType.STRING"
@@ -1504,31 +1599,68 @@
       "result_str_template": "Turned off {skipflow_workflows_turn_off_workflow,name}.",
       "returns": {
         "additionalProperties": true,
-        "description": "The workflow, now off.",
+        "description": "The workflow, or each of several, now off.",
         "examples": [
           {
             "name": "Post new leads to Slack",
             "on": false,
             "url": "https://app.lodol.com/create?programId=665f1c2ab4d3e5f6a7b8c9d0",
-            "workflow_id": "665f1c2ab4d3e5f6a7b8c9d0"
+            "workflow_id": "665f1c2ab4d3e5f6a7b8c9d0",
+            "workflows": [
+              {
+                "id": "665f1c2ab4d3e5f6a7b8c9d0",
+                "name": "Post new leads to Slack",
+                "on": false
+              }
+            ]
           }
         ],
         "properties": {
           "name": {
-            "description": "The workflow's name.",
-            "type": "string"
+            "description": "The workflow's name. Empty for several workflows.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "on": {
-            "description": "Whether it is now on.",
+            "description": "Whether they are now on.",
             "type": "boolean"
           },
           "url": {
-            "description": "A link to open it.",
-            "type": "string"
+            "description": "A link to open it. Empty for several workflows.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "workflow_id": {
-            "description": "The workflow's id.",
-            "type": "string"
+            "description": "The workflow's id. Empty for several workflows.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflows": {
+            "description": "Each workflow named, in order, and that it is now on or off.",
+            "items": {
+              "properties": {
+                "id": {
+                  "description": "The workflow's id.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The workflow's name.",
+                  "type": "string"
+                },
+                "on": {
+                  "description": "Whether it is on now.",
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -1538,7 +1670,7 @@
       ]
     },
     "turn_on_workflow": {
-      "description": "Turn on a workflow that starts by itself (on a schedule or an app's event), after the same checks its switch makes: its apps are connected and its settings filled in.",
+      "description": "Turn on a workflow that starts by itself (on a schedule or an app's event), after the same checks its switch makes: its apps are connected and its settings filled in. Give it a list to turn on several in one step: each is tried, and the step fails naming any that couldn't be.",
       "display_name": "Turn on workflow",
       "display_str_template": "Turn on workflow.",
       "handler": "management._managed_by_executor",
@@ -1548,15 +1680,21 @@
         "name": "Post new leads to Slack",
         "on": true,
         "url": "https://app.lodol.com/create?programId=665f1c2ab4d3e5f6a7b8c9d0",
-        "workflow_id": "665f1c2ab4d3e5f6a7b8c9d0"
+        "workflow_id": "665f1c2ab4d3e5f6a7b8c9d0",
+        "workflows": [
+          {
+            "id": "665f1c2ab4d3e5f6a7b8c9d0",
+            "name": "Post new leads to Slack",
+            "on": true
+          }
+        ]
       },
       "name": "turn_on_workflow",
       "needs_a_run": true,
       "parameters": [
         {
-          "description": "The id of the workflow to turn on: the one in its link, or the workflow_id a List workflows step or a workflow trigger hands over.",
+          "description": "The id of the workflow to turn on: the one in its link, or the workflow_id a List workflows step or a workflow trigger hands over. Or a list of ids, to do several in one step.",
           "display_name": "Workflow",
-          "max_length": 64,
           "name": "workflow",
           "required": true,
           "type": "ParameterType.STRING"
@@ -1566,31 +1704,68 @@
       "result_str_template": "Turned on {skipflow_workflows_turn_on_workflow,name}.",
       "returns": {
         "additionalProperties": true,
-        "description": "The workflow, now on.",
+        "description": "The workflow, or each of several, now on.",
         "examples": [
           {
             "name": "Post new leads to Slack",
             "on": true,
             "url": "https://app.lodol.com/create?programId=665f1c2ab4d3e5f6a7b8c9d0",
-            "workflow_id": "665f1c2ab4d3e5f6a7b8c9d0"
+            "workflow_id": "665f1c2ab4d3e5f6a7b8c9d0",
+            "workflows": [
+              {
+                "id": "665f1c2ab4d3e5f6a7b8c9d0",
+                "name": "Post new leads to Slack",
+                "on": true
+              }
+            ]
           }
         ],
         "properties": {
           "name": {
-            "description": "The workflow's name.",
-            "type": "string"
+            "description": "The workflow's name. Empty for several workflows.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "on": {
-            "description": "Whether it is now on.",
+            "description": "Whether they are now on.",
             "type": "boolean"
           },
           "url": {
-            "description": "A link to open it.",
-            "type": "string"
+            "description": "A link to open it. Empty for several workflows.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "workflow_id": {
-            "description": "The workflow's id.",
-            "type": "string"
+            "description": "The workflow's id. Empty for several workflows.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflows": {
+            "description": "Each workflow named, in order, and that it is now on or off.",
+            "items": {
+              "properties": {
+                "id": {
+                  "description": "The workflow's id.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The workflow's name.",
+                  "type": "string"
+                },
+                "on": {
+                  "description": "Whether it is on now.",
+                  "type": "boolean"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           }
         },
         "type": "object"

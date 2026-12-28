@@ -230,6 +230,153 @@
         "modify"
       ]
     },
+    "change_categories": {
+      "description": "Add categories to one or more emails, take others off, and keep the rest. Use it rather than Update email, which replaces an email's whole list. An email that can't be changed doesn't stop the others; it is listed in failed.",
+      "display_name": "Add or remove categories",
+      "display_str_template": "Change the categories of emails in {mailbox}.",
+      "handler": "actions.change_categories",
+      "id": "microsoft_outlook_change_categories",
+      "method": "POST",
+      "mock_response": {
+        "changed": 1,
+        "failed": [],
+        "messages": [
+          {
+            "categories": [
+              "Blue category",
+              "Needs follow-up"
+            ],
+            "message_id": "AAMkAGI2NGVhZTIyLTAzYzUt"
+          }
+        ],
+        "unchanged": 0
+      },
+      "name": "change_categories",
+      "output_formatter": "actions.format_change_categories_output",
+      "parameters": [
+        {
+          "description": "The mailbox to act on: a user's email address (userPrincipalName) or Microsoft user ID. Connected by signing in to Microsoft, it's your own mailbox, which the picker offers. Connected with an Entra app of your own, it has to be a mailbox in the same Microsoft 365 tenant the app registration was consented in -- an outside address such as a personal Gmail or outlook.com account is not reachable this way. The picker is populated from the directory when the app has the optional User.Read.All permission; otherwise type the address.",
+          "display_name": "Mailbox",
+          "dynamic_source": "users",
+          "dynamic_source_allows_custom": true,
+          "examples": [
+            {
+              "label": "User principal name",
+              "value": "alex@contoso.com"
+            }
+          ],
+          "name": "mailbox",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The ID of the email, or a list of IDs, usually from List emails or the new email trigger.",
+          "display_name": "Emails",
+          "name": "message_ids",
+          "required": true,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Categories to add. One an email already has isn't added twice.",
+          "display_name": "Categories to add",
+          "dynamic_source": "categories",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "mailbox"
+          ],
+          "multi_select": true,
+          "name": "add",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Categories to take off the emails that have them.",
+          "display_name": "Categories to remove",
+          "dynamic_source": "categories",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "mailbox"
+          ],
+          "multi_select": true,
+          "name": "remove",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/library/microsoft-outlook/change-categories",
+      "result_str_template": "Categories changed.",
+      "returns": {
+        "properties": {
+          "changed": {
+            "description": "How many emails were changed.",
+            "type": "number"
+          },
+          "failed": {
+            "description": "The emails that couldn't be changed.",
+            "items": {
+              "properties": {
+                "error": {
+                  "description": "What went wrong.",
+                  "type": "string"
+                },
+                "message_id": {
+                  "description": "The email's ID.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "messages": {
+            "description": "The other emails, each with its categories now.",
+            "items": {
+              "properties": {
+                "categories": {
+                  "description": "The categories it has now.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "message_id": {
+                  "description": "The email's ID.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "unchanged": {
+            "description": "How many already had the right categories.",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "modify"
+      ]
+    },
     "copy_message": {
       "description": "Copy an email into another folder. The copy gets its own ID, which this step returns; the original keeps its ID.",
       "display_name": "Copy email",
@@ -864,7 +1011,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Plain text body content of the draft.",
+          "description": "The draft's text: plain text, or Markdown when 'Body format' says so.",
           "display_name": "Body",
           "multiline": true,
           "name": "body",
@@ -876,6 +1023,24 @@
           "display_name": "HTML body",
           "multiline": true,
           "name": "html_body",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "text",
+          "description": "How the body is written. Markdown (headings, lists, links, bold), such as an AI step writes, is sent as a formatted email; any HTML in it shows as text. Can't be used with an HTML body.",
+          "display_name": "Body format",
+          "name": "body_format",
+          "options": [
+            {
+              "label": "Plain text",
+              "value": "text"
+            },
+            {
+              "label": "Markdown",
+              "value": "markdown"
+            }
+          ],
           "required": false,
           "type": "ParameterType.STRING"
         },
@@ -1691,6 +1856,96 @@
         "delete"
       ]
     },
+    "create_missing_categories": {
+      "description": "Make sure a mailbox has the categories a workflow uses: each one its list doesn't have yet is created, and the others are left as they are.",
+      "display_name": "Create categories that are missing",
+      "display_str_template": "Create the categories {mailbox} is missing.",
+      "handler": "actions.create_missing_categories",
+      "id": "microsoft_outlook_create_missing_categories",
+      "method": "POST",
+      "mock_response": {
+        "created": [
+          "Needs follow-up"
+        ],
+        "created_count": 1,
+        "existing": [
+          "Blue category"
+        ]
+      },
+      "name": "create_missing_categories",
+      "output_formatter": "actions.format_create_missing_categories_output",
+      "parameters": [
+        {
+          "description": "The mailbox to act on: a user's email address (userPrincipalName) or Microsoft user ID. Connected by signing in to Microsoft, it's your own mailbox, which the picker offers. Connected with an Entra app of your own, it has to be a mailbox in the same Microsoft 365 tenant the app registration was consented in -- an outside address such as a personal Gmail or outlook.com account is not reachable this way. The picker is populated from the directory when the app has the optional User.Read.All permission; otherwise type the address.",
+          "display_name": "Mailbox",
+          "dynamic_source": "users",
+          "dynamic_source_allows_custom": true,
+          "examples": [
+            {
+              "label": "User principal name",
+              "value": "alex@contoso.com"
+            }
+          ],
+          "name": "mailbox",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The categories the mailbox should have: a list of names, or of records with a name and a color. The color is one of Outlook's 25 preset colors ('preset0' is red, 'preset4' green, 'preset7' blue), or 'none'.",
+          "display_name": "Categories",
+          "name": "categories",
+          "required": true,
+          "schema": {
+            "items": {
+              "properties": {
+                "color": {
+                  "description": "A preset color, such as preset4.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The category's name.",
+                  "type": "string"
+                }
+              },
+              "type": [
+                "string",
+                "object"
+              ]
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        }
+      ],
+      "path": "/actions/library/microsoft-outlook/create-missing-categories",
+      "result_str_template": "Categories checked.",
+      "returns": {
+        "properties": {
+          "created": {
+            "description": "The names of the categories created.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "created_count": {
+            "description": "How many were created.",
+            "type": "number"
+          },
+          "existing": {
+            "description": "The names the mailbox already had.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "write"
+      ]
+    },
     "delete_calendar": {
       "description": "Delete a calendar and every event on it. The mailbox's default calendar can't be deleted.",
       "display_name": "Delete calendar",
@@ -2405,6 +2660,181 @@
               "type": "object"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "scopes": [
+        "read"
+      ]
+    },
+    "find_replies": {
+      "description": "Find what a mailbox has sent in answer to an email it received, oldest first, and whether it has answered at all. It looks in Sent Items, so a reply sent from another mailbox isn't found.",
+      "display_name": "Find replies to an email",
+      "display_str_template": "Find replies to email '{message_id}'.",
+      "handler": "actions.find_replies",
+      "id": "microsoft_outlook_find_replies",
+      "method": "POST",
+      "mock_response": {
+        "count": 1,
+        "replied": true,
+        "replies": [
+          {
+            "body": "Thanks Alex, these look right to me.",
+            "message_id": "AAMkAGI2NGVhZTIyLTA0ZDQt",
+            "sent_at": "2026-09-18T15:30:00Z",
+            "snippet": "Thanks Alex, these look right to me.",
+            "subject": "RE: Q3 planning notes",
+            "to": "alexw@contoso.com",
+            "web_link": "https://outlook.office365.com/owa/?ItemID=AAMkAGI2NGVhZTIyLTA0"
+          }
+        ],
+        "reply": {
+          "body": "Thanks Alex, these look right to me.",
+          "message_id": "AAMkAGI2NGVhZTIyLTA0ZDQt",
+          "sent_at": "2026-09-18T15:30:00Z",
+          "snippet": "Thanks Alex, these look right to me.",
+          "subject": "RE: Q3 planning notes",
+          "to": "alexw@contoso.com",
+          "web_link": "https://outlook.office365.com/owa/?ItemID=AAMkAGI2NGVhZTIyLTA0"
+        }
+      },
+      "name": "find_replies",
+      "output_formatter": "actions.format_find_replies_output",
+      "parameters": [
+        {
+          "description": "The mailbox to act on: a user's email address (userPrincipalName) or Microsoft user ID. Connected by signing in to Microsoft, it's your own mailbox, which the picker offers. Connected with an Entra app of your own, it has to be a mailbox in the same Microsoft 365 tenant the app registration was consented in -- an outside address such as a personal Gmail or outlook.com account is not reachable this way. The picker is populated from the directory when the app has the optional User.Read.All permission; otherwise type the address.",
+          "display_name": "Mailbox",
+          "dynamic_source": "users",
+          "dynamic_source_allows_custom": true,
+          "examples": [
+            {
+              "label": "User principal name",
+              "value": "alex@contoso.com"
+            }
+          ],
+          "name": "mailbox",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "The ID of the email, usually from an earlier step such as List emails or the new email trigger.",
+          "display_name": "Email",
+          "name": "message_id",
+          "required": true,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Count only replies sent at or after this time. Blank means since the email was received. A time with no time zone is read as UTC.",
+          "display_name": "Sent after",
+          "name": "sent_after",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "default": true,
+          "description": "Also count emails sent to the email's sender outside its conversation, such as an answer written as a new email. The first 5,000 emails sent since are looked through.",
+          "display_name": "Include new emails to the same person",
+          "name": "same_person",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
+          "default": 10,
+          "description": "The most replies to return (1-100).",
+          "display_name": "Limit",
+          "maximum": 100,
+          "minimum": 1,
+          "name": "limit",
+          "required": false,
+          "type": "ParameterType.NUMBER"
+        }
+      ],
+      "path": "/actions/library/microsoft-outlook/find-replies",
+      "result_str_template": "Looked for replies.",
+      "returns": {
+        "properties": {
+          "count": {
+            "description": "Number of replies returned.",
+            "type": "number"
+          },
+          "replied": {
+            "description": "Whether any reply was found.",
+            "type": "boolean"
+          },
+          "replies": {
+            "description": "The replies, oldest first.",
+            "items": {
+              "properties": {
+                "body": {
+                  "description": "Its body as plain text, with any earlier emails it quotes.",
+                  "type": "string"
+                },
+                "message_id": {
+                  "description": "The sent email's ID.",
+                  "type": "string"
+                },
+                "sent_at": {
+                  "description": "When it was sent, as an ISO 8601 time in UTC.",
+                  "type": "string"
+                },
+                "snippet": {
+                  "description": "Its first 255 characters.",
+                  "type": "string"
+                },
+                "subject": {
+                  "description": "Its subject.",
+                  "type": "string"
+                },
+                "to": {
+                  "description": "The addresses it was sent to, separated by commas.",
+                  "type": "string"
+                },
+                "web_link": {
+                  "description": "Open in Outlook on the web.",
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "reply": {
+            "description": "The first reply, or empty when there is none.",
+            "properties": {
+              "body": {
+                "description": "Its body as plain text, with any earlier emails it quotes.",
+                "type": "string"
+              },
+              "message_id": {
+                "description": "The sent email's ID.",
+                "type": "string"
+              },
+              "sent_at": {
+                "description": "When it was sent, as an ISO 8601 time in UTC.",
+                "type": "string"
+              },
+              "snippet": {
+                "description": "Its first 255 characters.",
+                "type": "string"
+              },
+              "subject": {
+                "description": "Its subject.",
+                "type": "string"
+              },
+              "to": {
+                "description": "The addresses it was sent to, separated by commas.",
+                "type": "string"
+              },
+              "web_link": {
+                "description": "Open in Outlook on the web.",
+                "type": "string"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -3227,6 +3657,10 @@
       "id": "microsoft_outlook_get_message",
       "method": "POST",
       "mock_response": {
+        "body": {
+          "content": "Here are the notes from this morning's planning session.",
+          "contentType": "text"
+        },
         "bodyPreview": "Here are the notes from this morning's planning session...",
         "categories": [
           "Blue category"
@@ -3308,6 +3742,20 @@
       "result_str_template": "Email retrieved.",
       "returns": {
         "properties": {
+          "body": {
+            "description": "The whole body.",
+            "properties": {
+              "content": {
+                "description": "What the email says.",
+                "type": "string"
+              },
+              "contentType": {
+                "description": "text or html.",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
           "bodyPreview": {
             "description": "First 255 characters.",
             "type": "string"
@@ -4644,7 +5092,7 @@
       ]
     },
     "list_messages": {
-      "description": "List the emails in a mailbox, newest first. You can narrow it to one folder, to unread emails, or to a search.",
+      "description": "List the emails in a mailbox, newest first. You can narrow it to one folder, to unread emails, to a category or emails without some categories, to when they arrived, or to a search. 'Include the body' reads each one in full, so no Get email step is needed for each.",
       "display_name": "List emails",
       "display_str_template": "List emails in {mailbox}.",
       "handler": "actions.list_messages",
@@ -4654,6 +5102,10 @@
         "count": 1,
         "messages": [
           {
+            "body": {
+              "content": "Here are the notes from this morning's planning session.",
+              "contentType": "text"
+            },
             "bodyPreview": "Here are the notes from this morning's planning session...",
             "categories": [
               "Blue category"
@@ -4721,7 +5173,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Words to search for across the email, such as from:alex or a subject. Can't be combined with a filter or with 'Unread only'.",
+          "description": "Words to search for across the email, such as from:alex or a subject. Can't be combined with a filter: 'Filter query', 'Unread only', categories or received dates.",
           "display_name": "Search",
           "examples": [
             {
@@ -4749,6 +5201,59 @@
           "type": "ParameterType.BOOLEAN"
         },
         {
+          "description": "Return only emails with this category.",
+          "display_name": "Category",
+          "dynamic_source": "categories",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "mailbox"
+          ],
+          "name": "category",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "description": "Leave out emails that have any of these categories, for example ones already dealt with. The newest 5,000 emails the other choices match are looked through.",
+          "display_name": "Without categories",
+          "dynamic_source": "categories",
+          "dynamic_source_allows_custom": true,
+          "dynamic_source_depends_on": [
+            "mailbox"
+          ],
+          "multi_select": true,
+          "name": "without_categories",
+          "required": false,
+          "schema": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "ParameterType.ARRAY"
+        },
+        {
+          "description": "Return only emails received at or after this time. A time with no time zone is read as UTC.",
+          "display_name": "Received after",
+          "name": "received_after",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "description": "Return only emails received before this time. A time with no time zone is read as UTC.",
+          "display_name": "Received before",
+          "name": "received_before",
+          "required": false,
+          "type": "ParameterType.DATETIME"
+        },
+        {
+          "default": false,
+          "description": "Give back each email's whole body as plain text, in body.content. Off, there is only bodyPreview, its first 255 characters.",
+          "display_name": "Include the body",
+          "name": "include_body",
+          "required": false,
+          "type": "ParameterType.BOOLEAN"
+        },
+        {
           "default": 25,
           "description": "Maximum number of results to return (1-500).",
           "display_name": "Limit",
@@ -4771,6 +5276,20 @@
             "description": "The matching messages.",
             "items": {
               "properties": {
+                "body": {
+                  "description": "The whole body as plain text, in body.content. Only when 'Include the body' is on.",
+                  "properties": {
+                    "content": {
+                      "description": "What the email says.",
+                      "type": "string"
+                    },
+                    "contentType": {
+                      "description": "Always text.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
                 "bodyPreview": {
                   "description": "First 255 characters.",
                   "type": "string"
@@ -5301,7 +5820,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Plain text to add above the quoted email.",
+          "description": "The reply's text: plain text, or Markdown when 'Body format' says so.",
           "display_name": "Message",
           "multiline": true,
           "name": "comment",
@@ -5313,6 +5832,24 @@
           "display_name": "HTML body",
           "multiline": true,
           "name": "html_body",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "text",
+          "description": "How the body is written. Markdown (headings, lists, links, bold), such as an AI step writes, is sent as a formatted email; any HTML in it shows as text. Can't be used with an HTML body.",
+          "display_name": "Body format",
+          "name": "body_format",
+          "options": [
+            {
+              "label": "Plain text",
+              "value": "text"
+            },
+            {
+              "label": "Markdown",
+              "value": "markdown"
+            }
+          ],
           "required": false,
           "type": "ParameterType.STRING"
         }
@@ -5373,7 +5910,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Plain text to add above the quoted email.",
+          "description": "The reply's text: plain text, or Markdown when 'Body format' says so.",
           "display_name": "Message",
           "multiline": true,
           "name": "comment",
@@ -5385,6 +5922,24 @@
           "display_name": "HTML body",
           "multiline": true,
           "name": "html_body",
+          "required": false,
+          "type": "ParameterType.STRING"
+        },
+        {
+          "default": "text",
+          "description": "How the body is written. Markdown (headings, lists, links, bold), such as an AI step writes, is sent as a formatted email; any HTML in it shows as text. Can't be used with an HTML body.",
+          "display_name": "Body format",
+          "name": "body_format",
+          "options": [
+            {
+              "label": "Plain text",
+              "value": "text"
+            },
+            {
+              "label": "Markdown",
+              "value": "markdown"
+            }
+          ],
           "required": false,
           "type": "ParameterType.STRING"
         }
@@ -5595,7 +6150,7 @@
           "type": "ParameterType.STRING"
         },
         {
-          "description": "Plain text body content of the email.",
+          "description": "The email's text: plain text, or Markdown when 'Body format' says so.",
           "display_name": "Body",
           "multiline": true,
           "name": "body",
@@ -5624,6 +6179,24 @@
             "type": "array"
           },
           "type": "ParameterType.ARRAY"
+        },
+        {
+          "default": "text",
+          "description": "How the body is written. Markdown (headings, lists, links, bold), such as an AI step writes, is sent as a formatted email; any HTML in it shows as text. Can't be used with an HTML body.",
+          "display_name": "Body format",
+          "name": "body_format",
+          "options": [
+            {
+              "label": "Plain text",
+              "value": "text"
+            },
+            {
+              "label": "Markdown",
+              "value": "markdown"
+            }
+          ],
+          "required": false,
+          "type": "ParameterType.STRING"
         },
         {
           "description": "Comma-separated list of Cc recipients.",
